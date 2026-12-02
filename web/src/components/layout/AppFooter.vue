@@ -26,6 +26,7 @@ const nav = [
   { to: "/guestbook", label: $t('nav.guestbook') },
   { to: "/contact", label: $t('contact.title') },
   { to: "/fx", label: "炫酷首页" },
+  { to: "/video", label: "视频研究所" },
 ];
 
 </script>

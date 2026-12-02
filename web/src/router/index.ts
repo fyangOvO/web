@@ -16,6 +16,18 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '炫酷首页 · 特效实验室' },
   },
   {
+    path: '/video',
+    name: 'video',
+    component: () => import('../views/VideoView.vue'),
+    meta: { title: '视频研究所' },
+  },
+  {
+    path: '/video/watch/:id',
+    name: 'video-watch',
+    component: () => import('../views/VideoWatchView.vue'),
+    meta: { title: '正在播放' },
+  },
+  {
     path: '/about',
     name: 'about',
     component: () => import('../views/AboutView.vue'),

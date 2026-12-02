@@ -16,6 +16,7 @@ const sharp = require('sharp');
 const { readDb, saveDb, nextId } = require('./store');
 const { filterSensitive, validateMessage, validateContact } = require('./validate');
 const musicRouter = require('./music');
+const videoSource = require('./video');
 const { parsePlanDocument } = require('./planParser');
 
 const app = express();
@@ -1090,6 +1091,116 @@ app.post('/api/notes/:id/comments', (req, res) => {
     visible: true,
   };
   db.comments.push(comment);
+  saveDb(db);
+  res.status(201).json(comment);
+});
+
+/* ---------------- 视频页：PeerTube 数据代理 + 弹幕/评论 ---------------- */
+
+app.get('/api/videos/categories', (_req, res) => {
+  res.json(videoSource.CATEGORIES.map(({ key, label, keyword }) => ({ key, label, keyword })));
+});
+
+app.get('/api/videos/search', async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  if (!q) return res.json([]);
+  const allowed = ['-views', '-publishedAt', '-likes', 'relevance'];
+  const sort = allowed.includes(String(req.query.sort)) ? String(req.query.sort) : '-views';
+  try {
+    res.json(await videoSource.search(q, { count: 24, sort }));
+  } catch {
+    res.status(502).json({ error: '视频服务暂时不可用，请稍后再试' });
+  }
+});
+
+app.get('/api/videos/ranking', async (_req, res) => {
+  try {
+    res.json(await videoSource.recommend());
+  } catch {
+    res.status(502).json({ error: '排行榜暂时不可用' });
+  }
+});
+
+app.get('/api/videos/detail/:id', async (req, res) => {
+  try {
+    const item = await videoSource.detail(req.params.id, req.query.host);
+    if (!item) return res.status(404).json({ error: '视频不存在或实例暂时不可用' });
+    res.json(item);
+  } catch {
+    res.status(502).json({ error: '视频信息获取失败' });
+  }
+});
+
+// 弹幕限流：同一 IP 一分钟内最多 30 条，避免刷屏写爆 db.json
+const danmakuRate = new Map();
+function danmakuAllowed(ip) {
+  const now = Date.now();
+  const arr = (danmakuRate.get(ip) || []).filter((t) => now - t < 60000);
+  if (arr.length >= 30) {
+    danmakuRate.set(ip, arr);
+    return false;
+  }
+  arr.push(now);
+  danmakuRate.set(ip, arr);
+  if (danmakuRate.size > 2000) danmakuRate.clear();
+  return true;
+}
+
+app.get('/api/videos/danmaku', (req, res) => {
+  const id = String(req.query.videoId || '').slice(0, 64);
+  const db = readDb();
+  res.json((db.danmaku || []).filter((d) => d.videoId === id).slice(-500));
+});
+
+app.post('/api/videos/danmaku', (req, res) => {
+  const { videoId, text, color, time } = req.body || {};
+  const id = String(videoId || '').replace(/[^a-zA-Z0-9-]/g, '').slice(0, 64);
+  const body = String(text || '').trim();
+  if (!id) return res.status(400).json({ error: '视频标识无效' });
+  if (body.length < 1 || body.length > 40) return res.status(400).json({ error: '弹幕长度需为 1~40 字' });
+  if (!danmakuAllowed(req.ip || 'unknown')) return res.status(429).json({ error: '弹幕发太快了，稍后再试' });
+
+  const colors = ['#ffffff', '#ff6b6b', '#ffd166', '#4ade80', '#60a5fa', '#c084fc'];
+  const db = readDb();
+  db.danmaku = db.danmaku || [];
+  const item = {
+    id: nextId('dm'),
+    videoId: id,
+    text: filterSensitive(body).slice(0, 40),
+    color: colors.includes(color) ? color : '#ffffff',
+    time: Math.max(0, Math.min(86400, Number(time) || 0)),
+    date: new Date().toISOString(),
+  };
+  db.danmaku.push(item);
+  if (db.danmaku.length > 3000) db.danmaku = db.danmaku.slice(-3000);
+  saveDb(db);
+  res.status(201).json(item);
+});
+
+app.get('/api/videos/comments', (req, res) => {
+  const id = String(req.query.videoId || '').slice(0, 64);
+  const db = readDb();
+  res.json((db.videoComments || []).filter((c) => c.videoId === id && c.visible !== false));
+});
+
+app.post('/api/videos/comments', (req, res) => {
+  const { videoId, name, content, website } = req.body || {};
+  if (website) return res.status(200).json({ id: 'spam', name: '', content: '', date: '' });
+  const id = String(videoId || '').replace(/[^a-zA-Z0-9-]/g, '').slice(0, 64);
+  const err = validateMessage(name, content);
+  if (err || !id) return res.status(400).json({ error: err || '视频标识无效' });
+
+  const db = readDb();
+  db.videoComments = db.videoComments || [];
+  const comment = {
+    id: nextId('vc'),
+    videoId: id,
+    name: String(name).trim().slice(0, 20),
+    content: filterSensitive(String(content).trim()).slice(0, 500),
+    date: new Date().toISOString(),
+    visible: true,
+  };
+  db.videoComments.unshift(comment);
   saveDb(db);
   res.status(201).json(comment);
 });
