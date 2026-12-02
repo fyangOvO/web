@@ -8,6 +8,7 @@ import UiSegmented from '../../components/ui/UiSegmented.vue';
 import { useAdminSettings } from '../../composables/admin/useAdminSettings';
 import { MUSIC_SKINS } from '../../composables/useMusicSkin';
 import { COMPANION_SKINS, getCompanionSkin } from '../../composables/useCompanionSkin';
+import { COMPANION_STYLES, resolveCompanionStyleUrl } from '../../composables/useCompanionStyles';
 import { FONT_PRESETS } from '../../composables/useFontLoader';
 
 /** 背景选项：key 与后端 VALID_BG 一致，icon/desc 供后台卡片与预览窗展示。 */
@@ -122,6 +123,8 @@ export default defineComponent({
       MUSIC_SKINS,
       COMPANION_SKINS,
       getCompanionSkin,
+      COMPANION_STYLES,
+      resolveCompanionStyleUrl,
       FONT_PRESETS,
       AppIcon,
       ToggleSwitch,
@@ -788,8 +791,50 @@ export default defineComponent({
                 <span v-if="sk.followsTheme" class="block text-[10px] text-slate-400">跟随主题</span>
               </button>
             </div>
-            <!-- 当前造型说明 -->
-            <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">{{ getCompanionSkin(companionSkin).desc }}</p>
+            <!-- 当前造型说明（矢量造型时显示） -->
+            <p v-if="!COMPANION_STYLES.some((s) => s.key === companionSkin)" class="mt-3 text-xs text-slate-500 dark:text-slate-400">
+              {{ getCompanionSkin(companionSkin).desc }}
+            </p>
+          </div>
+
+          <!-- 美术风格造型（图片型，试点 12 种） -->
+          <div class="mb-6">
+            <label class="mb-2 block text-sm font-medium">美术风格造型</label>
+            <p class="mb-3 text-xs text-slate-500 dark:text-slate-400">
+              {{ COMPANION_STYLES.length }} 种游戏美术风格化身，每种由对应风格的角色图呈现。点击即保存，前台实时生效。
+            </p>
+            <div class="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6">
+              <button
+                v-for="st in COMPANION_STYLES"
+                :key="st.key"
+                type="button"
+                :title="st.desc"
+                class="group overflow-hidden rounded-xl border-0 text-center transition-all ring-1 ring-inset disabled:opacity-50"
+                :class="
+                  companionSkin === st.key
+                    ? 'shadow-md ring-transparent'
+                    : 'bg-white ring-slate-200 hover:ring-slate-300 dark:bg-slate-800 dark:ring-slate-600 dark:hover:ring-slate-500'
+                "
+                :style="companionSkin === st.key ? { background: 'linear-gradient(135deg, rgba(var(--accent-1-rgb),.16), rgba(var(--accent-2-rgb),.16))' } : {}"
+                @click="updateSettings({ companionSkin: st.key } as any)"
+              >
+                <span
+                  class="mx-auto mt-2 grid h-20 w-full place-items-center overflow-hidden rounded-lg"
+                  :style="{ background: 'linear-gradient(135deg, rgba(var(--accent-1-rgb),.08), rgba(var(--accent-2-rgb),.08))' }"
+                >
+                  <img
+                    :src="resolveCompanionStyleUrl(st.key)"
+                    :alt="st.label"
+                    class="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                    draggable="false"
+                  />
+                </span>
+                <span class="block px-1 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">{{ st.label }}</span>
+              </button>
+            </div>
+            <p v-if="COMPANION_STYLES.some((s) => s.key === companionSkin)" class="mt-3 text-xs text-slate-500 dark:text-slate-400">
+              {{ COMPANION_STYLES.find((s) => s.key === companionSkin)?.desc }}
+            </p>
           </div>
 
           <!-- 图片型造型 -->

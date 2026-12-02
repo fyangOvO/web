@@ -13,6 +13,7 @@
 import { onBeforeUnmount, onMounted, nextTick, ref, computed } from 'vue';
 import { useSettings } from '../../composables/useSettings';
 import { buildCompanionVars, getCompanionSkin } from '../../composables/useCompanionSkin';
+import { isCompanionStyle, resolveCompanionStyleUrl } from '../../composables/useCompanionStyles';
 import AppIcon from './AppIcon.vue';
 import { getProfile, type Profile } from '../../api';
 import { useI18n } from '../../composables/useI18n';
@@ -64,18 +65,23 @@ const useCustomImage = computed(
 const useAvatarImage = computed(
   () => companionSkin.value === 'avatar' && !!profileAvatar.value,
 );
+/** 是否為美術風格造型（图片型，优先级低于 idle 動圖 / 自定義圖） */
+const useStyleImage = computed(() => isCompanionStyle(companionSkin.value));
 /**
  * 是否走內置矢量繪製。
  * 注意：avatar 造型在頭像尚未載入時也要 fallback 到矢量角色，
  * 否則會出現「空白一片」的尷尬狀態。
  */
-const useDrawnSkin = computed(() => !useIdleAnimImage.value && !useCustomImage.value && !useAvatarImage.value);
-/** 最終顯示的圖片（idle 動圖 > 自定義造型 > 個人頭像） */
+const useDrawnSkin = computed(
+  () => !useIdleAnimImage.value && !useCustomImage.value && !useAvatarImage.value && !useStyleImage.value,
+);
+/** 最終顯示的圖片（idle 動圖 > 自定義造型 > 個人頭像 > 風格造型） */
 const finalImage = computed(
   () =>
     (useIdleAnimImage.value && companionIdleAnimImage.value) ||
     (useCustomImage.value && companionCustomImage.value) ||
     (useAvatarImage.value && profileAvatar.value) ||
+    (useStyleImage.value && resolveCompanionStyleUrl(companionSkin.value)) ||
     '',
 );
 
@@ -434,11 +440,11 @@ function doWave() { showBubble('wave'); spawnHearts(); }
         draggable="false"
       />
 
-      <!-- 自定義造型圖 / 個人頭像 -->
+      <!-- 自定義造型圖 / 個人頭像 / 美術風格造型 -->
       <img
-        v-else-if="useCustomImage || useAvatarImage"
+        v-else-if="useCustomImage || useAvatarImage || useStyleImage"
         class="pet-custom-img"
-        :class="`idle-${companionIdleAnim}`"
+        :class="[`idle-${companionIdleAnim}`, { 'pet-style-img': useStyleImage }]"
         :src="finalImage"
         :alt="$t('companion.alt')"
         draggable="false"
@@ -704,7 +710,8 @@ function doWave() { showBubble('wave'); spawnHearts(); }
 
       <!-- 摺疊狀態：變成一顆可拖動的頭像膠囊 -->
       <button v-if="collapsed" class="pet-collapsed" :title="$t('companion.expandBtn')" @click.stop="toggleCollapse">
-        <svg viewBox="0 0 40 40" class="size-8" aria-hidden="true">
+        <img v-if="useStyleImage" :src="finalImage" :alt="$t('companion.alt')" class="size-full object-contain" draggable="false" />
+        <svg v-else viewBox="0 0 40 40" class="size-8" aria-hidden="true">
           <ellipse cx="20" cy="36" rx="11" ry="2.4" fill="#0f172a" opacity="0.14" />
           <!-- 後髮 -->
           <path d="M6 21 C6 9 12 3 20 3 C28 3 34 9 34 21 C34 27 32 31 29 33 C30 27 29 22 27 19 C23 16 17 16 13 19 C11 22 10 27 11 33 C8 31 6 27 6 21 Z" :fill="sk.hairShade" />

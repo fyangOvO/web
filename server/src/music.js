@@ -1,9 +1,8 @@
 /**
- * 网易云音乐代理（通过本地代理访问）
- * - 使用 undici 的 ProxyAgent + fetch 连接 music.163.com 公开 API
- * - 支持环境变量 MUSIC_PROXY 配置代理地址（默认 http://127.0.0.1:7897）
- * - search / lyric / detail：JSON 透传
- * - stream：pipe 音频流（支持 Range seek）
+ * iTunes Search API 代理
+ * - 音源：Apple 官方公开 Search API，返回 30 秒试听片段（previewUrl）
+ * - 选择原因：网易云公开 API 在无代理环境不可达；iTunes 提供合法、稳定的真实音频
+ * - 对外路由形状保持不变（/api/music/search|playable|lyric|detail|stream），前端只改字段映射
  *
  * 路由前缀：/api/music
  */
@@ -13,20 +12,21 @@ const { URL } = require('node:url');
 
 const router = express.Router();
 
-/** 上游域名（公开 API） */
-const UPSTREAM_BASE = (process.env.MUSIC_API_BASE || 'https://music.163.com').replace(/\/+$/, '');
+/** 上游域名（可通过环境变量覆盖，便于测试/自建镜像） */
+const UPSTREAM_BASE = (process.env.MUSIC_API_BASE || 'https://itunes.apple.com').replace(/\/+$/, '');
+/** 默认地区：US 曲库最大、中文歌也能搜到（CN 区反而多数搜不到） */
+const COUNTRY = (process.env.MUSIC_COUNTRY || 'US').toUpperCase();
 
 /**
  * 代理地址（可选）
- * - 設置 MUSIC_PROXY 時走代理（適合需要科學上網的環境）
- * - 未設置時直連（大陸可直接訪問 music.163.com，無需代理）
- * - 設為字串 "none"/"off" 可強制直連
+ * - 设置了 MUSIC_PROXY 时走代理；未设置时直连
+ * - 设为 "none"/"off" 可强制直连
+ * - 另外兼容标准环境变量 HTTPS_PROXY（若未显式设置 MUSIC_PROXY）
  */
-const RAW_PROXY = (process.env.MUSIC_PROXY || '').trim();
-const PROXY_DISABLED = /^(none|off|false|0)$/i.test(RAW_PROXY);
+const RAW_PROXY = (process.env.MUSIC_PROXY || process.env.HTTPS_PROXY || '').trim();
+const PROXY_DISABLED = /^(none|off|false|0)$/i.test(process.env.MUSIC_PROXY || '');
 const PROXY_URL = PROXY_DISABLED ? '' : RAW_PROXY;
 
-/** ProxyAgent（僅在配置了代理時創建） */
 let dispatcher;
 if (PROXY_URL) {
   try {
@@ -39,15 +39,9 @@ if (PROXY_URL) {
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-const REFERER = 'https://music.163.com/';
 
-/** 通用请求头 */
 function upstreamHeaders(range) {
-  const h = {
-    'User-Agent': UA,
-    Referer: REFERER,
-    Accept: '*/*',
-  };
+  const h = { 'User-Agent': UA, Accept: '*/*' };
   if (range) h.Range = range;
   return h;
 }
@@ -56,12 +50,9 @@ function upstreamHeaders(range) {
 const UPSTREAM_TIMEOUT = Number(process.env.MUSIC_TIMEOUT || 12000);
 
 /**
- * 带超时的 fetch 封装
- * - 用 AbortController 防止「建连 + 响应头」阶段悬挂
- * - ⚠️ 关键：一旦拿到响应头，必须「解绑」signal 再返回。
- *   否则定时器触发 abort 会掐断正在读取的 body 流（TypeError: terminated），
- *   表现为后端返回 200 但 body 为空（大文件音频流尤其容易踩到）。
- * - 网络类错误（fetch failed）自动重试一次
+ * 带超时的 fetch：网络错误自动重试一次。
+ * 关键：拿到响应头后清掉计时器，避免 abort 掐断正在读取的 body 流
+ *（大文件音频流尤其容易踩到，表现为 200 + 空 body）。
  */
 async function fetchWithTimeout(url, options = {}, retries = 1) {
   let lastErr;
@@ -70,7 +61,6 @@ async function fetchWithTimeout(url, options = {}, retries = 1) {
     const timer = setTimeout(() => ctrl.abort(), UPSTREAM_TIMEOUT);
     try {
       const r = await undiciFetch(url, { ...options, signal: ctrl.signal });
-      // 用不到 signal 了：清计时器即可，signal 不会自己触发（已 clearTimeout）
       clearTimeout(timer);
       return r;
     } catch (e) {
@@ -83,30 +73,8 @@ async function fetchWithTimeout(url, options = {}, retries = 1) {
   throw lastErr;
 }
 
-/**
- * 专供「流式传输」的 fetch：超时只作用于建连与响应头阶段。
- * 拿到响应头后立即用「永不过期的 signal」替换，确保长音频 body 不会被超时掐断。
- */
-async function fetchStreamWithTimeout(url, options = {}) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), UPSTREAM_TIMEOUT);
-  try {
-    const r = await undiciFetch(url, { ...options, signal: ctrl.signal });
-    clearTimeout(timer);
-    // undici 的 Response 已持有内部流；这里再返回时不再有定时器，
-    // 因此 body 读取不会被 abort 影响。
-    return r;
-  } catch (e) {
-    clearTimeout(timer);
-    throw e;
-  }
-}
-
-/**
- * 取 JSON（代理优先，失败回退直连）
- * 供 stream 路由解析音频元信息使用
- */
-async function fetchJsonWithFallback(url) {
+/** 取 JSON（代理优先，失败回退直连） */
+async function fetchJson(url) {
   const attempt = async (d) => {
     const r = await fetchWithTimeout(url, { headers: upstreamHeaders(), dispatcher: d });
     return await r.json();
@@ -115,65 +83,41 @@ async function fetchJsonWithFallback(url) {
     return await attempt(dispatcher);
   } catch (e) {
     if (dispatcher) {
-      console.warn(`[music] 代理取元信息失败，回退直连：${String(e && e.message || e)}`);
+      console.warn(`[music] 代理请求失败，回退直连：${String(e && e.message || e)}`);
       return await attempt(undefined);
     }
     throw e;
   }
 }
 
-/** 透传 fetch JSON（使用代理；失败时回退直连） */
-async function proxyJson(req, res, upstreamUrl) {
-  const attempt = async (useDispatcher) => {
-    const r = await fetchWithTimeout(upstreamUrl, {
-      headers: upstreamHeaders(),
-      dispatcher: useDispatcher,
-    });
-    const text = await r.text();
-    return { status: r.status, text };
-  };
-
-  try {
-    let out;
-    try {
-      out = await attempt(dispatcher);
-    } catch (e) {
-      // 配了代理但连不上：自动回退为直连
-      if (dispatcher) {
-        console.warn(`[music] 代理请求失败，回退直连：${String(e && e.message || e)}`);
-        out = await attempt(undefined);
-      } else {
-        throw e;
-      }
-    }
-    res.status(out.status).type('application/json; charset=utf-8').send(out.text);
-  } catch (e) {
-    res.status(502).json({
-      error: '上游请求失败',
-      detail: String(e && e.message || e),
-      hint: dispatcher
-        ? `代理与直连均失败，请检查网络或调整 MUSIC_PROXY（当前：${PROXY_URL}）`
-        : '请检查服务器能否访问 music.163.com（可设置 MUSIC_PROXY 走代理）',
-    });
-  }
+/** 统一错误响应：给前端可操作的提示 */
+function upstreamError(res, e) {
+  if (res.headersSent) return;
+  res.status(502).json({
+    error: '上游请求失败',
+    detail: String(e && e.message || e),
+    hint: dispatcher
+      ? `代理与直连均失败，请检查网络或调整 MUSIC_PROXY（当前：${PROXY_URL}）`
+      : `请检查服务器能否访问 itunes.apple.com（可设置 MUSIC_PROXY 走代理）`,
+  });
 }
 
-/* ---------- 搜尋 ---------- */
-router.get('/search', (req, res) => {
+/* ---------- 搜索 ---------- */
+router.get('/search', async (req, res) => {
   const s = String(req.query.s || '').trim();
-  const limit = Math.min(Number(req.query.limit) || 20, 50);
+  const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 50);
   if (!s) return res.status(400).json({ error: '缺少参数 s' });
-  const url = `${UPSTREAM_BASE}/api/search/get?s=${encodeURIComponent(s)}&type=1&limit=${limit}`;
-  return proxyJson(req, res, url);
+  const url = `${UPSTREAM_BASE}/search?term=${encodeURIComponent(s)}&entity=song&limit=${limit}&country=${COUNTRY}`;
+  try {
+    const json = await fetchJson(url);
+    // 透传 iTunes 原始结果，前端 api/music.ts 负责字段映射
+    return res.json({ resultCount: json.resultCount ?? 0, results: json.results || [] });
+  } catch (e) {
+    return upstreamError(res, e);
+  }
 });
 
-/**
- * 批量查询可播放性
- * GET /api/music/playable?ids=1,2,3
- * -> { playable: { "1": true, "2": false } }
- *
- * 用途：搜索结果里提前标注哪些歌能放，避免用户点了才发现是 VIP/版权受限。
- */
+/* ---------- 批量查询可播放性 ---------- */
 router.get('/playable', async (req, res) => {
   const ids = String(req.query.ids || '')
     .split(',')
@@ -182,63 +126,70 @@ router.get('/playable', async (req, res) => {
     .slice(0, 50);
   if (!ids.length) return res.status(400).json({ error: '缺少参数 ids' });
 
-  const url =
-    `${UPSTREAM_BASE}/api/song/enhance/player/url?ids=[${ids.join(',')}]` +
-    `&id=${ids[0]}&br=320000`;
+  // iTunes lookup 支持逗号分隔的多个 trackId
+  const url = `${UPSTREAM_BASE}/lookup?id=${ids.join(',')}&country=${COUNTRY}`;
   try {
-    const json = await fetchJsonWithFallback(url);
-    const list = Array.isArray(json?.data) ? json.data : [];
+    const json = await fetchJson(url);
     const playable = {};
     ids.forEach((id) => { playable[id] = false; });
-    list.forEach((item) => {
-      if (item && item.id != null) playable[String(item.id)] = !!item.url;
+    (json.results || []).forEach((item) => {
+      if (item && item.trackId != null) {
+        playable[String(item.trackId)] = !!item.previewUrl;
+      }
     });
     return res.json({ playable });
   } catch (e) {
-    // 查询失败时不阻塞前端：全部标为「未知」即不标注
+    // 查询失败时不阻塞前端：返回空映射，前端不标注即可
     return res.json({ playable: {}, error: String(e && e.message || e) });
   }
 });
 
-/* ---------- 歌詞 ---------- */
-router.get('/lyric', (req, res) => {
-  const id = String(req.query.id || '').trim();
-  if (!id) return res.status(400).json({ error: '缺少参数 id' });
-  const url = `${UPSTREAM_BASE}/api/song/lyric?id=${encodeURIComponent(id)}&lv=1&tv=-1`;
-  return proxyJson(req, res, url);
+/* ---------- 歌词 ---------- */
+router.get('/lyric', (_req, res) => {
+  // iTunes Search API 不提供逐行歌词，返回空结构；前端据此显示友好提示
+  return res.json({ lrc: { lyric: '' }, tlyric: { lyric: '' }, source: 'itunes' });
 });
 
-/* ---------- 歌曲詳情 ---------- */
-router.get('/detail', (req, res) => {
+/* ---------- 歌曲详情 ---------- */
+router.get('/detail', async (req, res) => {
   const id = String(req.query.id || '').trim();
   if (!id) return res.status(400).json({ error: '缺少参数 id' });
-  const url = `${UPSTREAM_BASE}/api/song/detail/?ids=[${encodeURIComponent(id)}]`;
-  return proxyJson(req, res, url);
+  const url = `${UPSTREAM_BASE}/lookup?id=${encodeURIComponent(id)}&country=${COUNTRY}`;
+  try {
+    const json = await fetchJson(url);
+    return res.json({ resultCount: json.resultCount ?? 0, results: json.results || [] });
+  } catch (e) {
+    return upstreamError(res, e);
+  }
 });
 
-/* ---------- 音頻流代理（支援 Range） ---------- */
+/* ---------- 音频流代理（支援 Range） ---------- */
 
 /**
- * 使用 undici 的 fetch 取得音頻流並 pipe 到 res。
- * 支援 Range header 與 301/302 重定向跟隨。
+ * 取 previewUrl 的音频流并 pipe 到 res，支持 Range seek 与 301/302 跟随。
+ * 超时只作用于建连/响应头，拿到流后不再 abort，避免掐断长音频 body。
  */
 async function pipeUpstream(targetUrl, req, res, redirectCount = 0, useDispatcher = dispatcher) {
   if (redirectCount > 5) {
     return res.status(502).json({ error: '重定向次数过多' });
   }
-
   try {
     let r;
     try {
-      // 用 fetchStreamWithTimeout：超时只作用于建连/响应头，不掐断长音频 body
-      r = await fetchStreamWithTimeout(targetUrl, {
-        method: 'GET',
-        headers: upstreamHeaders(req.headers.range),
-        dispatcher: useDispatcher,
-        redirect: 'manual', // 手動跟隨以保留 Range
-      });
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), UPSTREAM_TIMEOUT);
+      try {
+        r = await undiciFetch(targetUrl, {
+          method: 'GET',
+          headers: upstreamHeaders(req.headers.range),
+          dispatcher: useDispatcher,
+          redirect: 'manual', // 手动跟随以保留 Range
+          signal: ctrl.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+      }
     } catch (e) {
-      // 代理不可用则回退直连重试一次
       if (useDispatcher) {
         console.warn(`[music] 音频代理失败，回退直连：${String(e && e.message || e)}`);
         return pipeUpstream(targetUrl, req, res, redirectCount, undefined);
@@ -246,7 +197,6 @@ async function pipeUpstream(targetUrl, req, res, redirectCount = 0, useDispatche
       throw e;
     }
 
-    // 跟隨重定向
     if (
       (r.status === 301 || r.status === 302 || r.status === 307 || r.status === 308) &&
       r.headers.get('location')
@@ -256,7 +206,6 @@ async function pipeUpstream(targetUrl, req, res, redirectCount = 0, useDispatche
       return pipeUpstream(next, req, res, redirectCount + 1, useDispatcher);
     }
 
-    // 上游非 2xx 时明确报错，避免「200 + 空 body」的静默失败
     if (!r.ok && r.status !== 206) {
       try { await r.body.cancel(); } catch (_) { /* ignore */ }
       return res.status(502).json({
@@ -265,7 +214,6 @@ async function pipeUpstream(targetUrl, req, res, redirectCount = 0, useDispatche
       });
     }
 
-    // 透传关键响应头
     const passHeaders = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified'];
     const headers = { 'Cache-Control': 'public, max-age=3600' };
     passHeaders.forEach((k) => {
@@ -276,17 +224,11 @@ async function pipeUpstream(targetUrl, req, res, redirectCount = 0, useDispatche
 
     res.writeHead(r.status || 200, headers);
 
-    // pipe body
     if (!r.body) return res.end();
     const reader = r.body.getReader();
     let finished = false;
-    /**
-     * 客户端提前断开（换歌 / 关闭页面）时释放上游连接。
-     * ⚠️ 这里绝对不要调用 res.end()：
-     *    实测 Node 会在「响应尚未写入任何数据」时立刻触发 res 的 'close'，
-     *    若在 close 回调里 res.end()，会导致「200 + 空 body」的静默失败。
-     *    响应的收尾统一交给下面的 pump()。
-     */
+    // 客户端断开时释放上游连接，但不要在这里 res.end()：
+    // Node 在响应未写入任何数据时就会触发 close，过早 end() 会导致「200 + 空 body」。
     const abortUpstream = () => {
       if (finished) return;
       try { void reader.cancel(); } catch (_) { /* ignore */ }
@@ -300,7 +242,6 @@ async function pipeUpstream(targetUrl, req, res, redirectCount = 0, useDispatche
           if (done) break;
           if (res.writableEnded || res.destroyed) break;
           if (!res.write(value)) {
-            // backpressure：等待 drain；客户端断开则立即退出，避免永久挂起
             await new Promise((resolve) => {
               const onDone = () => {
                 res.off('drain', onDone);
@@ -314,7 +255,6 @@ async function pipeUpstream(targetUrl, req, res, redirectCount = 0, useDispatche
         }
         if (!res.writableEnded) res.end();
       } catch (e) {
-        // 客户端主动断开（换歌/关页面）属正常，不刷错误日志
         if (!res.destroyed) {
           console.warn(`[music] 音频流转发中断：${String(e && e.message || e)}`);
         }
@@ -326,15 +266,7 @@ async function pipeUpstream(targetUrl, req, res, redirectCount = 0, useDispatche
     };
     void pump();
   } catch (e) {
-    if (!res.headersSent) {
-      res.status(502).json({
-        error: '上游请求失败',
-        detail: String(e && e.message || e),
-        hint: dispatcher
-          ? `代理与直连均失败，请检查网络或调整 MUSIC_PROXY（当前：${PROXY_URL}）`
-          : '请检查服务器能否访问 music.163.com（可设置 MUSIC_PROXY 走代理）',
-      });
-    }
+    if (!res.headersSent) upstreamError(res, e);
   }
 }
 
@@ -342,40 +274,24 @@ router.get('/stream', async (req, res) => {
   const id = String(req.query.id || '').trim();
   if (!id) return res.status(400).json({ error: '缺少参数 id' });
 
-  // 1. 先調用 enhance/player/url 取得真實音頻 URL
-  //    ids 需要是 JSON 数组形式（不要对 [ ] 做 encodeURIComponent，否则上游解析不到）
-  const metaUrl =
-    `${UPSTREAM_BASE}/api/song/enhance/player/url` +
-    `?id=${encodeURIComponent(id)}&ids=%5B${encodeURIComponent(id)}%5D&br=320000`;
+  // 用 trackId 反查 previewUrl（前端只传 id，不把 URL 当参数，避免 SSRF）
+  const metaUrl = `${UPSTREAM_BASE}/lookup?id=${encodeURIComponent(id)}&country=${COUNTRY}`;
   try {
-    const metaJson = await fetchJsonWithFallback(metaUrl);
-    const songInfo = (metaJson.data && metaJson.data[0]) || {};
-    const audioUrl = songInfo.url;
+    const metaJson = await fetchJson(metaUrl);
+    const songInfo = (metaJson.results && metaJson.results[0]) || {};
+    const audioUrl = songInfo.previewUrl;
 
     if (!audioUrl) {
-      // 版權受限 / VIP / 下架，無法播放
       return res.status(403).json({
-        error: '無法播放',
+        error: '无法播放',
         reason: 'restricted',
-        code: songInfo.code || 0,
-        fee: songInfo.fee,
-        detail: '此歌曲因版權限制無法獲取音頻 URL（可能為 VIP 或下架歌曲）',
+        detail: '此歌曲没有可试听的音频片段（iTunes 试听源未提供）',
         hint: '请换一首歌试试',
       });
     }
-
-    // 2. pipe 真實音頻流（支援 Range seek）
     return pipeUpstream(audioUrl, req, res);
   } catch (e) {
-    if (!res.headersSent) {
-      res.status(502).json({
-        error: '上游请求失败',
-        detail: String(e && e.message || e),
-        hint: dispatcher
-          ? `代理与直连均失败，请检查网络或调整 MUSIC_PROXY（当前：${PROXY_URL}）`
-          : '请检查服务器能否访问 music.163.com（可设置 MUSIC_PROXY 走代理）',
-      });
-    }
+    if (!res.headersSent) upstreamError(res, e);
   }
 });
 

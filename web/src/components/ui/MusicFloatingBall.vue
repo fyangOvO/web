@@ -69,6 +69,7 @@ const {
   lyricWindowVisible,
   initMusic,
   search,
+  clearResults,
   playSong,
   togglePlay,
   next,
@@ -216,6 +217,18 @@ function playFromResults(song_idx: number) {
   const song = searchResults.value[song_idx];
   if (song) void playSong(song, searchResults.value);
 }
+/** 清空搜索：重置关键词、结果、错误提示 */
+function clearSearch() {
+  clearResults();
+}
+/** 快进/快退（秒） */
+function skipBy(sec: number) {
+  seek(currentTime.value + sec);
+}
+/** 结果行是否正在播放 */
+function isCurrentPlaying(id: string): boolean {
+  return currentSong.value?.id === id && isPlaying.value;
+}
 
 /**
  * 动态配色的悬停高亮。
@@ -340,24 +353,36 @@ const panelRight = computed(() => {
       </header>
 
       <div class="space-y-3 p-4 text-sm">
-        <!-- 搜索框 -->
+        <!-- 搜索框：输入即搜的引导 + 清除 + 加载态 -->
         <div class="flex gap-2">
-          <input
-            v-model="searchKeyword"
-            type="text"
-            :placeholder="$t('music.searchPlaceholder')"
-            class="min-w-0 flex-1 rounded-md border px-3 py-2 text-sm outline-none placeholder:opacity-60 focus:border-[rgb(var(--accent-1-rgb))]"
-            :style="inputStyle"
-            @keydown.enter.prevent="onSearchEnter"
-          />
+          <div class="relative min-w-0 flex-1">
+            <input
+              v-model="searchKeyword"
+              type="search"
+              :placeholder="$t('music.searchPlaceholder')"
+              class="w-full rounded-md border py-2 pl-3 pr-8 text-sm outline-none placeholder:opacity-60 focus:border-[rgb(var(--accent-1-rgb))]"
+              :style="inputStyle"
+              @keydown.enter.prevent="onSearchEnter"
+            />
+            <button
+              v-if="searchKeyword"
+              type="button"
+              :aria-label="$t('music.clearSearch')"
+              class="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 opacity-60 transition-opacity hover:opacity-100"
+              :style="{ color: pal.muted }"
+              @click="clearSearch"
+            >
+              <AppIcon name="close" class="size-3.5" />
+            </button>
+          </div>
           <button
             type="button"
-            :disabled="searching"
-            class="shrink-0 rounded-md px-3 py-2 text-white transition-opacity disabled:opacity-50"
+            :disabled="searching || !searchKeyword.trim()"
+            class="shrink-0 rounded-md px-3 py-2 text-white transition-opacity disabled:opacity-45"
             :style="{ background: 'linear-gradient(135deg, var(--accent-1), var(--accent-2))' }"
             @click="onSearchEnter"
           >
-            <AppIcon name="search" class="size-4" />
+            <AppIcon :name="searching ? 'refresh-cw' : 'search'" class="size-4" :class="searching ? 'animate-spin' : ''" />
           </button>
         </div>
 
@@ -427,18 +452,24 @@ const panelRight = computed(() => {
               <AppIcon name="music" class="size-4" />
             </div>
             <div class="min-w-0 flex-1">
-              <p class="flex items-center gap-1.5 text-xs font-medium" :style="{ color: pal.text }">
+              <p class="flex items-center gap-1.5 text-xs font-medium" :style="{ color: isCurrentPlaying(s.id) ? 'rgb(var(--accent-1-rgb))' : pal.text }">
                 <span class="truncate">{{ s.name }}</span>
                 <span
                   v-if="playableMap[s.id] === false"
                   class="shrink-0 rounded px-1 py-px text-[10px] font-normal leading-tight text-amber-700 ring-1 ring-amber-400/60 dark:text-amber-300"
-                  :title="$t('music.vipRestricted')"
-                >VIP</span>
+                  :title="$t('music.noPreview')"
+                >{{ $t('music.noPreviewShort') }}</span>
+                <span
+                  v-else-if="s.isPreview"
+                  class="shrink-0 rounded px-1 py-px text-[10px] font-normal leading-tight"
+                  :style="{ color: 'rgb(var(--accent-1-rgb))', backgroundColor: 'rgba(var(--accent-1-rgb), 0.1)' }"
+                  :title="$t('music.previewHint')"
+                >30s</span>
               </p>
-              <p class="truncate text-[11px]" :style="{ color: pal.muted }">{{ s.artist }}</p>
+              <p class="truncate text-[11px]" :style="{ color: pal.muted }">{{ s.artist }}<span v-if="s.album"> · {{ s.album }}</span></p>
             </div>
             <AppIcon
-              v-if="currentSong?.id === s.id && isPlaying"
+              v-if="isCurrentPlaying(s.id)"
               name="pause"
               class="size-4 text-[rgb(var(--accent-1-rgb))]"
             />
@@ -451,6 +482,17 @@ const panelRight = computed(() => {
             />
           </li>
         </ul>
+
+        <!-- 空态：未搜索时引导输入 -->
+        <div
+          v-else-if="!currentSong && !searching && !errorMsg"
+          class="flex flex-col items-center gap-1 rounded-lg border border-dashed px-3 py-5 text-center"
+          :style="{ borderColor: pal.divider, color: pal.muted }"
+        >
+          <AppIcon name="music" class="size-5 opacity-60" />
+          <p class="text-[11px]">{{ $t('music.emptyHint') }}</p>
+          <p class="text-[10px] opacity-70">{{ $t('music.previewHint') }}</p>
+        </div>
 
         <!-- 当前播放 -->
         <div
@@ -469,44 +511,65 @@ const panelRight = computed(() => {
           </div>
           <div class="min-w-0 flex-1">
             <p class="truncate text-sm font-semibold" :style="{ color: pal.text }">{{ currentSong.name }}</p>
-            <p class="truncate text-xs" :style="{ color: pal.muted }">{{ currentSong.artist }}</p>
+            <p class="truncate text-xs" :style="{ color: pal.muted }">{{ currentSong.artist }}<span v-if="currentSong.album"> · {{ currentSong.album }}</span></p>
           </div>
+          <span
+            v-if="currentSong.isPreview"
+            class="shrink-0 rounded px-1.5 py-0.5 text-[10px]"
+            :style="{ color: 'rgb(var(--accent-1-rgb))', backgroundColor: 'rgba(var(--accent-1-rgb), 0.1)' }"
+            :title="$t('music.previewHint')"
+          >30s</span>
         </div>
 
-        <!-- 进度条 -->
+        <!-- 进度条：无歌曲时禁用，30s 试听显示真实时长 -->
         <div class="space-y-1">
           <input
             type="range"
             min="0"
-            :max="duration || 0"
+            :max="duration || 30"
             :value="currentTime"
             step="0.1"
-            class="w-full accent-[rgb(var(--accent-1-rgb))]"
+            :disabled="!currentSong"
+            class="w-full accent-[rgb(var(--accent-1-rgb))] disabled:opacity-40"
             @input="onSeekInput"
           />
           <div class="flex justify-between text-[11px]" :style="{ color: pal.muted }">
             <span>{{ fmt(currentTime) }}</span>
-            <span>{{ fmt(duration) }}</span>
+            <span>{{ fmt(duration) }}<span v-if="currentSong && !duration" class="opacity-60"> · --:--</span></span>
           </div>
         </div>
 
-        <!-- 控制 -->
-        <div class="flex items-center justify-between">
+        <!-- 控制：上一首 / 快退 15s / 播放 / 快进 15s / 下一首 -->
+        <div class="flex items-center justify-between gap-1">
           <button
             type="button"
             :aria-label="$t('music.prev')"
-            class="rounded-md p-2 transition-colors"
+            :disabled="!currentSong"
+            class="rounded-md p-1.5 transition-colors disabled:opacity-35"
             :style="{ color: pal.muted }"
             @mouseenter="onRowEnter"
             @mouseleave="onRowLeave"
             @click="prev"
           >
-            <AppIcon name="skip-back" class="size-5" />
+            <AppIcon name="skip-back" class="size-4" />
+          </button>
+          <button
+            type="button"
+            :aria-label="$t('music.rewind15')"
+            :disabled="!currentSong"
+            class="relative grid size-8 place-items-center rounded-md transition-colors disabled:opacity-35"
+            :style="{ color: pal.muted }"
+            :title="$t('music.rewind15')"
+            @click="skipBy(-15)"
+          >
+            <AppIcon name="refresh-cw" class="size-5 -scale-x-100" />
+            <span class="absolute text-[8px] font-bold">15</span>
           </button>
           <button
             type="button"
             :aria-label="$t('music.playPause')"
-            class="grid size-11 place-items-center rounded-full text-white shadow-md transition-transform hover:scale-105"
+            :disabled="!currentSong"
+            class="grid size-11 shrink-0 place-items-center rounded-full text-white shadow-md transition-transform hover:scale-105 disabled:opacity-45"
             :style="{ background: 'linear-gradient(135deg, var(--accent-1), var(--accent-2))' }"
             @click="togglePlay"
           >
@@ -514,14 +577,27 @@ const panelRight = computed(() => {
           </button>
           <button
             type="button"
+            :aria-label="$t('music.forward15')"
+            :disabled="!currentSong"
+            class="relative grid size-8 place-items-center rounded-md transition-colors disabled:opacity-35"
+            :style="{ color: pal.muted }"
+            :title="$t('music.forward15')"
+            @click="skipBy(15)"
+          >
+            <AppIcon name="refresh-cw" class="size-5" />
+            <span class="absolute text-[8px] font-bold">15</span>
+          </button>
+          <button
+            type="button"
             :aria-label="$t('music.next')"
-            class="rounded-md p-2 transition-colors"
+            :disabled="!currentSong"
+            class="rounded-md p-1.5 transition-colors disabled:opacity-35"
             :style="{ color: pal.muted }"
             @mouseenter="onRowEnter"
             @mouseleave="onRowLeave"
             @click="next"
           >
-            <AppIcon name="skip-forward" class="size-5" />
+            <AppIcon name="skip-forward" class="size-4" />
           </button>
         </div>
 

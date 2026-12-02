@@ -15,6 +15,9 @@ export interface MusicSong {
   album?: string;
   cover?: string;
   duration?: number; // 秒
+  /** 音源标识：iTunes 试听片段只有 30 秒 */
+  source?: 'itunes';
+  isPreview?: boolean;
 }
 
 /** 解析后的歌词行 */

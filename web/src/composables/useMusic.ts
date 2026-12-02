@@ -13,7 +13,10 @@ const currentSong = ref<MusicSong | null>(null);
 const isPlaying = ref(false);
 const currentTime = ref(0);
 const duration = ref(0);
-const volume = ref(0.7);
+/** 音量：从 localStorage 恢复，用户上次调的音量跨刷新保留 */
+const STORAGE_VOLUME = 'music_volume';
+const _savedVolume = Number(localStorage.getItem(STORAGE_VOLUME));
+const volume = ref(_savedVolume >= 0 && _savedVolume <= 1 ? _savedVolume : 0.7);
 const queue = ref<MusicSong[]>([]);
 const currentIndex = ref(-1);
 const searchResults = ref<MusicSong[]>([]);
@@ -205,7 +208,7 @@ function _onError() {
   // 区分「网络/服务端失败」与「解码失败」，给出可操作提示
   const code = audio?.error?.code;
   if (code === 4 || code === 3) {
-    errorMsg.value = '音频加载失败，可能无版权或该歌曲受限';
+    errorMsg.value = '音频加载失败，该歌曲可能没有试听片段';
   } else {
     errorMsg.value = '音频加载失败，请检查网络或稍后重试';
   }
@@ -265,7 +268,7 @@ async function search(keyword?: string) {
 
 /**
  * 批量检查并记录可播放性（失败静默，不影响主流程）
- * 拿到结果后按「可播放优先」重排搜索结果，避免用户在一堆 VIP 歌曲里找能播的。
+ * 拿到结果后按「可播放优先」重排搜索结果，避免用户在一堆无试听片段的歌曲里找能播的。
  * 注意：只重排 searchResults（展示用），已入队的 queue 顺序保持不变，
  *      否则 currentIndex 会错位。
  */
@@ -330,7 +333,7 @@ async function playSong(song: MusicSong, newQueue?: MusicSong[]) {
   } catch (e) {
     // 前端已知该曲不可播放（搜索结果里已标注），直接给明确提示
     if (playableMap.value[song.id] === false) {
-      errorMsg.value = `「${song.name}」为 VIP / 版权受限歌曲，无法播放，请换一首`;
+      errorMsg.value = `「${song.name}」没有可试听的音频片段，请换一首`;
       needsUserGesture.value = false;
     } else if (_isAutoplayBlocked(e)) {
       // 浏览器自动播放策略：需要一次用户手势。不当作错误，给出可操作提示。
@@ -392,6 +395,15 @@ function seek(t: number) {
 function setVolume(v: number) {
   volume.value = v;
   if (audio) audio.volume = v;
+  try { localStorage.setItem(STORAGE_VOLUME, String(v)); } catch (_) { /* 隐私模式下忽略 */ }
+}
+
+/** 清空搜索结果，回到空态 */
+function clearResults() {
+  searchKeyword.value = '';
+  searchResults.value = [];
+  playableMap.value = {};
+  errorMsg.value = '';
 }
 
 function togglePlayer() { playerOpen.value = !playerOpen.value; }
@@ -427,6 +439,7 @@ export function useMusic() {
     // 方法
     initMusic,
     search,
+    clearResults,
     playSong,
     togglePlay,
     resumeByUserGesture,

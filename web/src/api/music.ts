@@ -1,23 +1,41 @@
 /**
- * 网易云音乐前端 API 层
- * - 复用 web/src/api/index.ts 中的 axios 实例 `api`（baseURL=/api）
- * - search/lyric/detail：JSON
- * - stream：返回 URL 字串交由 <audio> 直接使用
+ * 音乐 API 层（音源：iTunes Search API，经后端 /api/music 代理）
+ * - search/detail：JSON，映射 iTunes 字段为前端 MusicSong
+ * - stream：返回 URL 字串交由 <audio> 直接使用（后端用 trackId 反查 previewUrl）
+ * - 音源只提供 30 秒试听片段，UI 用 isPreview/source 标识
  */
 import { api } from './index';
 import type { MusicSong } from '../types';
 
-/** 网易云搜索结果原始项 -> MusicSong */
-function mapNeteaseSong(raw: Record<string, unknown>): MusicSong {
-  const ar = Array.isArray(raw.artists) ? (raw.artists as Array<{ name?: string }>) : [];
-  const al = raw.album as { name?: string; picUrl?: string } | undefined;
+interface ITunesTrack {
+  trackId?: number;
+  trackName?: string;
+  artistName?: string;
+  collectionName?: string;
+  artworkUrl100?: string;
+  trackTimeMillis?: number;
+  previewUrl?: string;
+  primaryGenreName?: string;
+  releaseDate?: string;
+}
+
+/** artworkUrl100 尾段是 100x100bb，换成 600x600bb 拿高清封面（两侧尺寸同步换，兼容其他尺寸） */
+function hiResArtwork(url?: string): string | undefined {
+  if (!url) return undefined;
+  return url.replace(/\/\d+x\d+bb\.(jpg|png)$/i, '/600x600bb.$1');
+}
+
+/** iTunes 原始项 -> MusicSong */
+function mapITunesSong(raw: ITunesTrack): MusicSong {
   return {
-    id: String(raw.id ?? ''),
-    name: String(raw.name ?? ''),
-    artist: ar.map((a) => a.name || '').filter(Boolean).join(' / ') || '未知艺术家',
-    album: al?.name,
-    cover: al?.picUrl,
-    duration: typeof raw.duration === 'number' ? Math.floor(raw.duration / 1000) : undefined,
+    id: String(raw.trackId ?? ''),
+    name: String(raw.trackName ?? '未知歌曲'),
+    artist: String(raw.artistName ?? '未知艺术家'),
+    album: raw.collectionName,
+    cover: hiResArtwork(raw.artworkUrl100),
+    duration: typeof raw.trackTimeMillis === 'number' ? Math.floor(raw.trackTimeMillis / 1000) : undefined,
+    source: 'itunes',
+    isPreview: !!raw.previewUrl,
   };
 }
 
@@ -26,8 +44,8 @@ export async function searchMusic(keyword: string, limit = 20): Promise<MusicSon
   const { data } = await api.get('/music/search', {
     params: { s: keyword, limit },
   });
-  const songs = (data?.result?.songs || []) as Array<Record<string, unknown>>;
-  return songs.map(mapNeteaseSong);
+  const songs = (data?.results || []) as ITunesTrack[];
+  return songs.map(mapITunesSong);
 }
 
 /**
@@ -68,7 +86,7 @@ export async function probeSong(id: string): Promise<MusicRestrictedInfo> {
       const j = await res.json().catch(() => ({}));
       return {
         restricted: true,
-        detail: j?.detail || '此歌曲因版权限制无法播放',
+        detail: j?.detail || '此歌曲没有可试听的音频片段',
         hint: j?.hint || '请换一首歌试试',
       };
     }
@@ -86,38 +104,28 @@ export interface MusicLyricRaw {
 
 /**
  * 取歌词。
- * 说明：网易云公开接口现已不下发逐字时间轴（klyric/yrc 恒为空），
- * 因此只用逐行 lrc；翻译 tlyric 若存在则一并带回，供后续双语展示。
+ * 说明：iTunes Search API 不提供逐行歌词，后端返回空串；
+ * 前端据此在歌词窗显示「试听片段暂无逐行歌词」提示，不伪造字幕。
  */
 export async function getMusicLyric(id: string): Promise<MusicLyricRaw> {
   if (!id) return { lrc: '', tlyric: '' };
-  const { data } = await api.get('/music/lyric', { params: { id } });
-  return {
-    lrc: String(data?.lrc?.lyric || ''),
-    tlyric: String(data?.tlyric?.lyric || ''),
-  };
+  try {
+    const { data } = await api.get('/music/lyric', { params: { id } });
+    return {
+      lrc: String(data?.lrc?.lyric || ''),
+      tlyric: String(data?.tlyric?.lyric || ''),
+    };
+  } catch {
+    return { lrc: '', tlyric: '' };
+  }
 }
 
 export async function getMusicDetail(id: string): Promise<MusicSong | null> {
   if (!id) return null;
   const { data } = await api.get('/music/detail', { params: { id } });
-  const songs = (data?.songs || []) as Array<Record<string, unknown>>;
+  const songs = (data?.results || []) as ITunesTrack[];
   if (!songs.length) return null;
-  const first = songs[0];
-  const ar = Array.isArray(first.artists)
-    ? (first.artists as Array<{ name?: string }>)
-    : Array.isArray(first.ar)
-      ? (first.ar as Array<{ name?: string }>)
-      : [];
-  const al = (first.album || first.al) as { name?: string; picUrl?: string } | undefined;
-  return {
-    id: String(first.id ?? id),
-    name: String(first.name ?? ''),
-    artist: ar.map((a) => a.name || '').filter(Boolean).join(' / ') || '未知艺术家',
-    album: al?.name,
-    cover: al?.picUrl,
-    duration: typeof first.duration === 'number' ? Math.floor(first.duration / 1000) : undefined,
-  };
+  return mapITunesSong(songs[0]);
 }
 
 /** 取得音频流 URL（交由 <audio> src 使用，不主动请求） */

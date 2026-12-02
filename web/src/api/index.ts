@@ -305,7 +305,7 @@ export interface SiteSettings {
   backgroundType: string;
   // 看板娘
   companionEnabled: boolean;
-  companionSkin: 'default' | 'cat' | 'bunny' | 'bear' | 'panda' | 'fox' | 'avatar' | 'custom';
+  companionSkin: 'default' | 'cat' | 'bunny' | 'bear' | 'panda' | 'fox' | 'avatar' | 'custom' | 'style-pixel8' | 'style-pixel16' | 'style-hd2d' | 'style-ink' | 'style-cyber' | 'style-rubber' | 'style-chibi' | 'style-lowpoly' | 'style-clay' | 'style-comic' | 'style-wuxia' | 'style-storybook';
   companionIdleAnim: 'bob' | 'sway' | 'breathe' | 'none' | 'custom';
   companionIdleAnimImage: string;
   companionCustomImage: string;

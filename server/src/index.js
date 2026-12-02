@@ -1447,7 +1447,7 @@ app.put('/api/admin/settings', (req, res) => {
   }
   // 看板娘
   if (typeof body.companionEnabled === 'boolean') db.settings.companionEnabled = body.companionEnabled;
-  const VALID_SKIN = ['default', 'cat', 'bunny', 'bear', 'panda', 'fox', 'avatar', 'custom'];
+  const VALID_SKIN = ['default', 'cat', 'bunny', 'bear', 'panda', 'fox', 'avatar', 'custom', 'style-pixel8', 'style-pixel16', 'style-hd2d', 'style-ink', 'style-cyber', 'style-rubber', 'style-chibi', 'style-lowpoly', 'style-clay', 'style-comic', 'style-wuxia', 'style-storybook'];
   if (typeof body.companionSkin === 'string' && VALID_SKIN.includes(body.companionSkin)) {
     db.settings.companionSkin = body.companionSkin;
   }
