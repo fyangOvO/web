@@ -64,8 +64,7 @@ function onKeydown(e: KeyboardEvent) {
             </button>
             <button
               type="button"
-              class="ui-btn--danger"
-              :class="state.danger ? '' : 'ui-btn--info'"
+              :class="state.danger ? 'ui-btn--danger' : 'ui-btn--info'"
               @click="confirm"
             >
               <AppIcon :name="state.danger ? 'trash' : 'check'" class="size-4" />
