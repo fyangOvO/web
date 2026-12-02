@@ -352,6 +352,7 @@ const messages = {
     'admin.group.content': '內容管理',
     'admin.group.interaction': '互動管理',
     'admin.group.site': '站點配置',
+    'admin.group.visual': '視覺特效',
     'admin.group.pages': '前台頁面',
 
     // === 後台 Tab ===
@@ -368,7 +369,14 @@ const messages = {
     'admin.tab.plans': '計劃',
     'admin.tab.profile': '資料設置',
     'admin.tab.navbar': '導航欄',
-    'admin.tab.settings': '站點設置',
+    'admin.tab.albumLayout': '相冊版面',
+    'admin.tab.language': '站點語言',
+    'admin.tab.font': '站點字體',
+    'admin.tab.clickFx': '點擊特效',
+    'admin.tab.music': '音樂播放器',
+    'admin.tab.background': '背景效果',
+    'admin.tab.fxTemplates': 'FX 背景模板',
+    'admin.tab.companion': '看板娘',
     'admin.tab.pages': '頁面導航',
 
     // === 後台操作 ===
@@ -951,6 +959,7 @@ const messages = {
     'admin.group.content': '内容管理',
     'admin.group.interaction': '互动管理',
     'admin.group.site': '站点配置',
+    'admin.group.visual': '视觉特效',
     'admin.group.pages': '前台页面',
 
     // === 后台 Tab ===
@@ -967,7 +976,14 @@ const messages = {
     'admin.tab.plans': '计划',
     'admin.tab.profile': '资料设置',
     'admin.tab.navbar': '导航栏',
-    'admin.tab.settings': '站点设置',
+    'admin.tab.albumLayout': '相册版面',
+    'admin.tab.language': '站点语言',
+    'admin.tab.font': '站点字体',
+    'admin.tab.clickFx': '点击特效',
+    'admin.tab.music': '音乐播放器',
+    'admin.tab.background': '背景效果',
+    'admin.tab.fxTemplates': 'FX 背景模板',
+    'admin.tab.companion': '看板娘',
     'admin.tab.pages': '页面导航',
 
     // === 后台操作 ===
@@ -1550,6 +1566,7 @@ const messages = {
     'admin.group.content': 'Content',
     'admin.group.interaction': 'Interaction',
     'admin.group.site': 'Site Config',
+    'admin.group.visual': 'Visual Effects',
     'admin.group.pages': 'Frontend Pages',
 
     // === Admin Tabs ===
@@ -1566,7 +1583,14 @@ const messages = {
     'admin.tab.plans': 'Plans',
     'admin.tab.profile': 'Profile',
     'admin.tab.navbar': 'Navbar',
-    'admin.tab.settings': 'Settings',
+    'admin.tab.albumLayout': 'Album Layout',
+    'admin.tab.language': 'Language',
+    'admin.tab.font': 'Font',
+    'admin.tab.clickFx': 'Click Effects',
+    'admin.tab.music': 'Music Player',
+    'admin.tab.background': 'Background',
+    'admin.tab.fxTemplates': 'FX Templates',
+    'admin.tab.companion': 'Companion',
     'admin.tab.pages': 'Page Links',
 
     // === Admin Actions ===

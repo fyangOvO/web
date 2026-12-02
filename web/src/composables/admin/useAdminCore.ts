@@ -26,10 +26,17 @@ type Tab =
   | 'album'
   | 'profile'
   | 'navbar'
-  | 'settings'
   | 'banners'
   | 'plans'
-  | 'pages';
+  | 'pages'
+  | 'album-layout'
+  | 'language'
+  | 'font'
+  | 'click-fx'
+  | 'music'
+  | 'background'
+  | 'fx-templates'
+  | 'companion';
 
 interface TabItem {
   key: Tab;
@@ -84,7 +91,22 @@ const TAB_GROUPS: TabGroup[] = [
       { key: 'navbar', label: 'admin.tab.navbar', icon: 'menu', desc: 'admin.tab.navbar' },
       { key: 'pages', label: 'admin.tab.pages', icon: 'globe', desc: 'admin.tab.pages' },
       { key: 'profile', label: 'admin.tab.profile', icon: 'user', desc: 'admin.tab.profile' },
-      { key: 'settings', label: 'admin.tab.settings', icon: 'settings', desc: 'admin.tab.settings' },
+      { key: 'album-layout', label: 'admin.tab.albumLayout', icon: 'image', desc: 'admin.tab.albumLayout' },
+      { key: 'language', label: 'admin.tab.language', icon: 'globe', desc: 'admin.tab.language' },
+      { key: 'font', label: 'admin.tab.font', icon: 'type', desc: 'admin.tab.font' },
+    ],
+  },
+  {
+    key: 'visual',
+    label: 'admin.group.visual',
+    icon: 'sparkle',
+    desc: 'admin.group.visual',
+    items: [
+      { key: 'click-fx', label: 'admin.tab.clickFx', icon: 'sparkle', desc: 'admin.tab.clickFx' },
+      { key: 'music', label: 'admin.tab.music', icon: 'music', desc: 'admin.tab.music' },
+      { key: 'background', label: 'admin.tab.background', icon: 'layers', desc: 'admin.tab.background' },
+      { key: 'fx-templates', label: 'admin.tab.fxTemplates', icon: 'grid', desc: 'admin.tab.fxTemplates' },
+      { key: 'companion', label: 'admin.tab.companion', icon: 'heart', desc: 'admin.tab.companion' },
     ],
   },
 ];
@@ -97,6 +119,7 @@ const expandedGroups = ref<Record<string, boolean>>({
   content: true,
   interact: true,
   site: true,
+  visual: true,
   'frontend-pages': true,
 });
 
