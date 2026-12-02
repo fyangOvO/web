@@ -1,6 +1,7 @@
 import { ref } from 'vue';
-import { getSettings, adminUpdateSettings, type SiteSettings, type AlbumLayout } from '../api';
+import { getSettings, adminUpdateSettings, type SiteSettings, type AlbumLayout, type AdminPageLink } from '../api';
 import { DEFAULT_FX_BACKGROUNDS, resolveFxConfig, type FxBackgroundsConfig } from './useBackgroundTemplates';
+import { resolveAdminPageLinks } from './useAdminPageLinks';
 
 /** 相冊版面配置默認值（與後端 DEFAULT_ALBUM_LAYOUT 保持一致） */
 export const DEFAULT_ALBUM_LAYOUT: AlbumLayout = {
@@ -28,6 +29,8 @@ const musicSkinBlur = ref(12);
 const backgroundType = ref('aurora');
 // /fx 备用首页背景模板
 const fxBackgrounds = ref<FxBackgroundsConfig>({ ...DEFAULT_FX_BACKGROUNDS, enabled: [...DEFAULT_FX_BACKGROUNDS.enabled] });
+// 后台侧栏的前台页面入口（登记表里新增的页面会自动补齐）
+const adminPageLinks = ref<AdminPageLink[]>(resolveAdminPageLinks());
 // 看板娘
 const companionEnabled = ref(true);
 const companionSkin = ref<SiteSettings['companionSkin']>('default');
@@ -67,6 +70,7 @@ async function fetchSettings() {
     musicSkinBlur.value = typeof data.musicSkinBlur === 'number' ? data.musicSkinBlur : 12;
     backgroundType.value = data.backgroundType || 'aurora';
     fxBackgrounds.value = resolveFxConfig(data.fxBackgrounds);
+    adminPageLinks.value = resolveAdminPageLinks(data.adminPageLinks);
     companionEnabled.value = data.companionEnabled !== false;
     companionSkin.value = data.companionSkin || 'default';
     companionIdleAnim.value = data.companionIdleAnim || 'bob';
@@ -113,6 +117,7 @@ async function updateSettings(payload: Partial<SiteSettings>) {
   if (typeof payload.musicSkinBlur === 'number') musicSkinBlur.value = payload.musicSkinBlur;
   if (payload.backgroundType) backgroundType.value = payload.backgroundType;
   if (payload.fxBackgrounds) fxBackgrounds.value = resolveFxConfig(payload.fxBackgrounds);
+  if (Array.isArray(payload.adminPageLinks)) adminPageLinks.value = resolveAdminPageLinks(payload.adminPageLinks);
   if (typeof payload.companionEnabled === 'boolean') companionEnabled.value = payload.companionEnabled;
   if (payload.companionSkin) companionSkin.value = payload.companionSkin;
   if (payload.companionIdleAnim) companionIdleAnim.value = payload.companionIdleAnim;
@@ -153,6 +158,7 @@ export function useSettings() {
     musicSkinBlur,
     backgroundType,
     fxBackgrounds,
+    adminPageLinks,
     companionEnabled,
     companionSkin,
     companionIdleAnim,

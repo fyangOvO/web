@@ -146,6 +146,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'contacts', name: 'admin-contacts', component: () => import('../views/admin/AdminContactsPage.vue') },
       { path: 'nav', name: 'admin-nav', component: () => import('../views/admin/AdminNavPage.vue') },
       { path: 'navbar', name: 'admin-navbar', component: () => import('../views/admin/AdminNavbarPage.vue') },
+      { path: 'pages', name: 'admin-pages', component: () => import('../views/admin/AdminPagesPage.vue') },
       { path: 'profile', name: 'admin-profile', component: () => import('../views/admin/AdminProfilePage.vue') },
       { path: 'settings', name: 'admin-settings', component: () => import('../views/admin/AdminSettingsPage.vue') },
       { path: ':pathMatch(.*)*', redirect: '/admin/posts' },

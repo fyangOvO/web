@@ -352,6 +352,7 @@ const messages = {
     'admin.group.content': '內容管理',
     'admin.group.interaction': '互動管理',
     'admin.group.site': '站點配置',
+    'admin.group.pages': '前台頁面',
 
     // === 後台 Tab ===
     'admin.tab.posts': '文章',
@@ -368,6 +369,7 @@ const messages = {
     'admin.tab.profile': '資料設置',
     'admin.tab.navbar': '導航欄',
     'admin.tab.settings': '站點設置',
+    'admin.tab.pages': '頁面導航',
 
     // === 後台操作 ===
     'admin.action.create': '創建',
@@ -949,6 +951,7 @@ const messages = {
     'admin.group.content': '内容管理',
     'admin.group.interaction': '互动管理',
     'admin.group.site': '站点配置',
+    'admin.group.pages': '前台页面',
 
     // === 后台 Tab ===
     'admin.tab.posts': '文章',
@@ -965,6 +968,7 @@ const messages = {
     'admin.tab.profile': '资料设置',
     'admin.tab.navbar': '导航栏',
     'admin.tab.settings': '站点设置',
+    'admin.tab.pages': '页面导航',
 
     // === 后台操作 ===
     'admin.action.create': '创建',
@@ -1546,6 +1550,7 @@ const messages = {
     'admin.group.content': 'Content',
     'admin.group.interaction': 'Interaction',
     'admin.group.site': 'Site Config',
+    'admin.group.pages': 'Frontend Pages',
 
     // === Admin Tabs ===
     'admin.tab.posts': 'Posts',
@@ -1562,6 +1567,7 @@ const messages = {
     'admin.tab.profile': 'Profile',
     'admin.tab.navbar': 'Navbar',
     'admin.tab.settings': 'Settings',
+    'admin.tab.pages': 'Page Links',
 
     // === Admin Actions ===
     'admin.action.create': 'Create',

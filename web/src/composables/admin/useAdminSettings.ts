@@ -1,7 +1,12 @@
 import { ref, watch } from 'vue';
-import type { AlbumLayout, AlbumPhotoSettings, SiteSettings } from '../../api';
+import type { AlbumLayout, AlbumPhotoSettings, SiteSettings, AdminPageLink } from '../../api';
 import { DEFAULT_ALBUM_LAYOUT, useSettings } from '../useSettings';
 import { DEFAULT_FX_BACKGROUNDS, resolveFxConfig, type FxBackgroundsConfig } from '../useBackgroundTemplates';
+import {
+  ADMIN_PAGE_CATALOG,
+  DEFAULT_ADMIN_PAGE_LINKS,
+  resolveAdminPageLinks,
+} from '../useAdminPageLinks';
 import { setLang, type SupportedLang } from '../useI18n';
 import { showToast } from './adminToast';
 import { loggedIn } from './useAdminCore';
@@ -120,6 +125,11 @@ const fxBackgroundsForm = ref<FxBackgroundsConfig>({
 const fxBackgroundsSaving = ref(false);
 let fxBackgroundsWatched = false;
 
+/** 前台页面导航：同样先改表单，点保存才写入站点设置 */
+const adminPageLinksForm = ref<AdminPageLink[]>(resolveAdminPageLinks());
+const adminPageLinksSaving = ref(false);
+let adminPageLinksWatched = false;
+
 /**
  * 站点设置的后台写操作包装。
  * 所有 settings ref 直接透传 useSettings() 的单例，保证前台/后台看到同一份值。
@@ -144,6 +154,7 @@ export function useAdminSettings() {
     musicSkinBlur,
     backgroundType,
     fxBackgrounds,
+    adminPageLinks,
     companionEnabled,
     companionSkin,
     companionIdleAnim,
@@ -200,6 +211,78 @@ export function useAdminSettings() {
       { immediate: true },
     );
     fxBackgroundsWatched = true;
+  }
+
+  /* ---------- 前台页面导航（后台侧栏入口） ---------- */
+  if (!adminPageLinksWatched) {
+    watch(
+      () => adminPageLinks.value,
+      (v) => { adminPageLinksForm.value = resolveAdminPageLinks(v).map((x) => ({ ...x })); },
+      { immediate: true },
+    );
+    adminPageLinksWatched = true;
+  }
+
+  function toggleAdminPageLink(key: string) {
+    adminPageLinksForm.value = adminPageLinksForm.value.map((item) =>
+      item.key === key ? { ...item, enabled: !item.enabled } : { ...item },
+    );
+  }
+
+  function moveAdminPageLink(key: string, delta: number) {
+    const list = adminPageLinksForm.value.map((x) => ({ ...x }));
+    const i = list.findIndex((x) => x.key === key);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    adminPageLinksForm.value = list;
+  }
+
+  function updateAdminPageLink(key: string, patch: Partial<Pick<AdminPageLink, 'label' | 'icon' | 'path'>>) {
+    adminPageLinksForm.value = adminPageLinksForm.value.map((item) =>
+      item.key === key ? { ...item, ...patch } : { ...item },
+    );
+  }
+
+  function addAdminPageLink(label: string, path: string, icon: string): boolean {
+    const name = String(label || '').trim().slice(0, 16);
+    const href = String(path || '').trim();
+    if (!name || !href.startsWith('/') || href.startsWith('//')) return false;
+    if (adminPageLinksForm.value.length >= 30) return false;
+    adminPageLinksForm.value = [
+      ...adminPageLinksForm.value.map((x) => ({ ...x })),
+      { key: `custom-${Date.now().toString(36)}`, label: name, icon: icon || 'link', path: href.slice(0, 120), enabled: true },
+    ];
+    return true;
+  }
+
+  function removeAdminPageLink(key: string) {
+    if (ADMIN_PAGE_CATALOG.some((p) => p.key === key)) {
+      showToast('登记页面只能停用，不能删除');
+      return;
+    }
+    adminPageLinksForm.value = adminPageLinksForm.value.filter((x) => x.key !== key).map((x) => ({ ...x }));
+  }
+
+  function resetAdminPageLinks() {
+    adminPageLinksForm.value = resolveAdminPageLinks(DEFAULT_ADMIN_PAGE_LINKS).map((x) => ({ ...x }));
+  }
+
+  async function saveAdminPageLinks() {
+    if (adminPageLinksSaving.value) return;
+    adminPageLinksSaving.value = true;
+    try {
+      await updateSettings({ adminPageLinks: adminPageLinksForm.value.map((x) => ({ ...x })) });
+      showToast('页面导航已保存');
+    } catch (e) {
+      if (is401(e)) {
+        loggedIn.value = false;
+        return;
+      }
+      showToast('保存失敗，請重試');
+    } finally {
+      adminPageLinksSaving.value = false;
+    }
   }
 
   function toggleFxBackground(key: string) {
@@ -523,6 +606,7 @@ export function useAdminSettings() {
     musicSkinBlur,
     backgroundType,
     fxBackgrounds,
+    adminPageLinks,
     companionEnabled,
     companionSkin,
     companionIdleAnim,
@@ -540,6 +624,16 @@ export function useAdminSettings() {
     resetFxBackgrounds,
     toggleFxBackground,
     moveFxBackground,
+    /* 前台页面导航 */
+    adminPageLinksForm,
+    adminPageLinksSaving,
+    saveAdminPageLinks,
+    resetAdminPageLinks,
+    toggleAdminPageLink,
+    moveAdminPageLink,
+    updateAdminPageLink,
+    addAdminPageLink,
+    removeAdminPageLink,
     /* 相冊版面配置 */
     albumLayoutForm,
     albumLayoutSaving,

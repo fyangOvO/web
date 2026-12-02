@@ -1,18 +1,78 @@
 <script lang="ts">
-import { defineComponent } from 'vue';
+import { computed, defineComponent } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import AppIcon from '../components/ui/AppIcon.vue';
+import { useSettings } from '../composables/useSettings';
 import { initAdminLifecycle, useAdminCore } from '../composables/admin/useAdminCore';
 import { toast } from '../composables/admin/adminToast';
+
+interface NavItem {
+  key: string;
+  label: string;
+  icon: string;
+  desc: string;
+  path?: string;
+}
+interface NavGroup {
+  key: string;
+  label: string;
+  icon: string;
+  desc: string;
+  items: NavItem[];
+}
 
 export default defineComponent({
   components: { AppIcon, },
   name: 'AdminLayout',
   setup() {
     initAdminLifecycle();
+    const core = useAdminCore();
+    const router = useRouter();
+    const route = useRoute();
+    const { adminPageLinks } = useSettings();
+
+    // 后台侧栏额外的「前台页面」分组：来自后台可配置的页面登记表，
+    // 新页面登记并启用后这里自动出现，点击直达前台路由。
+    const pageNavGroup = computed<NavGroup>(() => ({
+      key: 'frontend-pages',
+      label: 'admin.group.pages',
+      icon: 'globe',
+      desc: 'admin.group.pages',
+      items: adminPageLinks.value
+        .filter((link) => link.enabled)
+        .map((link) => ({
+          key: `page-${link.key}`,
+          label: link.label,
+          icon: link.icon,
+          desc: link.path,
+          path: link.path,
+        })),
+    }));
+    const NAV_GROUPS = computed<NavGroup[]>(() => [
+      ...core.TAB_GROUPS,
+      ...(pageNavGroup.value.items.length ? [pageNavGroup.value] : []),
+    ]);
+
+    function onNavClick(item: NavItem) {
+      if (item.path) {
+        void router.push(item.path);
+        core.mobileNavOpen.value = false;
+        return;
+      }
+      core.selectTab(item.key as Parameters<typeof core.selectTab>[0]);
+    }
+
+    function isNavActive(item: NavItem) {
+      return item.path ? route.path === item.path : core.tab.value === item.key;
+    }
+
     return {
-      ...useAdminCore(),
+      ...core,
+      NAV_GROUPS,
+      onNavClick,
+      isNavActive,
+      router,
       toast,
-      AppIcon,
     };
   },
 });
@@ -235,7 +295,7 @@ export default defineComponent({
             </button>
           </div>
           <nav class="space-y-4">
-            <div v-for="g in TAB_GROUPS" :key="g.key">
+            <div v-for="g in NAV_GROUPS" :key="g.key">
               <p class="mb-1.5 px-2 text-xs font-semibold tracking-wide text-slate-400 uppercase">{{ $t(g.label as any) }}</p>
               <div class="space-y-1">
                 <button
@@ -244,14 +304,14 @@ export default defineComponent({
                   type="button"
                   class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors"
                   :class="
-                    tab === t.key
+                    isNavActive(t)
                       ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white'
                       : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                   "
-                  @click="selectTab(t.key)"
+                  @click="onNavClick(t)"
                 >
                   <AppIcon :name="t.icon" class="size-4 shrink-0" />
-                  {{ $t(t.label as any) }}
+                  {{ t.path ? t.label : $t(t.label as any) }}
                 </button>
               </div>
             </div>
@@ -268,7 +328,7 @@ export default defineComponent({
         >
           <div class="glass rounded-2xl p-3">
             <nav class="space-y-1">
-              <div v-for="g in TAB_GROUPS" :key="g.key">
+              <div v-for="g in NAV_GROUPS" :key="g.key">
                 <!-- 分组头：点击折叠/展开 -->
                 <button
                   type="button"
@@ -294,14 +354,14 @@ export default defineComponent({
                     type="button"
                     class="group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition-all"
                     :class="
-                      tab === t.key
+                      isNavActive(t)
                         ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/25'
                         : 'text-slate-600 hover:bg-slate-500/8 hover:text-cyan-600 dark:text-slate-300 dark:hover:text-cyan-400'
                     "
-                    @click="selectTab(t.key)"
+                    @click="onNavClick(t)"
                   >
                     <AppIcon :name="t.icon" class="size-4 shrink-0" />
-                    <span class="truncate">{{ $t(t.label as any) }}</span>
+                    <span class="truncate">{{ t.path ? t.label : $t(t.label as any) }}</span>
                   </button>
                 </div>
               </div>

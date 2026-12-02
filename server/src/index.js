@@ -260,6 +260,28 @@ function sanitizeFxBackgrounds(raw) {
   return { enabled: enabled.length ? enabled : [...VALID_FX_BG], interval };
 }
 
+/** 后台侧栏的前台页面入口。路径只允许站内相对地址，避免把外部链接写进侧栏。 */
+function sanitizeAdminPageLinks(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  return raw.slice(0, 30).map((item) => {
+    if (!item || typeof item !== 'object') return null;
+    const key = String(item.key || '').trim().toLowerCase();
+    const label = String(item.label || '').trim().slice(0, 16);
+    const path = String(item.path || '').trim();
+    if (!/^[a-z0-9-]{1,32}$/.test(key) || seen.has(key) || !label) return null;
+    if (!path.startsWith('/') || path.startsWith('//') || path.length > 120) return null;
+    seen.add(key);
+    return {
+      key,
+      label,
+      path,
+      icon: /^[a-z0-9-]{1,32}$/.test(String(item.icon || '')) ? String(item.icon).trim() : 'link',
+      enabled: item.enabled !== false,
+    };
+  }).filter(Boolean);
+}
+
 /** 站点设置序列化：公开接口与后台接口共用，避免字段定义漂移。
  * includeNavItems 为 true 时额外输出 navItems（仅公开接口需要）。 */
 function serializeSettings(s, includeNavItems = false) {
@@ -284,6 +306,8 @@ function serializeSettings(s, includeNavItems = false) {
     backgroundType: s.backgroundType || 'aurora',
     // /fx 备用首页背景模板配置
     fxBackgrounds: sanitizeFxBackgrounds(s.fxBackgrounds),
+    // 后台侧栏的前台页面入口
+    adminPageLinks: sanitizeAdminPageLinks(s.adminPageLinks),
     // 看板娘
     companionEnabled: s.companionEnabled !== false,
     companionSkin: s.companionSkin || 'default',
@@ -1609,6 +1633,10 @@ app.put('/api/admin/settings', (req, res) => {
   ];
   if (typeof body.siteFont === 'string' && VALID_FONTS.includes(body.siteFont)) {
     db.settings.siteFont = body.siteFont;
+  }
+  // 后台侧栏的前台页面入口
+  if (Array.isArray(body.adminPageLinks)) {
+    db.settings.adminPageLinks = sanitizeAdminPageLinks(body.adminPageLinks);
   }
   // 导航栏
   if (Array.isArray(body.navItems)) {

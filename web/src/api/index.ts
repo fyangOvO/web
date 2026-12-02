@@ -275,6 +275,15 @@ export interface AlbumLayout {
   photos: AlbumPhotoSettings;
 }
 
+/** 后台侧栏可配置的前台页面入口（路径仅允许站内地址） */
+export interface AdminPageLink {
+  key: string;
+  label: string;
+  icon: string;
+  path: string;
+  enabled: boolean;
+}
+
 export interface SiteSettings {
   fancyButtons: boolean;
   showCarousel: boolean;
@@ -305,6 +314,8 @@ export interface SiteSettings {
   backgroundType: string;
   /** /fx 备用首页的背景模板配置（启用顺序 + 轮播间隔） */
   fxBackgrounds: { enabled: string[]; interval: number };
+  /** 后台侧栏显示的前台页面入口 */
+  adminPageLinks: AdminPageLink[];
   // 看板娘
   companionEnabled: boolean;
   companionSkin: 'default' | 'cat' | 'bunny' | 'bear' | 'panda' | 'fox' | 'avatar' | 'custom' | 'style-pixel8' | 'style-pixel16' | 'style-hd2d' | 'style-ink' | 'style-cyber' | 'style-rubber' | 'style-chibi' | 'style-lowpoly' | 'style-clay' | 'style-comic' | 'style-wuxia' | 'style-storybook';

@@ -28,7 +28,8 @@ type Tab =
   | 'navbar'
   | 'settings'
   | 'banners'
-  | 'plans';
+  | 'plans'
+  | 'pages';
 
 interface TabItem {
   key: Tab;
@@ -81,6 +82,7 @@ const TAB_GROUPS: TabGroup[] = [
     items: [
       { key: 'nav', label: 'admin.tab.nav', icon: 'link', desc: 'admin.tab.nav' },
       { key: 'navbar', label: 'admin.tab.navbar', icon: 'menu', desc: 'admin.tab.navbar' },
+      { key: 'pages', label: 'admin.tab.pages', icon: 'globe', desc: 'admin.tab.pages' },
       { key: 'profile', label: 'admin.tab.profile', icon: 'user', desc: 'admin.tab.profile' },
       { key: 'settings', label: 'admin.tab.settings', icon: 'settings', desc: 'admin.tab.settings' },
     ],
@@ -95,6 +97,7 @@ const expandedGroups = ref<Record<string, boolean>>({
   content: true,
   interact: true,
   site: true,
+  'frontend-pages': true,
 });
 
 /** 左栏是否收起（整体折叠，让内容区占满宽度） */
