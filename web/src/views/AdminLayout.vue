@@ -105,11 +105,11 @@ export default defineComponent({
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <button type="button" class="btn-ghost !py-2 text-sm" @click="openPwd">
+          <button type="button" class="btn-ghost ui-btn--sm" @click="openPwd">
             <AppIcon name="key" class="size-4" />
             修改密码
           </button>
-          <button type="button" class="btn-ghost !py-2 text-sm" @click="logout">
+          <button type="button" class="btn-ghost ui-btn--sm" @click="logout">
             <AppIcon name="log-out" class="size-4" />
             退出登录
           </button>
@@ -196,11 +196,11 @@ export default defineComponent({
           </div>
 
           <div class="mt-6 flex justify-end gap-2 border-t border-slate-200/70 pt-5 dark:border-slate-700/60">
-            <button type="button" class="btn-ghost !py-2 text-sm" :disabled="pwdBusy" @click="closePwd">
+            <button type="button" class="btn-ghost ui-btn--sm" :disabled="pwdBusy" @click="closePwd">
               <AppIcon name="close" class="size-4" />
               取消
             </button>
-            <button type="button" class="btn-primary !py-2 text-sm" :disabled="pwdBusy" @click="submitPwd">
+            <button type="button" class="btn-primary ui-btn--sm" :disabled="pwdBusy" @click="submitPwd">
               <AppIcon name="check" class="size-4" />
               {{ pwdBusy ? '提交中…' : '确认修改' }}
             </button>

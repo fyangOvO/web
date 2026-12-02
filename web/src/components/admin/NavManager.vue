@@ -295,11 +295,11 @@ function onFavError(url: string) {
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <h3 class="text-lg font-bold">🔗 网址导航管理</h3>
       <div class="flex gap-2">
-        <button type="button" class="btn-primary !px-4 !py-2 text-xs" @click="openCreateCategory">
+        <button type="button" class="btn-primary ui-btn--sm" @click="openCreateCategory">
           <AppIcon name="plus" class="size-3.5" />
           新增分类
         </button>
-        <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="fetchData">
+        <button type="button" class="btn-ghost ui-btn--sm" @click="fetchData">
           <AppIcon name="refresh-cw" class="size-3.5" />
           刷新
         </button>
@@ -455,13 +455,13 @@ function onFavError(url: string) {
         <div class="mt-4 flex justify-end gap-2">
           <button
             type="button"
-            class="btn-ghost !px-4 !py-2 text-xs"
+            class="btn-ghost ui-btn--sm"
             @click="showCategoryModal = false"
           >
             <AppIcon name="close" class="size-3.5" />
             取消
           </button>
-          <button type="button" class="btn-primary !px-4 !py-2 text-xs" @click="saveCategory">
+          <button type="button" class="btn-primary ui-btn--sm" @click="saveCategory">
             <AppIcon name="check" class="size-3.5" />
             保存
           </button>
@@ -526,11 +526,11 @@ function onFavError(url: string) {
           </div>
         </div>
         <div class="mt-4 flex justify-end gap-2">
-          <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="showLinkModal = false">
+          <button type="button" class="btn-ghost ui-btn--sm" @click="showLinkModal = false">
             <AppIcon name="close" class="size-3.5" />
             取消
           </button>
-          <button type="button" class="btn-primary !px-4 !py-2 text-xs" @click="saveLink">
+          <button type="button" class="btn-primary ui-btn--sm" @click="saveLink">
             <AppIcon name="check" class="size-3.5" />
             保存
           </button>

@@ -115,7 +115,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="album-page mx-auto max-w-6xl px-4 py-12">
+  <div class="album-page mx-auto max-w-6xl px-4 pb-12 pt-28 md:pt-36">
     <!-- 未驗證：密碼鎖 -->
     <div v-if="!authed" class="pwd-lock">
       <div class="pwd-card">

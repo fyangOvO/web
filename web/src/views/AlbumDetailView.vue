@@ -141,7 +141,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="album-detail mx-auto max-w-6xl px-4 py-10">
+  <div class="album-detail mx-auto max-w-6xl px-4 pb-10 pt-28 md:pt-36">
     <!-- 頭部 -->
     <header class="mb-6">
       <button
