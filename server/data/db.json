@@ -826,16 +826,7 @@
   ],
   "siteStartDate": "2026-01-01",
   "mailer": null,
-  "adminTokens": [
-    {
-      "token": "f416ef827030070087e782b94578e98d94cf03d655595baa",
-      "exp": 1796717733462
-    },
-    {
-      "token": "16f409cb02c20cf54f16111e5f8d5cf46329d159591d17ca",
-      "exp": 1796778450867
-    }
-  ],
+  "adminTokens": [],
   "navCategories": [
     "前端开发",
     "设计灵感",
@@ -3591,7 +3582,7 @@
     "address": "江苏省南京市",
     "zoom": 12
   },
-  "adminPassword": "scrypt$2a16036653623767147328ac410ced99$666b86936924731f72dbaee4c4da8e3b114801eada2b71ac9aeac5a0748d7672",
+  "adminPassword": "scrypt$b45cb10972caa643e5484a266720b841$97968171aae6963eac19d5704feb7ca3ca48a148e8388dcb802e77ad7a7393dd",
   "banners": [
     {
       "id": "b1",
@@ -6372,13 +6363,6 @@
       "updatedAt": "2026-09-15T02:50:03.657Z"
     }
   ],
-  "albumPassword": "cCD9yY2vBNTORQQq",
-  "albumTokens": [
-    {
-      "token": "ded063ee88ec88e3c1686cd351370cbfcb9c55dd0451044d",
-      "exp": 1796716583320,
-      "scope": "global",
-      "pwdHash": "0976b4f092ca2375f46fae698c9f985d7a2da4e771cc00f007e5c5fbe3c7db36"
-    }
-  ]
+  "albumPassword": "yang1126@",
+  "albumTokens": []
 }
