@@ -1,5 +1,5 @@
 import { ref, watch } from 'vue';
-import type { AlbumLayout, AlbumPhotoSettings } from '../../api';
+import type { AlbumLayout, AlbumPhotoSettings, SiteSettings } from '../../api';
 import { DEFAULT_ALBUM_LAYOUT, useSettings } from '../useSettings';
 import { setLang, type SupportedLang } from '../useI18n';
 import { showToast } from './adminToast';
@@ -233,6 +233,10 @@ export function useAdminSettings() {
     { value: 'hearts', label: '爱心', icon: 'heart', desc: '柔和飘心' },
     { value: 'burst', label: '炸开圆点', icon: 'circle', desc: '四散弹开' },
     { value: 'sparkle', label: '星星', icon: 'star', desc: '向上迸射' },
+    { value: 'firework', label: '烟花绽放', icon: 'zap', desc: '抛射弧线拖尾' },
+    { value: 'petal', label: '飘落花瓣', icon: 'spark', desc: '翻面缓缓飘落' },
+    { value: 'confetti', label: '庆祝彩带', icon: 'layers', desc: '旋转彩片飘洒' },
+    { value: 'ripple', label: '涟漪光环', icon: 'circle-dot', desc: '扩散同心圆环' },
     { value: 'custom', label: '自定义图片', icon: 'image', desc: '上传图案' },
   ] as const;
 
@@ -244,7 +248,7 @@ export function useAdminSettings() {
     { value: 'neon', label: '霓虹描边', desc: '描边 + 外发光，赛博感' },
   ] as const;
 
-  async function setClickEffect(effect: 'hearts' | 'burst' | 'sparkle' | 'custom') {
+  async function setClickEffect(effect: SiteSettings['clickEffect']) {
     settingsSaving.value = true;
     try {
       const payload: Record<string, unknown> = { clickEffect: effect };

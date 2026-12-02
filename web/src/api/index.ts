@@ -282,7 +282,7 @@ export interface SiteSettings {
   carouselInterval: number;
   /** 点击页面效果总开关（false 时前台完全不挂载粒子层） */
   clickEffectEnabled: boolean;
-  clickEffect: 'hearts' | 'burst' | 'sparkle' | 'custom';
+  clickEffect: 'hearts' | 'burst' | 'sparkle' | 'firework' | 'petal' | 'confetti' | 'ripple' | 'custom';
   customClickImage: string;
   /** 点击粒子大小倍率 0.5~2.5（1 = 原始尺寸） */
   clickEffectSize: number;

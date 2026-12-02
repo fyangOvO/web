@@ -147,11 +147,11 @@ export default defineComponent({
                   type="button"
                   :disabled="settingsSaving"
                   :title="opt.desc"
-                  class="flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left transition-all disabled:opacity-50"
+                  class="flex items-center gap-2 rounded-xl border-0 px-3 py-2.5 text-left transition-all ring-1 ring-inset disabled:opacity-50"
                   :class="
                     clickEffect === opt.value
-                      ? 'border-transparent text-white shadow-sm'
-                      : 'border-slate-200 hover:border-slate-300 dark:border-slate-600 dark:hover:border-slate-500'
+                      ? 'text-white shadow-sm ring-transparent'
+                      : 'ring-slate-200 hover:ring-slate-300 dark:ring-slate-600 dark:hover:ring-slate-500'
                   "
                   :style="
                     clickEffect === opt.value
@@ -227,11 +227,11 @@ export default defineComponent({
                   type="button"
                   :disabled="settingsSaving"
                   :title="g.desc"
-                  class="rounded-xl border px-3 py-2 text-left transition-all disabled:opacity-50"
+                  class="rounded-xl border-0 px-3 py-2 text-left transition-all ring-1 ring-inset disabled:opacity-50"
                   :class="
                     clickEffectGlow === g.value
-                      ? 'border-transparent ring-2 ring-[rgb(var(--accent-1-rgb))]'
-                      : 'border-slate-200 hover:border-slate-300 dark:border-slate-600 dark:hover:border-slate-500'
+                      ? 'ring-2 ring-[rgb(var(--accent-1-rgb))]'
+                      : 'ring-slate-200 hover:ring-slate-300 dark:ring-slate-600 dark:hover:ring-slate-500'
                   "
                   @click="saveClickOption({ clickEffectGlow: g.value }, '灯光样式已更新')"
                 >

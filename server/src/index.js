@@ -1391,7 +1391,7 @@ app.put('/api/admin/settings', (req, res) => {
   if (typeof body.carouselInterval === 'number') db.settings.carouselInterval = Math.max(2000, Math.min(15000, body.carouselInterval));
   // 点击页面效果总开关
   if (typeof body.clickEffectEnabled === 'boolean') db.settings.clickEffectEnabled = body.clickEffectEnabled;
-  if (typeof body.clickEffect === 'string' && ['hearts', 'burst', 'sparkle', 'custom'].includes(body.clickEffect)) {
+  if (typeof body.clickEffect === 'string' && ['hearts', 'burst', 'sparkle', 'firework', 'petal', 'confetti', 'ripple', 'custom'].includes(body.clickEffect)) {
     db.settings.clickEffect = body.clickEffect;
   }
   if (typeof body.customClickImage === 'string') db.settings.customClickImage = body.customClickImage.slice(0, 500000);

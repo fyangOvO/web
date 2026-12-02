@@ -1,15 +1,25 @@
 <script setup lang="ts">
 /**
  * ClickParticles — 点击粒子特效（独立组件）。
- * 颜色跟随主题 --accent-1/--accent-2，点击按钮/链接时触发爆炸。
+ * 颜色跟随主题 --accent-1/--accent-2，点击按钮/链接时触发彩虹爆发。
  *
  * 后台可控项（useSettings）：
  * - clickEffectEnabled 总开关（关闭时监听与绘制全部停用）
- * - clickEffect     形态：爱心 / 炸开圆点 / 星星 / 自定义图片
+ * - clickEffect     形态：爱心 / 炸开圆点 / 星星 / 烟花 / 花瓣 / 彩带 / 涟漪 / 自定义图片
  * - clickEffectSize 大小倍率 0.4~3（1 = 原始）
  * - clickEffectGlow 发光样式：无 / 柔和 / 强光 / 霓虹
  * - clickEffectGlowIntensity 发光强度 0~100
  * - clickEffectMulticolor 是否多彩（关闭则只用主题色）
+ *
+ * 八种形态做成不同的运动与绘制，让前台表现对得上后台描述：
+ * - hearts   柔和飘心：慢速上升 + 左右轻摆 + 呼吸缩放 + 柔和渐变
+ * - burst    四散弹开：全向高速放射 + 拖尾 + 白色高光
+ * - sparkle  向上迸射：四芒星光 + 向上拖尾 + 闪烁脉动
+ * - firework 烟花绽放：全向抛射 + 重力弧线 + 长拖尾 + 末端闪烁消散
+ * - petal    飘落花瓣：花瓣形 + 左右摇摆 + scaleX 翻面 + 缓慢下坠
+ * - confetti 庆祝彩带：矩形彩片 + 快速旋转翻面 + 重力飘落
+ * - ripple   涟漪光环：点击点扩散的同心圆环（非散点渲染）
+ * - custom   上传图案：向上轻飘 + 原图旋转
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
@@ -28,7 +38,7 @@ const {
 const route = useRoute();
 const isAdmin = computed(() => route.path.startsWith('/admin'));
 
-type ParticleKind = 'hearts' | 'burst' | 'sparkle' | 'custom';
+type ParticleKind = 'hearts' | 'burst' | 'sparkle' | 'firework' | 'petal' | 'confetti' | 'ripple' | 'custom';
 type GlowKind = 'none' | 'soft' | 'strong' | 'neon';
 
 interface Particle {
@@ -37,8 +47,15 @@ interface Particle {
   useAccent2: boolean; rotation: number; rotationSpeed: number;
   kind: ParticleKind; img?: HTMLImageElement;
   isBurst?: boolean; burstRgb?: string;
-  /** 每个粒子独立相位，避免所有发光同步闪烁 */
   glowPhase: number;
+  /** 存活帧数：用于呼吸/闪烁/摆动随时间推进 */
+  age: number;
+  /** 拖尾历史点（burst/sparkle/烟花/爆发） */
+  trail: Array<{ x: number; y: number }>;
+  /** 闪烁相位，避免所有粒子同步闪 */
+  twinklePhase: number;
+  /** 个体随机种子，让同批粒子节奏错开 */
+  seed: number;
 }
 
 let particleCtx: CanvasRenderingContext2D | null = null;
@@ -76,9 +93,10 @@ function readAccentColors() {
   if (a2) accent2 = a2;
 }
 
+/** 心形路径，size 为半宽 */
 function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
-  ctx.beginPath();
   const topCurveHeight = size * 0.3;
+  ctx.beginPath();
   ctx.moveTo(x, y + topCurveHeight);
   ctx.bezierCurveTo(x, y, x - size, y, x - size, y + topCurveHeight);
   ctx.bezierCurveTo(x - size, y + (size + topCurveHeight) / 2, x, y + (size + topCurveHeight) / 2, x, y + size);
@@ -87,26 +105,39 @@ function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number, size: nu
   ctx.closePath();
 }
 
-function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
-  const spikes = 5;
-  const outer = size;
-  const inner = size * 0.45;
+/** 四芒星光路径：细长十字光芒，比五角星更像"迸射" */
+function drawSparkle(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  const waist = size * 0.16;
   ctx.beginPath();
-  for (let i = 0; i < spikes * 2; i++) {
-    const r = i % 2 === 0 ? outer : inner;
-    const a = (i * Math.PI) / spikes - Math.PI / 2;
-    const px = x + Math.cos(a) * r;
-    const py = y + Math.sin(a) * r;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
+  ctx.moveTo(x, y - size);
+  ctx.quadraticCurveTo(x + waist, y - waist, x + size, y);
+  ctx.quadraticCurveTo(x + waist, y + waist, x, y + size);
+  ctx.quadraticCurveTo(x - waist, y + waist, x - size, y);
+  ctx.quadraticCurveTo(x - waist, y - waist, x, y - size);
   ctx.closePath();
+}
+
+/** 花瓣路径：尖端朝上、底部收窄，配合 scaleX 翻面模拟飘落翻转 */
+function drawPetal(ctx: CanvasRenderingContext2D, size: number) {
+  ctx.beginPath();
+  ctx.moveTo(0, -size);
+  ctx.bezierCurveTo(size * 0.95, -size * 0.45, size * 0.62, size * 0.7, 0, size);
+  ctx.bezierCurveTo(-size * 0.62, size * 0.7, -size * 0.95, -size * 0.45, 0, -size);
+  ctx.closePath();
+}
+
+/** 按粒子形态描出路径，供发光描边/填充复用 */
+function traceShape(ctx: CanvasRenderingContext2D, p: Particle) {
+  if (p.kind === 'sparkle') drawSparkle(ctx, 0, 0, p.size);
+  else if (p.kind === 'hearts') drawHeart(ctx, 0, 0, p.size);
+  else if (p.kind === 'petal') drawPetal(ctx, p.size);
+  else if (p.kind === 'confetti') ctx.rect(-p.size * 0.31, -p.size * 0.68, p.size * 0.62, p.size * 1.36);
+  else { ctx.beginPath(); ctx.arc(0, 0, p.size, 0, Math.PI * 2); }
 }
 
 /**
  * 按当前发光设置配置画布阴影。
  * 用 shadowBlur + shadowColor 实现发光，比叠加多层绘制便宜且更平滑。
- * @param alpha 粒子当前透明度，用于让发光随粒子一起淡出
  */
 function applyGlow(ctx: CanvasRenderingContext2D, rgb: string, size: number, alpha: number) {
   const glow = clickEffectGlow.value as GlowKind;
@@ -115,14 +146,9 @@ function applyGlow(ctx: CanvasRenderingContext2D, rgb: string, size: number, alp
     ctx.shadowColor = 'transparent';
     return;
   }
-  // 强度 0~100 映射到各档位的基准半径
   const k = Math.max(0, Math.min(100, clickEffectGlowIntensity.value)) / 100;
-  const base =
-    glow === 'soft' ? 8 :
-    glow === 'strong' ? 22 :
-    34; // neon
+  const base = glow === 'soft' ? 8 : glow === 'strong' ? 22 : 34; // neon
   const radius = base * (0.4 + k * 1.1) + size * 0.8;
-  // 霓虹档额外提高饱和度感（用同色高透明度堆叠）
   const strength = glow === 'neon' ? 1 : glow === 'strong' ? 0.85 : 0.6;
   ctx.shadowBlur = radius;
   ctx.shadowColor = `rgba(${rgb}, ${Math.min(1, strength * (0.5 + k * 0.5)) * alpha})`;
@@ -130,68 +156,125 @@ function applyGlow(ctx: CanvasRenderingContext2D, rgb: string, size: number, alp
 
 function spawnParticles(x: number, y: number, isBurst = false) {
   const kind: ParticleKind = clickEffect.value === 'custom' && customImg ? 'custom' : clickEffect.value;
-  // 大小倍率在此统一生效，各分支只需给出基础尺寸
+  // 大小倍率在此统一生效，各分支只给出基础尺寸
   const scale = Math.max(0.4, Math.min(3, clickEffectSize.value || 1));
-  const count = isBurst ? 36 : (kind === 'burst' ? 18 : 12);
+  const multicolor = clickEffectMulticolor.value;
+  const count = isBurst ? 30 : (
+    kind === 'hearts' ? 14 :
+    kind === 'burst' ? 20 :
+    kind === 'sparkle' ? 16 :
+    kind === 'firework' ? 24 :
+    kind === 'petal' ? 18 :
+    kind === 'confetti' ? 28 :
+    kind === 'ripple' ? 4 : 12
+  );
+
   for (let i = 0; i < count; i++) {
-    let vx = 0, vy = 0, size = 0;
+    let vx = 0, vy = 0, size = 0, decay = 0, rotationSpeed = 0;
     let particleKind = kind;
     let burstRgb: string | undefined;
+    let seed = Math.random();
 
     if (isBurst) {
+      // 交互元素爆发：全向放射 + 彩虹（与原行为一致，用于按钮/链接）
       const angle = Math.random() * Math.PI * 2;
-      const speed = 1.5 + Math.random() * 6;
+      const speed = 2 + Math.random() * 6;
       vx = Math.cos(angle) * speed;
       vy = Math.sin(angle) * speed - 1;
-      size = (2 + Math.random() * 8) * scale;
+      size = (2.5 + Math.random() * 6) * scale;
+      decay = 0.016 + Math.random() * 0.01;
       particleKind = 'burst';
       burstRgb = BURST_COLORS[Math.floor(Math.random() * BURST_COLORS.length)];
+      rotationSpeed = (Math.random() - 0.5) * 0.2;
+    } else if (kind === 'hearts') {
+      // 柔和飘心：慢速上升、左右轻摆、几乎不旋转
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.1;
+      const speed = 0.8 + Math.random() * 1.6;
+      vx = Math.cos(angle) * speed;
+      vy = Math.sin(angle) * speed;
+      size = (7 + Math.random() * 9) * scale;
+      decay = 0.004 + Math.random() * 0.004; // 生命周期长，慢慢飘散
+      rotationSpeed = (Math.random() - 0.5) * 0.05;
+    } else if (kind === 'burst') {
+      // 四散弹开：全向高速放射
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 2.5 + Math.random() * 5.5;
+      vx = Math.cos(angle) * speed;
+      vy = Math.sin(angle) * speed;
+      size = (3 + Math.random() * 5) * scale;
+      decay = 0.014 + Math.random() * 0.01;
+      rotationSpeed = (Math.random() - 0.5) * 0.3;
+    } else if (kind === 'sparkle') {
+      // 向上迸射：向上为主，配拖尾与闪烁
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.0;
+      const speed = 2 + Math.random() * 3.5;
+      vx = Math.cos(angle) * speed;
+      vy = Math.sin(angle) * speed;
+      size = (4 + Math.random() * 6) * scale;
+      decay = 0.012 + Math.random() * 0.008;
+      rotationSpeed = (Math.random() - 0.5) * 0.1;
+    } else if (kind === 'firework') {
+      // 烟花绽放：全向抛射 + 略微上偏 + 重力弧线，长拖尾
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 3 + Math.random() * 4.5;
+      vx = Math.cos(angle) * speed;
+      vy = Math.sin(angle) * speed - 1.5;
+      size = (2 + Math.random() * 3.5) * scale;
+      decay = 0.009 + Math.random() * 0.006;
+      rotationSpeed = 0;
+      if (multicolor) burstRgb = BURST_COLORS[Math.floor(Math.random() * BURST_COLORS.length)];
+    } else if (kind === 'petal') {
+      // 飘落花瓣：初速弱、靠重力缓慢下坠，左右摇摆
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.6;
+      const speed = 0.5 + Math.random() * 1.2;
+      vx = Math.cos(angle) * speed;
+      vy = Math.sin(angle) * speed * 0.4;
+      size = (6 + Math.random() * 6) * scale;
+      decay = 0.004 + Math.random() * 0.003;
+      rotationSpeed = (Math.random() - 0.5) * 0.06;
+    } else if (kind === 'confetti') {
+      // 庆祝彩带：向两侧上方喷出 + 重力飘落 + 快速旋转翻面
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.0;
+      const speed = 2.5 + Math.random() * 4;
+      vx = Math.cos(angle) * speed;
+      vy = Math.sin(angle) * speed;
+      size = (5 + Math.random() * 5) * scale;
+      decay = 0.008 + Math.random() * 0.006;
+      rotationSpeed = (Math.random() - 0.5) * 0.35;
+      if (multicolor) burstRgb = BURST_COLORS[Math.floor(Math.random() * BURST_COLORS.length)];
+    } else if (kind === 'ripple') {
+      // 涟漪光环：位置固定，半径靠 age 扩散；seed 存环的相位延迟（0/0.25/0.5/0.75）
+      vx = 0; vy = 0;
+      size = (2 + Math.random() * 1.2) * scale;
+      decay = 0.024;
+      rotationSpeed = 0;
+      seed = i / count;
     } else {
-      switch (kind) {
-        case 'burst': {
-          const angle = Math.random() * Math.PI * 2;
-          const speed = 1 + Math.random() * 4;
-          vx = Math.cos(angle) * speed;
-          vy = Math.sin(angle) * speed;
-          size = (3 + Math.random() * 5) * scale;
-          break;
-        }
-        case 'sparkle': {
-          const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 0.9;
-          const speed = 1 + Math.random() * 2.5;
-          vx = Math.cos(angle) * speed;
-          vy = Math.sin(angle) * speed;
-          size = (5 + Math.random() * 7) * scale;
-          break;
-        }
-        case 'custom': {
-          const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 0.8;
-          const speed = 1.2 + Math.random() * 2.5;
-          vx = Math.cos(angle) * speed;
-          vy = Math.sin(angle) * speed;
-          size = (20 + Math.random() * 16) * scale;
-          break;
-        }
-        default: {
-          const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 0.8;
-          const speed = 1.5 + Math.random() * 3;
-          vx = Math.cos(angle) * speed;
-          vy = Math.sin(angle) * speed;
-          size = (6 + Math.random() * 8) * scale;
-        }
-      }
+      // custom：上传图案向上轻飘
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 0.9;
+      const speed = 1 + Math.random() * 2.2;
+      vx = Math.cos(angle) * speed;
+      vy = Math.sin(angle) * speed;
+      size = (20 + Math.random() * 14) * scale;
+      decay = 0.008 + Math.random() * 0.006;
+      rotationSpeed = (Math.random() - 0.5) * 0.06;
     }
+
     particles.push({
       x, y, vx, vy, size,
-      alpha: isBurst ? 1 : (kind === 'burst' ? 1 : 0.85 + Math.random() * 0.15),
-      decay: isBurst ? 0.015 : (kind === 'burst' ? 0.018 : 0.01 + Math.random() * 0.012),
+      alpha: 1,
+      decay,
       useAccent2: Math.random() > 0.5,
-      rotation: (Math.random() - 0.5) * (isBurst ? 2 : kind === 'burst' ? 2 : 0.5),
-      rotationSpeed: (Math.random() - 0.5) * (isBurst ? 0.3 : kind === 'burst' ? 0.3 : 0.08),
+      rotation: (Math.random() - 0.5) * (particleKind === 'hearts' ? 0.4 : 1),
+      rotationSpeed,
       kind: particleKind,
       img: customImg || undefined,
       isBurst, burstRgb,
       glowPhase: Math.random() * Math.PI * 2,
+      age: 0,
+      trail: [],
+      twinklePhase: Math.random() * Math.PI * 2,
+      seed,
     });
   }
 }
@@ -200,84 +283,207 @@ function draw() {
   if (!particleCtx || !particleCanvasRef.value) return;
   const w = particleCanvasRef.value.width / dpr;
   const h = particleCanvasRef.value.height / dpr;
-  particleCtx.clearRect(0, 0, w, h);
+  const ctx = particleCtx;
+  ctx.clearRect(0, 0, w, h);
 
   const rgb1 = hexToRgb(accent1);
   const rgb2 = hexToRgb(accent2);
   const multicolor = clickEffectMulticolor.value;
   const glow = clickEffectGlow.value as GlowKind;
+  const scale = Math.max(0.4, Math.min(3, clickEffectSize.value || 1));
 
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
-    const gravity = p.isBurst ? 0.08 : (p.kind === 'burst' ? 0.02 : 0.05);
+    p.age++;
+
+    // 不同形态用不同重力/阻力：飘心/花瓣缓慢升降，迸射靠初速，圆点与彩带下坠
+    const gravity = p.kind === 'hearts' ? -0.012
+      : p.kind === 'petal' ? 0.006
+      : p.kind === 'ripple' ? 0
+      : p.kind === 'firework' ? 0.055
+      : p.kind === 'confetti' ? 0.045
+      : p.kind === 'custom' ? -0.004
+      : p.isBurst ? 0.06
+      : p.kind === 'burst' ? 0.03
+      : 0.01;
     p.vy += gravity;
-    const drag = p.isBurst ? 0.985 : 0.995;
+    const drag = p.kind === 'hearts' ? 0.994
+      : p.kind === 'petal' ? 0.99
+      : p.kind === 'ripple' ? 1
+      : p.kind === 'firework' ? 0.988
+      : 0.985;
     p.vx *= drag;
     p.vy *= drag;
+    // 正弦侧摆，让轨迹不是直线
+    if (p.kind === 'hearts') p.vx += Math.sin(p.age * 0.07 + p.seed * 6.28) * 0.018;
+    if (p.kind === 'petal') p.vx += Math.sin(p.age * 0.05 + p.seed * 6.28) * 0.025;
+
+    const wantTrail = p.kind === 'burst' || p.kind === 'sparkle' || p.kind === 'firework' || !!p.isBurst;
+    if (wantTrail) {
+      p.trail.push({ x: p.x, y: p.y });
+      const maxTrail = p.kind === 'firework' ? 16 : 9;
+      if (p.trail.length > maxTrail) p.trail.shift();
+    }
+
     p.x += p.vx;
     p.y += p.vy;
     p.rotation += p.rotationSpeed;
     p.alpha -= p.decay;
-    if (p.alpha <= 0 || p.y > h + 50) { particles.splice(i, 1); continue; }
+    if (p.alpha <= 0 || p.y > h + 60 || p.y < -80 || p.x < -80 || p.x > w + 80) {
+      particles.splice(i, 1);
+      continue;
+    }
 
-    // 多彩关闭时：burst 的彩虹色退化为主题色，其余粒子统一用一个主题色
+    // 多彩关闭时：彩虹色退化为主题色，其余粒子统一用一个主题色
     const rgb = multicolor
       ? (p.burstRgb || (p.useAccent2 ? rgb2 : rgb1))
       : (glow === 'neon' ? rgb1 : (p.useAccent2 ? rgb2 : rgb1));
 
-    const a = Math.max(0, p.alpha);
-    particleCtx.save();
-    particleCtx.translate(p.x, p.y);
+    const a = Math.max(0, Math.min(1, p.alpha));
+    ctx.save();
 
-    // 霓虹档：先用带阴影的同色描边描一遍轮廓，形成外圈光晕
-    if (glow === 'neon' && p.kind !== 'custom') {
-      particleCtx.save();
-      applyGlow(particleCtx, rgb, p.size, a);
-      particleCtx.strokeStyle = `rgba(${rgb},${a * 0.9})`;
-      particleCtx.lineWidth = Math.max(1, p.size * 0.22);
-      if (p.kind === 'sparkle') drawStar(particleCtx, 0, 0, p.size);
-      else if (p.kind === 'burst') particleCtx.beginPath(), particleCtx.arc(0, 0, p.size, 0, Math.PI * 2);
-      else drawHeart(particleCtx, 0, 0, p.size);
-      particleCtx.stroke();
-      particleCtx.restore();
+    // 涟漪：每个粒子是一圈扩散的环，seed 决定起始延迟，形成同心涟漪
+    if (p.kind === 'ripple') {
+      ctx.translate(p.x, p.y);
+      const delay = p.seed * 12;
+      const effAge = p.age - delay;
+      if (effAge > 0) {
+        const life = 46 - delay;
+        const radius = 6 + effAge * 2.6 * scale;
+        const ringAlpha = Math.max(0, 1 - effAge / life);
+        ctx.globalAlpha = ringAlpha * 0.9;
+        applyGlow(ctx, rgb, 10, ringAlpha);
+        ctx.strokeStyle = `rgba(${rgb},1)`;
+        ctx.lineWidth = Math.max(1, p.size * (1 - (effAge / life) * 0.6));
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+      ctx.restore();
+      continue;
     }
 
-    particleCtx.rotate(p.rotation);
-    particleCtx.globalAlpha = a;
+    // 拖尾画在粒子下方：从最老的点连到当前位置
+    if (wantTrail && p.trail.length > 1) {
+      ctx.globalAlpha = a * 0.45;
+      ctx.strokeStyle = `rgba(${rgb},0.9)`;
+      ctx.lineWidth = Math.max(1, p.size * 0.35);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p.trail[0].x, p.trail[0].y);
+      for (let t = 1; t < p.trail.length; t++) ctx.lineTo(p.trail[t].x, p.trail[t].y);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+
+    ctx.translate(p.x, p.y);
 
     if (p.kind === 'custom' && p.img) {
-      applyGlow(particleCtx, rgb, p.size, a * 0.6);
-      particleCtx.drawImage(p.img, -p.size / 2, -p.size / 2, p.size, p.size);
-      particleCtx.shadowBlur = 0;
-    } else if (p.kind === 'burst') {
-      applyGlow(particleCtx, rgb, p.size, a);
-      particleCtx.fillStyle = `rgba(${rgb},1)`;
-      particleCtx.beginPath();
-      particleCtx.arc(0, 0, p.size, 0, Math.PI * 2);
-      particleCtx.fill();
-      particleCtx.shadowBlur = 0;
-      if (p.size > 3) {
-        particleCtx.fillStyle = `rgba(255,255,255,${0.6 * a})`;
-        particleCtx.beginPath();
-        particleCtx.arc(-p.size * 0.3, -p.size * 0.3, p.size * 0.25, 0, Math.PI * 2);
-        particleCtx.fill();
-      }
-    } else if (p.kind === 'sparkle') {
-      applyGlow(particleCtx, rgb, p.size, a);
-      particleCtx.fillStyle = `rgba(${rgb},1)`;
-      drawStar(particleCtx, 0, 0, p.size);
-      particleCtx.fill();
-      particleCtx.shadowBlur = 0;
+      ctx.rotate(p.rotation);
+      ctx.globalAlpha = a;
+      applyGlow(ctx, rgb, p.size, a * 0.6);
+      ctx.drawImage(p.img, -p.size / 2, -p.size / 2, p.size, p.size);
+      ctx.shadowBlur = 0;
     } else {
-      applyGlow(particleCtx, rgb, p.size, a);
-      particleCtx.fillStyle = `rgba(${rgb},1)`;
-      drawHeart(particleCtx, 0, 0, p.size);
-      particleCtx.fill();
-      particleCtx.shadowBlur = 0;
+      // 霓虹：旋转后画双层描边（外粗半透明 + 内细亮白），形成"描边 + 外发光"
+      if (glow === 'neon') {
+        ctx.save();
+        ctx.rotate(p.rotation);
+        traceShape(ctx, p);
+        applyGlow(ctx, rgb, p.size, a);
+        ctx.strokeStyle = `rgba(${rgb},${a * 0.85})`;
+        ctx.lineWidth = Math.max(1.5, p.size * 0.3);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = `rgba(255,255,255,${a * 0.9})`;
+        ctx.lineWidth = Math.max(0.8, p.size * 0.1);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.rotate(p.rotation);
+
+      if (p.kind === 'hearts') {
+        // 呼吸缩放 + 顶白底透的柔和渐变
+        const breath = 1 + Math.sin(p.age * 0.11 + p.seed * 6.28) * 0.13;
+        ctx.scale(breath, breath);
+        ctx.globalAlpha = a;
+        applyGlow(ctx, rgb, p.size, a);
+        const g = ctx.createLinearGradient(0, -p.size, 0, p.size);
+        g.addColorStop(0, 'rgba(255,255,255,0.95)');
+        g.addColorStop(0.35, `rgba(${rgb},1)`);
+        g.addColorStop(1, `rgba(${rgb},0.4)`);
+        ctx.fillStyle = g;
+        drawHeart(ctx, 0, 0, p.size);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      } else if (p.kind === 'sparkle') {
+        // 闪烁脉动：大小感知靠透明度起伏，配合四芒星光
+        const twinkle = 0.65 + Math.sin(p.age * 0.28 + p.twinklePhase) * 0.35;
+        ctx.globalAlpha = a * twinkle;
+        applyGlow(ctx, rgb, p.size, a * twinkle);
+        ctx.fillStyle = `rgba(${rgb},1)`;
+        drawSparkle(ctx, 0, 0, p.size);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        // 中心亮点
+        ctx.globalAlpha = a * twinkle * 0.9;
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(1, p.size * 0.16), 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === 'petal') {
+        // 花瓣翻面：scaleX 随正弦周期压扁，配顶白底透渐变
+        const flip = Math.abs(Math.sin(p.age * 0.09 + p.seed * 6.28));
+        ctx.scale(Math.max(0.15, flip), 1);
+        ctx.globalAlpha = a;
+        applyGlow(ctx, rgb, p.size, a);
+        const g = ctx.createLinearGradient(0, -p.size, 0, p.size);
+        g.addColorStop(0, 'rgba(255,255,255,0.8)');
+        g.addColorStop(0.5, `rgba(${rgb},1)`);
+        g.addColorStop(1, `rgba(${rgb},0.5)`);
+        ctx.fillStyle = g;
+        drawPetal(ctx, p.size);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      } else if (p.kind === 'confetti') {
+        // 彩带翻面：矩形 + scaleX 翻转，侧边留一道高光
+        const flip = Math.abs(Math.sin(p.age * 0.16 + p.seed * 6.28));
+        ctx.scale(Math.max(0.2, flip), 1);
+        ctx.globalAlpha = a;
+        applyGlow(ctx, rgb, p.size, a);
+        ctx.fillStyle = `rgba(${rgb},1)`;
+        const cw = p.size * 0.62, ch = p.size * 1.36;
+        ctx.fillRect(-cw / 2, -ch / 2, cw, ch);
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = a * 0.5;
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.fillRect(-cw / 2, -ch / 2, cw * 0.32, ch);
+      } else {
+        // burst / firework：实心圆点 + 白色高光；烟花末端闪烁消散
+        const flicker = p.kind === 'firework' && p.alpha < 0.4
+          ? 0.45 + Math.abs(Math.sin(p.age * 0.55 + p.twinklePhase)) * 0.55
+          : 1;
+        ctx.globalAlpha = a * flicker;
+        applyGlow(ctx, rgb, p.size, a * flicker);
+        ctx.fillStyle = `rgba(${rgb},1)`;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        if (p.size > 2) {
+          ctx.globalAlpha = a * flicker * 0.7;
+          ctx.fillStyle = 'rgba(255,255,255,0.9)';
+          ctx.beginPath();
+          ctx.arc(-p.size * 0.28, -p.size * 0.28, p.size * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     }
-    particleCtx.restore();
+    ctx.restore();
   }
-  particleCtx.globalAlpha = 1;
 }
 
 let lastTime = 0;
