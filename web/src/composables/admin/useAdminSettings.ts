@@ -1,6 +1,7 @@
 import { ref, watch } from 'vue';
 import type { AlbumLayout, AlbumPhotoSettings, SiteSettings } from '../../api';
 import { DEFAULT_ALBUM_LAYOUT, useSettings } from '../useSettings';
+import { DEFAULT_FX_BACKGROUNDS, resolveFxConfig, type FxBackgroundsConfig } from '../useBackgroundTemplates';
 import { setLang, type SupportedLang } from '../useI18n';
 import { showToast } from './adminToast';
 import { loggedIn } from './useAdminCore';
@@ -111,6 +112,14 @@ const albumLayoutForm = ref<AlbumLayout>({
 const albumLayoutSaving = ref(false);
 let albumLayoutWatched = false;
 
+/** /fx 背景模板：先改本地表單，點保存才寫回後台 */
+const fxBackgroundsForm = ref<FxBackgroundsConfig>({
+  ...DEFAULT_FX_BACKGROUNDS,
+  enabled: [...DEFAULT_FX_BACKGROUNDS.enabled],
+});
+const fxBackgroundsSaving = ref(false);
+let fxBackgroundsWatched = false;
+
 /**
  * 站点设置的后台写操作包装。
  * 所有 settings ref 直接透传 useSettings() 的单例，保证前台/后台看到同一份值。
@@ -134,6 +143,7 @@ export function useAdminSettings() {
     musicSkinOpacity,
     musicSkinBlur,
     backgroundType,
+    fxBackgrounds,
     companionEnabled,
     companionSkin,
     companionIdleAnim,
@@ -179,6 +189,63 @@ export function useAdminSettings() {
       wall: { ...DEFAULT_ALBUM_LAYOUT.wall },
       photos: { ...DEFAULT_ALBUM_LAYOUT.photos },
     };
+  }
+
+  if (!fxBackgroundsWatched) {
+    watch(
+      () => fxBackgrounds.value,
+      (v) => {
+        fxBackgroundsForm.value = { enabled: [...v.enabled], interval: v.interval };
+      },
+      { immediate: true },
+    );
+    fxBackgroundsWatched = true;
+  }
+
+  function toggleFxBackground(key: string) {
+    const list = fxBackgroundsForm.value.enabled;
+    if (list.includes(key)) {
+      if (list.length === 1) {
+        showToast('至少保留一個背景');
+        return;
+      }
+      fxBackgroundsForm.value = { ...fxBackgroundsForm.value, enabled: list.filter((k) => k !== key) };
+    } else {
+      fxBackgroundsForm.value = { ...fxBackgroundsForm.value, enabled: [...list, key] };
+    }
+  }
+
+  function moveFxBackground(key: string, delta: number) {
+    const list = [...fxBackgroundsForm.value.enabled];
+    const i = list.indexOf(key);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    fxBackgroundsForm.value = { ...fxBackgroundsForm.value, enabled: list };
+  }
+
+  function resetFxBackgrounds() {
+    fxBackgroundsForm.value = {
+      ...DEFAULT_FX_BACKGROUNDS,
+      enabled: [...DEFAULT_FX_BACKGROUNDS.enabled],
+    };
+  }
+
+  async function saveFxBackgrounds() {
+    if (fxBackgroundsSaving.value) return;
+    fxBackgroundsSaving.value = true;
+    try {
+      await updateSettings({ fxBackgrounds: resolveFxConfig(fxBackgroundsForm.value) });
+      showToast('/fx 背景模板已保存');
+    } catch (e) {
+      if (is401(e)) {
+        loggedIn.value = false;
+        return;
+      }
+      showToast('保存失敗，請重試');
+    } finally {
+      fxBackgroundsSaving.value = false;
+    }
   }
 
   async function toggleSetting(
@@ -455,6 +522,7 @@ export function useAdminSettings() {
     musicSkinOpacity,
     musicSkinBlur,
     backgroundType,
+    fxBackgrounds,
     companionEnabled,
     companionSkin,
     companionIdleAnim,
@@ -465,6 +533,13 @@ export function useAdminSettings() {
     siteLanguage,
     navItems,
     albumLayout,
+    /* /fx 背景模板配置 */
+    fxBackgroundsForm,
+    fxBackgroundsSaving,
+    saveFxBackgrounds,
+    resetFxBackgrounds,
+    toggleFxBackground,
+    moveFxBackground,
     /* 相冊版面配置 */
     albumLayoutForm,
     albumLayoutSaving,

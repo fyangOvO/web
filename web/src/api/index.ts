@@ -303,6 +303,8 @@ export interface SiteSettings {
   /** 面板模糊度 0~40px */
   musicSkinBlur: number;
   backgroundType: string;
+  /** /fx 备用首页的背景模板配置（启用顺序 + 轮播间隔） */
+  fxBackgrounds: { enabled: string[]; interval: number };
   // 看板娘
   companionEnabled: boolean;
   companionSkin: 'default' | 'cat' | 'bunny' | 'bear' | 'panda' | 'fox' | 'avatar' | 'custom' | 'style-pixel8' | 'style-pixel16' | 'style-hd2d' | 'style-ink' | 'style-cyber' | 'style-rubber' | 'style-chibi' | 'style-lowpoly' | 'style-clay' | 'style-comic' | 'style-wuxia' | 'style-storybook';

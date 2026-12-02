@@ -1,6 +1,11 @@
 <script lang="ts">
-import { computed, defineAsyncComponent, defineComponent } from 'vue';
+import { computed, defineComponent } from 'vue';
 import type { AlbumLayout } from '../../api';
+import {
+  BACKGROUND_TEMPLATES,
+  SITE_BACKGROUND_OPTIONS,
+  getBackgroundTemplate,
+} from '../../composables/useBackgroundTemplates';
 import AppIcon from '../../components/ui/AppIcon.vue';
 import ToggleSwitch from '../../components/ui/ToggleSwitch.vue';
 import AlbumLayoutEditor from '../../components/admin/AlbumLayoutEditor.vue';
@@ -11,49 +16,6 @@ import { COMPANION_SKINS, getCompanionSkin } from '../../composables/useCompanio
 import { COMPANION_STYLES, resolveCompanionStyleUrl } from '../../composables/useCompanionStyles';
 import { FONT_PRESETS } from '../../composables/useFontLoader';
 
-/** 背景选项：key 与后端 VALID_BG 一致，icon/desc 供后台卡片与预览窗展示。 */
-const BACKGROUND_OPTIONS = [
-  { key: 'none', label: '無背景', icon: 'x', desc: '純淨底色，無動態效果' },
-  { key: 'aurora', label: '極光', icon: 'sparkle', desc: '流動的極光光帶' },
-  { key: 'blackhole', label: '黑洞', icon: 'circle', desc: '旋轉吸積盤與事件視界' },
-  { key: 'bubbles', label: '氣泡', icon: 'circle', desc: '緩緩上升的透明氣泡' },
-  { key: 'cosmic-portal', label: '宇宙門', icon: 'globe', desc: '深空漩渦傳送門' },
-  { key: 'falling-stars', label: '流星', icon: 'zap', desc: '劃過夜空的流星' },
-  { key: 'flickering-grid', label: '閃爍網格', icon: 'grid', desc: '呼吸閃爍的點陣網格' },
-  { key: 'interactive-grid', label: '互動網格', icon: 'grid', desc: '跟隨鼠標亮起的網格' },
-  { key: 'lamp', label: '燈光', icon: 'lightbulb', desc: '柔和的聚光燈暈' },
-  { key: 'neural', label: '神經網絡', icon: 'server', desc: '節點連線的神經網絡' },
-  { key: 'pattern', label: '圖案', icon: 'layers', desc: '蜂巢與圓點幾何圖案' },
-  { key: 'ribbon', label: '絲帶', icon: 'spark', desc: '飄動的漸變絲帶' },
-  { key: 'silk', label: '絲綢', icon: 'layers', desc: '流動的絲綢波紋' },
-  { key: 'snowfall', label: '雪花', icon: 'star', desc: '飄落的六角雪花' },
-  { key: 'tetris', label: '方塊', icon: 'box', desc: '下落的俄羅斯方塊' },
-  { key: 'video-text', label: '視頻文字', icon: 'type', desc: '故障風文字與掃描線' },
-  { key: 'thunderstorm', label: '雷暴', icon: 'zap', desc: '雨幕與隨機閃電' },
-  { key: 'wavy', label: '波浪', icon: 'globe', desc: '層疊的波浪曲線' },
-] as const;
-
-/** 預覽窗直接渲染真實背景組件，與前台 AnimatedBackground 的映射保持一致。 */
-const BG_PREVIEW_MAP: Record<string, ReturnType<typeof defineAsyncComponent>> = {
-  aurora: defineAsyncComponent(() => import('../../components/backgrounds/AuroraBackground.vue')),
-  blackhole: defineAsyncComponent(() => import('../../components/backgrounds/BlackHoleBackground.vue')),
-  bubbles: defineAsyncComponent(() => import('../../components/backgrounds/BubblesBackground.vue')),
-  'cosmic-portal': defineAsyncComponent(() => import('../../components/backgrounds/CosmicPortalBackground.vue')),
-  'falling-stars': defineAsyncComponent(() => import('../../components/backgrounds/FallingStarsBackground.vue')),
-  'flickering-grid': defineAsyncComponent(() => import('../../components/backgrounds/FlickeringGridBackground.vue')),
-  'interactive-grid': defineAsyncComponent(() => import('../../components/backgrounds/InteractiveGridBackground.vue')),
-  lamp: defineAsyncComponent(() => import('../../components/backgrounds/LampBackground.vue')),
-  neural: defineAsyncComponent(() => import('../../components/backgrounds/NeuralBackground.vue')),
-  pattern: defineAsyncComponent(() => import('../../components/backgrounds/PatternBackground.vue')),
-  ribbon: defineAsyncComponent(() => import('../../components/backgrounds/RibbonBackground.vue')),
-  silk: defineAsyncComponent(() => import('../../components/backgrounds/SilkBackground.vue')),
-  snowfall: defineAsyncComponent(() => import('../../components/backgrounds/SnowfallBackground.vue')),
-  tetris: defineAsyncComponent(() => import('../../components/backgrounds/TetrisBackground.vue')),
-  'video-text': defineAsyncComponent(() => import('../../components/backgrounds/VideoTextBackground.vue')),
-  thunderstorm: defineAsyncComponent(() => import('../../components/backgrounds/ThunderstormBackground.vue')),
-  wavy: defineAsyncComponent(() => import('../../components/backgrounds/WavyBackground.vue')),
-};
-
 /** 后台独立页面：settings，只暴露本页模板需要的状态。 */
 export default defineComponent({
   components: { AppIcon, ToggleSwitch, AlbumLayoutEditor, UiSegmented },
@@ -61,11 +23,25 @@ export default defineComponent({
   setup() {
     const settings = useAdminSettings();
     const currentBg = computed(
-      () => BACKGROUND_OPTIONS.find((b) => b.key === settings.backgroundType.value) || BACKGROUND_OPTIONS[0],
+      () =>
+        SITE_BACKGROUND_OPTIONS.find((b) => b.key === settings.backgroundType.value) ||
+        SITE_BACKGROUND_OPTIONS[0],
     );
-    const ActiveBgPreview = computed(() => BG_PREVIEW_MAP[settings.backgroundType.value] || null);
+    const ActiveBgPreview = computed(
+      () => getBackgroundTemplate(settings.backgroundType.value)?.component ?? null,
+    );
+    const enabledFxTemplates = computed(() =>
+      settings.fxBackgroundsForm.value.enabled
+        .map((key) => BACKGROUND_TEMPLATES.find((t) => t.key === key))
+        .filter((t): t is (typeof BACKGROUND_TEMPLATES)[number] => !!t),
+    );
+    const disabledFxTemplates = computed(() =>
+      BACKGROUND_TEMPLATES.filter((t) => !settings.fxBackgroundsForm.value.enabled.includes(t.key)),
+    );
     return {
-      BACKGROUND_OPTIONS,
+      BACKGROUND_OPTIONS: SITE_BACKGROUND_OPTIONS,
+      enabledFxTemplates,
+      disabledFxTemplates,
       currentBg,
       ActiveBgPreview,
       settingsSaving: settings.settingsSaving,
@@ -99,6 +75,13 @@ export default defineComponent({
       musicSkinOpacity: settings.musicSkinOpacity,
       musicSkinBlur: settings.musicSkinBlur,
       backgroundType: settings.backgroundType,
+      /* /fx 背景模板 */
+      fxBackgroundsForm: settings.fxBackgroundsForm,
+      fxBackgroundsSaving: settings.fxBackgroundsSaving,
+      saveFxBackgrounds: settings.saveFxBackgrounds,
+      resetFxBackgrounds: settings.resetFxBackgrounds,
+      toggleFxBackground: settings.toggleFxBackground,
+      moveFxBackground: settings.moveFxBackground,
       companionEnabled: settings.companionEnabled,
       companionSkin: settings.companionSkin,
       companionIdleAnim: settings.companionIdleAnim,
@@ -574,6 +557,123 @@ export default defineComponent({
                 >
                   {{ bg.desc }}
                 </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- /fx 備用首頁背景模板 -->
+          <div class="mt-6 rounded-2xl border border-slate-200 bg-slate-50/60 p-5 dark:border-slate-700 dark:bg-slate-800/40">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p class="font-medium">備用首頁 /fx 背景模板</p>
+                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  勾選啟用哪些背景、用箭頭調整輪播順序；保存後 /fx 立即生效，不影響主站背景。
+                </p>
+              </div>
+              <a href="/fx" target="_blank" rel="noopener" class="btn-ghost ui-btn--xs ui-btn--square">
+                <AppIcon name="external" class="size-3.5" />
+                打開 /fx
+              </a>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-white px-3 py-2.5 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-600">
+              <label class="text-xs font-medium text-slate-600 dark:text-slate-300">輪播間隔</label>
+              <input
+                type="number"
+                min="3000"
+                max="60000"
+                step="1000"
+                class="ui-field"
+                style="width: 6.5rem"
+                :value="fxBackgroundsForm.interval"
+                @input="fxBackgroundsForm.interval = Math.min(60000, Math.max(3000, Number(($event.target as HTMLInputElement).value) || 9000))"
+              />
+              <span class="text-xs text-slate-400">毫秒（3～60 秒）</span>
+              <div class="ml-auto flex gap-2">
+                <button
+                  type="button"
+                  class="btn-ghost ui-btn--xs"
+                  :disabled="fxBackgroundsSaving"
+                  @click="resetFxBackgrounds"
+                >
+                  還原默認
+                </button>
+                <button
+                  type="button"
+                  class="btn-primary ui-btn--xs"
+                  :disabled="fxBackgroundsSaving"
+                  @click="saveFxBackgrounds"
+                >
+                  {{ fxBackgroundsSaving ? '保存中…' : '保存配置' }}
+                </button>
+              </div>
+            </div>
+
+            <p class="mt-4 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              已啟用 · {{ enabledFxTemplates.length }} 個（順序即輪播順序）
+            </p>
+            <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <div
+                v-for="(t, i) in enabledFxTemplates"
+                :key="t.key"
+                class="flex items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-600"
+              >
+                <span class="grid size-6 shrink-0 place-items-center rounded-md bg-[rgb(var(--accent-1-rgb))]/10 text-[11px] font-semibold text-[rgb(var(--accent-1-rgb))]">
+                  {{ i + 1 }}
+                </span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+                    <AppIcon :name="t.icon" class="size-3.5 shrink-0" />
+                    <span class="truncate">{{ t.short }}</span>
+                    <span class="truncate text-[10px] text-slate-400">{{ t.sub }}</span>
+                  </div>
+                  <div class="truncate text-[10px] text-slate-400">{{ t.desc }}</div>
+                </div>
+                <div class="flex shrink-0 items-center gap-0.5">
+                  <button
+                    type="button"
+                    title="上移"
+                    class="grid size-6 place-items-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-700"
+                    :disabled="i === 0"
+                    @click="moveFxBackground(t.key, -1)"
+                  >
+                    <AppIcon name="chevron-up" class="size-3" />
+                  </button>
+                  <button
+                    type="button"
+                    title="下移"
+                    class="grid size-6 place-items-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-700"
+                    :disabled="i === enabledFxTemplates.length - 1"
+                    @click="moveFxBackground(t.key, 1)"
+                  >
+                    <AppIcon name="chevron-down" class="size-3" />
+                  </button>
+                  <button
+                    type="button"
+                    title="停用"
+                    class="grid size-6 place-items-center rounded-md text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-500/10"
+                    @click="toggleFxBackground(t.key)"
+                  >
+                    <AppIcon name="x" class="size-3" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <p class="mt-4 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              未啟用 · {{ disabledFxTemplates.length }} 個（點擊加入）
+            </p>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button
+                v-for="t in disabledFxTemplates"
+                :key="t.key"
+                type="button"
+                :title="t.desc"
+                class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] text-slate-500 ring-1 ring-slate-200 transition-colors hover:text-[rgb(var(--accent-1-rgb))] dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-600"
+                @click="toggleFxBackground(t.key)"
+              >
+                <AppIcon :name="t.icon" class="size-3" />
+                {{ t.short }}
               </button>
             </div>
           </div>

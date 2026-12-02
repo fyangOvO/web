@@ -4,8 +4,7 @@
  * 不改动主首页：这里把站点已有的背景与点击特效集中展示，背景可自动轮播、可手动切换。
  * 点击特效走 ClickParticles 的本地 preview 通道，不会写回全站设置。
  */
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue';
-import type { Component } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { getProfile } from '../api';
 import type { Profile } from '../types';
 import AppIcon from '../components/ui/AppIcon.vue';
@@ -13,31 +12,18 @@ import GradientText from '../components/ui/GradientText.vue';
 import TypewriterText from '../components/ui/TypewriterText.vue';
 import ClickParticles from '../components/ui/ClickParticles.vue';
 import { useI18n } from '../composables/useI18n';
+import { useSettings } from '../composables/useSettings';
+import {
+  BACKGROUND_TEMPLATES,
+  getBackgroundTemplate,
+  resolveFxConfig,
+  type BackgroundTemplate,
+} from '../composables/useBackgroundTemplates';
 
 const { $t } = useI18n();
+const { fxBackgrounds } = useSettings();
 
-interface BgOption { key: string; label: string; sub: string }
 interface FxOption { key: string; label: string; icon: string }
-
-const BG_OPTIONS: BgOption[] = [
-  { key: 'aurora', label: '极光流光', sub: 'Aurora' },
-  { key: 'blackhole', label: '黑洞吸积', sub: 'Black Hole' },
-  { key: 'bubbles', label: '漂浮气泡', sub: 'Bubbles' },
-  { key: 'cosmic-portal', label: '宇宙传送门', sub: 'Cosmic Portal' },
-  { key: 'falling-stars', label: '流星雨', sub: 'Falling Stars' },
-  { key: 'flickering-grid', label: '闪烁网格', sub: 'Flicker Grid' },
-  { key: 'interactive-grid', label: '交互网格', sub: 'Interactive Grid' },
-  { key: 'lamp', label: '聚光灯', sub: 'Lamp' },
-  { key: 'neural', label: '神经网络', sub: 'Neural' },
-  { key: 'pattern', label: '几何图案', sub: 'Pattern' },
-  { key: 'ribbon', label: '流体丝带', sub: 'Ribbon' },
-  { key: 'silk', label: '丝绸波动', sub: 'Silk' },
-  { key: 'snowfall', label: '六角落雪', sub: 'Snowfall' },
-  { key: 'tetris', label: '方块坠落', sub: 'Tetris' },
-  { key: 'video-text', label: '文字影像', sub: 'Video Text' },
-  { key: 'thunderstorm', label: '雷暴闪电', sub: 'Thunderstorm' },
-  { key: 'wavy', label: '波浪律动', sub: 'Wavy' },
-];
 
 const FX_OPTIONS: FxOption[] = [
   { key: 'hearts', label: '飘心', icon: 'heart' },
@@ -50,29 +36,6 @@ const FX_OPTIONS: FxOption[] = [
   { key: 'custom', label: '图像', icon: 'image' },
 ];
 
-/** 卡片预览只展示代表性效果，避免一次挂载 17 个 canvas */
-const SHOWCASE_KEYS = ['aurora', 'blackhole', 'neural', 'falling-stars', 'flickering-grid', 'ribbon', 'thunderstorm', 'snowfall'];
-
-const BG_MAP: Record<string, Component> = {
-  aurora: defineAsyncComponent(() => import('../components/backgrounds/AuroraBackground.vue')),
-  blackhole: defineAsyncComponent(() => import('../components/backgrounds/BlackHoleBackground.vue')),
-  bubbles: defineAsyncComponent(() => import('../components/backgrounds/BubblesBackground.vue')),
-  'cosmic-portal': defineAsyncComponent(() => import('../components/backgrounds/CosmicPortalBackground.vue')),
-  'falling-stars': defineAsyncComponent(() => import('../components/backgrounds/FallingStarsBackground.vue')),
-  'flickering-grid': defineAsyncComponent(() => import('../components/backgrounds/FlickeringGridBackground.vue')),
-  'interactive-grid': defineAsyncComponent(() => import('../components/backgrounds/InteractiveGridBackground.vue')),
-  lamp: defineAsyncComponent(() => import('../components/backgrounds/LampBackground.vue')),
-  neural: defineAsyncComponent(() => import('../components/backgrounds/NeuralBackground.vue')),
-  pattern: defineAsyncComponent(() => import('../components/backgrounds/PatternBackground.vue')),
-  ribbon: defineAsyncComponent(() => import('../components/backgrounds/RibbonBackground.vue')),
-  silk: defineAsyncComponent(() => import('../components/backgrounds/SilkBackground.vue')),
-  snowfall: defineAsyncComponent(() => import('../components/backgrounds/SnowfallBackground.vue')),
-  tetris: defineAsyncComponent(() => import('../components/backgrounds/TetrisBackground.vue')),
-  'video-text': defineAsyncComponent(() => import('../components/backgrounds/VideoTextBackground.vue')),
-  thunderstorm: defineAsyncComponent(() => import('../components/backgrounds/ThunderstormBackground.vue')),
-  wavy: defineAsyncComponent(() => import('../components/backgrounds/WavyBackground.vue')),
-};
-
 const profile = ref<Profile | null>(null);
 const activeBg = ref('cosmic-portal');
 const activeFx = ref('firework');
@@ -80,13 +43,30 @@ const autoCycle = ref(true);
 const particlesRef = ref<InstanceType<typeof ClickParticles> | null>(null);
 let cycleTimer = 0;
 
-const ActiveBg = computed(() => BG_MAP[activeBg.value] ?? BG_MAP.aurora);
-const currentBg = computed(() => BG_OPTIONS.find((b) => b.key === activeBg.value) ?? BG_OPTIONS[0]);
-const showcase = computed(() => BG_OPTIONS.filter((b) => SHOWCASE_KEYS.includes(b.key)));
+/** 后台改了启用列表或顺序后，这里自动跟着变，无需刷新页面 */
+const fxConfig = computed(() => resolveFxConfig(fxBackgrounds.value));
+const BG_OPTIONS = computed<BackgroundTemplate[]>(() =>
+  fxConfig.value.enabled
+    .map((key) => getBackgroundTemplate(key))
+    .filter((t): t is BackgroundTemplate => !!t),
+);
+const showcase = computed(() => BG_OPTIONS.value.filter((b) => b.showcase));
+const ActiveBg = computed(
+  () => getBackgroundTemplate(activeBg.value)?.component ?? BACKGROUND_TEMPLATES[0].component,
+);
+const currentBg = computed(
+  () => getBackgroundTemplate(activeBg.value) ?? BG_OPTIONS.value[0] ?? BACKGROUND_TEMPLATES[0],
+);
+
+watch(BG_OPTIONS, (list) => {
+  if (!list.some((b) => b.key === activeBg.value)) activeBg.value = list[0]?.key ?? 'aurora';
+}, { immediate: true });
 
 function stepBg(delta: number) {
-  const i = BG_OPTIONS.findIndex((b) => b.key === activeBg.value);
-  activeBg.value = BG_OPTIONS[(i + delta + BG_OPTIONS.length) % BG_OPTIONS.length].key;
+  const list = BG_OPTIONS.value;
+  if (list.length < 2) return;
+  const i = list.findIndex((b) => b.key === activeBg.value);
+  activeBg.value = list[(i + delta + list.length) % list.length].key;
 }
 function chooseBg(key: string) { activeBg.value = key; }
 function previewFx(key: string) {
@@ -96,9 +76,17 @@ function previewFx(key: string) {
   }, 30);
 }
 
+function resetCycleTimer() {
+  window.clearInterval(cycleTimer);
+  cycleTimer = window.setInterval(() => {
+    if (autoCycle.value) stepBg(1);
+  }, fxConfig.value.interval);
+}
+watch(() => fxConfig.value.interval, resetCycleTimer);
+
 onMounted(async () => {
   try { profile.value = await getProfile(); } catch { /* 展示页不依赖资料接口 */ }
-  cycleTimer = window.setInterval(() => { if (autoCycle.value) stepBg(1); }, 9000);
+  resetCycleTimer();
 });
 onUnmounted(() => window.clearInterval(cycleTimer));
 </script>
@@ -140,7 +128,7 @@ onUnmounted(() => window.clearInterval(cycleTimer));
             <TypewriterText :phrases="profile?.tagline?.length ? profile.tagline : ['让每一帧都有生命力']" />
           </p>
           <p v-reveal class="mt-5 max-w-xl leading-relaxed text-slate-600 dark:text-slate-400">
-            这是一页备用的炫酷首页：17 种背景、8 种点击特效，全部沿用站点的主题配色。点击下方的效果按钮可以直接在当前画面试放。
+            这是一页备用的炫酷首页：{{ BG_OPTIONS.length }} 种背景、8 种点击特效，全部沿用站点的主题配色。点击下方的效果按钮可以直接在当前画面试放。
           </p>
 
           <div v-reveal class="mt-9 flex flex-wrap gap-3">
@@ -214,7 +202,7 @@ onUnmounted(() => window.clearInterval(cycleTimer));
           :class="activeBg === b.key ? 'ring-2 ring-[rgb(var(--accent-1-rgb))]' : 'ring-1 ring-slate-200 dark:ring-slate-700'"
           @click="chooseBg(b.key)"
         >
-          <div class="fx-preview" :class="`fxp-${b.key}`">
+          <div class="fx-preview" :class="`fxp-${b.previewClass}`">
             <i /><i /><i />
           </div>
           <div class="mt-3 flex items-center justify-between">

@@ -244,6 +244,21 @@ function sanitizeAlbumLayout(input, base) {
   };
 }
 
+/** /fx 备用首页背景模板白名单，与前端 useBackgroundTemplates.ts 保持一致 */
+const VALID_FX_BG = ['aurora', 'blackhole', 'bubbles', 'cosmic-portal', 'falling-stars', 'flickering-grid', 'interactive-grid', 'lamp', 'neural', 'pattern', 'ribbon', 'silk', 'snowfall', 'tetris', 'video-text', 'thunderstorm', 'wavy'];
+const DEFAULT_FX_INTERVAL = 9000;
+
+function sanitizeFxBackgrounds(raw) {
+  const enabled = Array.isArray(raw?.enabled)
+    ? [...new Set(raw.enabled.filter((k) => typeof k === 'string' && VALID_FX_BG.includes(k)))]
+    : [...VALID_FX_BG];
+  const interval = typeof raw?.interval === 'number' && isFinite(raw.interval)
+    && raw.interval >= 3000 && raw.interval <= 60000
+    ? Math.round(raw.interval)
+    : DEFAULT_FX_INTERVAL;
+  return { enabled: enabled.length ? enabled : [...VALID_FX_BG], interval };
+}
+
 /** 站点设置序列化：公开接口与后台接口共用，避免字段定义漂移。
  * includeNavItems 为 true 时额外输出 navItems（仅公开接口需要）。 */
 function serializeSettings(s, includeNavItems = false) {
@@ -266,6 +281,8 @@ function serializeSettings(s, includeNavItems = false) {
     musicSkinOpacity: typeof s.musicSkinOpacity === 'number' ? s.musicSkinOpacity : 85,
     musicSkinBlur: typeof s.musicSkinBlur === 'number' ? s.musicSkinBlur : 12,
     backgroundType: s.backgroundType || 'aurora',
+    // /fx 备用首页背景模板配置
+    fxBackgrounds: sanitizeFxBackgrounds(s.fxBackgrounds),
     // 看板娘
     companionEnabled: s.companionEnabled !== false,
     companionSkin: s.companionSkin || 'default',
@@ -1444,6 +1461,10 @@ app.put('/api/admin/settings', (req, res) => {
   const VALID_BG = ['none','aurora','blackhole','bubbles','cosmic-portal','falling-stars','flickering-grid','interactive-grid','lamp','neural','pattern','ribbon','silk','snowfall','tetris','video-text','thunderstorm','wavy'];
   if (typeof body.backgroundType === 'string' && VALID_BG.includes(body.backgroundType)) {
     db.settings.backgroundType = body.backgroundType;
+  }
+  // /fx 备用首页：启用哪些背景模板、按什么顺序轮播、间隔多久
+  if (body.fxBackgrounds && typeof body.fxBackgrounds === 'object' && !Array.isArray(body.fxBackgrounds)) {
+    db.settings.fxBackgrounds = sanitizeFxBackgrounds(body.fxBackgrounds);
   }
   // 看板娘
   if (typeof body.companionEnabled === 'boolean') db.settings.companionEnabled = body.companionEnabled;
