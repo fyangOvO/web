@@ -828,68 +828,12 @@
   "mailer": null,
   "adminTokens": [
     {
-      "token": "6e0565b41d8cc25f8298ef568ed8e75a0f27a188ae2e7f05",
-      "exp": 1790040000451
+      "token": "f416ef827030070087e782b94578e98d94cf03d655595baa",
+      "exp": 1796717733462
     },
     {
-      "token": "9dbfd2cfc5a2cbe1b68b820d3c33917a2e7e92dca6a04111",
-      "exp": 1790055909677
-    },
-    {
-      "token": "b54ddfa37cf8943c678c848c6b1129fa2a8ab0693f27a054",
-      "exp": 1790056023951
-    },
-    {
-      "token": "79ad4293bae54226d303d4316147fc841fad0a1d546c1363",
-      "exp": 1790056036724
-    },
-    {
-      "token": "34fb33e0d611e5e083f8368b3582ca341477e30fe6aeec56",
-      "exp": 1790056039428
-    },
-    {
-      "token": "e45613cd2ffc02a8b64fc27ef229d68bd5dac08f60fc992c",
-      "exp": 1790056042503
-    },
-    {
-      "token": "e0219e935113d5e999b228fbad63db28dae21a9fb5b0404f",
-      "exp": 1790056121528
-    },
-    {
-      "token": "fd63a66ef4e70036977cb89e26617fe35747cbc67872777d",
-      "exp": 1790056124004
-    },
-    {
-      "token": "7a0f6f8147bb5aceceb050710687261a3d59c303d16f8ff7",
-      "exp": 1790056126350
-    },
-    {
-      "token": "3b05cbe703be374249604ce35848e89aa4474ecff8fa7554",
-      "exp": 1790056245572
-    },
-    {
-      "token": "385236aa48bea1860c3c50bf5b52e2f9178ddf3ebf13dfc2",
-      "exp": 1790056248200
-    },
-    {
-      "token": "0516477f8a485698187fc86a63fec567b274d81e7e6b3959",
-      "exp": 1790056250670
-    },
-    {
-      "token": "855d5b61ec21d997752a444103d90f4ab085d16474133e2b",
-      "exp": 1790056340529
-    },
-    {
-      "token": "957dfbf8966533c027cb9c4b7ff643bfaef1f70aec4a8372",
-      "exp": 1790056385258
-    },
-    {
-      "token": "ee7ea04d73e2d17edbfb7505b5df3271f8ced41b9cae8ec9",
-      "exp": 1790057294495
-    },
-    {
-      "token": "283ddc4fc366c09efb9d13660f29283110597788de36e74a",
-      "exp": 1790057295123
+      "token": "16f409cb02c20cf54f16111e5f8d5cf46329d159591d17ca",
+      "exp": 1796778450867
     }
   ],
   "navCategories": [
@@ -3647,7 +3591,7 @@
     "address": "江苏省南京市",
     "zoom": 12
   },
-  "adminPassword": "yang1126@",
+  "adminPassword": "scrypt$2a16036653623767147328ac410ced99$666b86936924731f72dbaee4c4da8e3b114801eada2b71ac9aeac5a0748d7672",
   "banners": [
     {
       "id": "b1",
@@ -6426,6 +6370,15 @@
       "visible": true,
       "sort": 6,
       "updatedAt": "2026-09-15T02:50:03.657Z"
+    }
+  ],
+  "albumPassword": "cCD9yY2vBNTORQQq",
+  "albumTokens": [
+    {
+      "token": "ded063ee88ec88e3c1686cd351370cbfcb9c55dd0451044d",
+      "exp": 1796716583320,
+      "scope": "global",
+      "pwdHash": "0976b4f092ca2375f46fae698c9f985d7a2da4e771cc00f007e5c5fbe3c7db36"
     }
   ]
 }

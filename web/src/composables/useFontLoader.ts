@@ -198,7 +198,9 @@ export function useFontLoader() {
   }
 
   // 等 settings 從後端加載完後立即應用一次
-  const stop = watch(
+  // 先宣告再賦值：immediate 回調同步執行時 stop 才不會落入暫時性死區
+  let stop: () => void;
+  stop = watch(
     () => loaded.value,
     (val) => {
       if (val) {

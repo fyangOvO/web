@@ -50,20 +50,27 @@ async function load() {
   }
 }
 
+// 同一篇图文在请求返回前只允许提交一次，避免快速双击绕过去重
+const pendingLikes = new Set<string>();
+
 function toggleLike(n: Note) {
+  if (pendingLikes.has(n.id)) return;
   const isLiked = liked.value.has(n.id);
+  pendingLikes.add(n.id);
   likeNote(n.id, isLiked ? 'unlike' : 'like')
     .then((r) => {
       n.likes = r.likes;
+      // 请求成功后再更新 UI 与本地状态，失败时红心与计数保持一致
+      if (isLiked) liked.value.delete(n.id);
+      else liked.value.add(n.id);
+      try {
+        localStorage.setItem('liked_notes', JSON.stringify([...liked.value]));
+      } catch {
+        /* ignore */
+      }
     })
-    .catch(() => showToast($t('notes.actionError')));
-  if (isLiked) liked.value.delete(n.id);
-  else liked.value.add(n.id);
-  try {
-    localStorage.setItem('liked_notes', JSON.stringify([...liked.value]));
-  } catch {
-    /* ignore */
-  }
+    .catch(() => showToast($t('notes.actionError')))
+    .finally(() => pendingLikes.delete(n.id));
 }
 
 function onSaved() {

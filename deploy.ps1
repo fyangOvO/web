@@ -21,6 +21,7 @@ Write-Host "✅ 前端已上传" -ForegroundColor Green
 Write-Host "`n=== 第 3/4 步：上传后端 index.js + db.json ===" -ForegroundColor Cyan
 scp "$LOCAL\server\src\index.js" "${SERVER}:${REMOTE}/server/src/"
 scp "$LOCAL\server\data\db.json"  "${SERVER}:${REMOTE}/server/data/"
+scp "$LOCAL\server\src\store.js" "${SERVER}:${REMOTE}/server/src/"
 Write-Host "✅ 后端代码已上传" -ForegroundColor Green
 
 Write-Host "`n=== 第 4/4 步：服务器创建 uploads 目录 + 重启后端 + 验证 ===" -ForegroundColor Cyan

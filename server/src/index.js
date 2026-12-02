@@ -18,7 +18,48 @@ const musicRouter = require('./music');
 const { parsePlanDocument } = require('./planParser');
 
 const app = express();
-app.use(cors({ credentials: true }));
+/* ---------------- CORS：同源自动放行 + Origin 白名单 ---------------- */
+// 生产为 nginx 同域代理 /api、/uploads，开发为 vite proxy(localhost:8888)，
+// 正常前后端请求均同源，本不需要跨域放行。此处仅服务于跨域调试/其他来源。
+// 放行顺序：无 Origin → 同源(Origin host === Host) → 白名单 → 拒绝。
+// 新增合法跨域来源：配置环境变量 CORS_ORIGINS，无需改代码。
+const CORS_ALLOWED_ORIGINS = new Set([
+  // 内置默认：本地开发 + 当前生产地址
+  'http://localhost:8888', 'http://127.0.0.1:8888',
+  'http://localhost:3001', 'http://127.0.0.1:3001',
+  'http://8.133.210.172', 'https://8.133.210.172',
+  // 环境变量追加：逗号分隔的完整 origin（含协议、端口）
+  ...String(process.env.CORS_ORIGINS || '')
+    .split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean),
+]);
+
+// 用包装中间件是为了让 origin 判定能拿到 req.headers.host（cors 的 origin 回调只传 origin 值）
+app.use((req, res, next) => {
+  return cors({
+    origin: (origin, cb) => {
+      // 1) 无 Origin：curl / 服务器端调用 / 同源 GET → 放行
+      if (!origin) return cb(null, true);
+      // 2) 同源 POST/PUT：浏览器会带 Origin，其 host 与 Host 头一致 → 自动放行
+      //    这样以后换任意域名都不需要改白名单
+      let originHost = '';
+      try { originHost = new URL(origin).host.toLowerCase(); } catch (_) { /* 非法值继续走白名单 */ }
+      if (originHost && originHost === String(req.headers.host || '').toLowerCase()) {
+        return cb(null, true);
+      }
+      // 3) 显式白名单
+      if (CORS_ALLOWED_ORIGINS.has(origin.replace(/\/$/, ''))) return cb(null, true);
+      // 4) 拒绝：返回 false → cors 不写 Access-Control-Allow-Origin 头，浏览器拦截。
+      //    切勿 return cb(new Error())：那会走 Express 错误处理器返回 500。
+      console.warn(`[cors] 已拒绝跨域来源：${origin}`);
+      return cb(null, false);
+    },
+    credentials: true, // 必须保留：后台用 cookie 认证
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    optionsSuccessStatus: 204,
+    // 不设置 allowedHeaders：保持 cors@2.8.5 默认行为——反射 Access-Control-Request-Headers，
+    // 与改造前 cors({credentials:true}) 完全兼容，前端无需任何改动。
+  })(req, res, next);
+});
 app.use(cookieParser());
 app.use(express.json({ limit: '256kb' }));
 
@@ -42,6 +83,8 @@ app.get('/api/uploads/*', (req, res) => {
 });
 
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+// mimetype 由客户端提供、可伪造，扩展名同样需要白名单校验，二者必须同时满足
+const ALLOWED_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
 const MAX_FILE_SIZE = 8 * 1024 * 1024; // 8MB/张
 const MAX_FILES = 9; // 最多 9 张
 
@@ -55,7 +98,8 @@ const upload = multer({
   }),
   limits: { fileSize: MAX_FILE_SIZE, files: MAX_FILES },
   fileFilter: (_req, file, cb) => {
-    if (ALLOWED_MIME.has(file.mimetype)) cb(null, true);
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (ALLOWED_MIME.has(file.mimetype) && ALLOWED_EXT.has(ext)) cb(null, true);
     else cb(new Error('仅支持 JPG / PNG / WebP / GIF 图片'));
   },
 });
@@ -191,12 +235,10 @@ function sanitizeAlbumLayout(input, base) {
   };
 }
 
-/** 站点公开设置：特效按钮开关、轮播显示开关、点击效果、音乐等 */
-app.get('/api/settings', (_req, res) => {
-  // 版面配置等需要即改即生效，禁止浏览器缓存
-  res.set('Cache-Control', 'no-store');
-  const s = readDb().settings || {};
-  res.json({
+/** 站点设置序列化：公开接口与后台接口共用，避免字段定义漂移。
+ * includeNavItems 为 true 时额外输出 navItems（仅公开接口需要）。 */
+function serializeSettings(s, includeNavItems = false) {
+  return {
     fancyButtons: !!s.fancyButtons,
     showCarousel: s.showCarousel !== false,
     carouselPaginate: s.carouselPaginate !== false,
@@ -226,11 +268,19 @@ app.get('/api/settings', (_req, res) => {
     siteFont: s.siteFont || 'default',
     // 语言
     siteLanguage: ['zh-Hant', 'zh-Hans', 'en'].includes(s.siteLanguage) ? s.siteLanguage : 'zh-Hant',
-    // 导航栏
-    navItems: Array.isArray(s.navItems) ? s.navItems : null,
+    // 导航栏（仅公开接口返回）
+    ...(includeNavItems ? { navItems: Array.isArray(s.navItems) ? s.navItems : null } : {}),
     // 相冊版面配置
     albumLayout: sanitizeAlbumLayout(s.albumLayout, DEFAULT_ALBUM_LAYOUT),
-  });
+  };
+}
+
+/** 站点公开设置：特效按钮开关、轮播显示开关、点击效果、音乐等 */
+app.get('/api/settings', (_req, res) => {
+  // 版面配置等需要即改即生效，禁止浏览器缓存
+  res.set('Cache-Control', 'no-store');
+  const s = readDb().settings || {};
+  res.json(serializeSettings(s, true));
 });
 
 app.get('/api/profile', (_req, res) => {
@@ -451,33 +501,92 @@ function getAlbumPassword() {
   return '1126';
 }
 
+/* 相冊會話：內存 Map + db.json 持久化（重啟不失效），token 綁定「作用域 + 密碼指紋」 */
+const ALBUM_SESSION_TTL = 7 * 24 * 60 * 60 * 1000; // 與 cookie maxAge 對齊
+const MAX_ALBUM_SESSIONS = 64;                      // 上限，防止 db.json 無限膨脹
+const albumSessions = new Map();                    // token -> rec
+
+/** 啟動時從 db.json 恢復，清理過期與超限（按寫入順序保留最新 MAX 條） */
+function loadAlbumSessions() {
+  const db = readDb();
+  const now = Date.now();
+  let list = (db.albumTokens || []).filter((t) => t && t.token && t.exp > now);
+  if (list.length > MAX_ALBUM_SESSIONS) list = list.slice(-MAX_ALBUM_SESSIONS);
+  if (!db.albumTokens || list.length !== db.albumTokens.length) {
+    db.albumTokens = list;
+    saveDb(db);
+  }
+  albumSessions.clear();
+  for (const t of list) albumSessions.set(t.token, t);
+}
+loadAlbumSessions();
+
+/** 簽發即持久化：同步讀改寫，中間不得 await */
+function persistAlbumSession(rec) {
+  const db = readDb();
+  let list = (db.albumTokens || []).filter((t) => t && t.token && t.exp > Date.now());
+  list.push(rec);
+  if (list.length > MAX_ALBUM_SESSIONS) list = list.slice(-MAX_ALBUM_SESSIONS);
+  db.albumTokens = list;
+  saveDb(db);
+  albumSessions.set(rec.token, rec);
+}
+
+/** 移除單個會話（內存 + 持久化同步） */
+function removeAlbumSession(token) {
+  albumSessions.delete(token);
+  const db = readDb();
+  db.albumTokens = (db.albumTokens || []).filter((t) => t.token !== token);
+  saveDb(db);
+}
+
+/** 統一校驗：cookie 值 -> Map 查記錄 -> exp / scope / catId / pwdHash 全部匹配 */
+function readAlbumSession(req, cookieName, scope, pwdHash, catId) {
+  const token = req.cookies && req.cookies[cookieName];
+  if (!token || typeof token !== 'string') return null;
+  const rec = albumSessions.get(token);
+  if (!rec || rec.exp <= Date.now()) return null;
+  if (rec.scope !== scope || rec.pwdHash !== pwdHash) return null;
+  if (scope === 'category' && rec.catId !== catId) return null;
+  return rec;
+}
+
+/** 統一 cookie 屬性 */
+function issueAlbumCookie(res, name, token) {
+  res.cookie(name, token, {
+    httpOnly: true,
+    maxAge: ALBUM_SESSION_TTL,
+    sameSite: 'lax',
+    // 不設 secure：本地 HTTP 開發 + 生產 HTTP IP 訪問，設了瀏覽器不發 cookie
+  });
+}
+
 app.post('/api/album/verify', (req, res) => {
   const pwd = String(req.body?.password || '');
   if (safeEqualStr(pwd, getAlbumPassword())) {
-    try {
-      res.cookie('album_auth', crypto.randomBytes(16).toString('hex'), { httpOnly: true, maxAge: 7 * 24 * 3600 * 1000 });
-    } catch {}
+    const token = crypto.randomBytes(24).toString('hex'); // 48位hex
+    persistAlbumSession({
+      token, exp: Date.now() + ALBUM_SESSION_TTL,
+      scope: 'global', pwdHash: sha256(getAlbumPassword()),
+    });
+    issueAlbumCookie(res, 'album_auth', token);
     return res.json({ ok: true });
   }
   res.status(401).json({ error: '密碼錯誤' });
 });
 
 function isAlbumAuthed(req) {
-  return req.cookies && req.cookies.album_auth;
+  const pwdHash = sha256(getAlbumPassword()); // 每次請求重新讀 env>db>默認，改密即時生效
+  return !!readAlbumSession(req, 'album_auth', 'global', pwdHash);
 }
 
 /** 檢查某分類是否已通過密碼驗證（該分類有密碼保護時才需要） */
 function isCategoryAuthed(req, catId) {
-  // 如果全局驗證沒通過，直接失敗
   if (!isAlbumAuthed(req)) return false;
   try {
-    const db = readDb();
-    const cat = (db.albumCategories || []).find((c) => c.id === catId);
-    // 如果該分類沒有密碼保護，只要全局驗證通過就算通過
-    if (!cat || !cat.passwordHash) return true;
-    // 有密碼保護，檢查對應 cookie
-    const cookieName = `cat_auth_${catId}`;
-    return req.cookies && req.cookies[cookieName];
+    const cat = (readDb().albumCategories || []).find((c) => c.id === catId);
+    if (!cat || !cat.passwordHash) return true; // 無密碼保護：全局通過即可
+    return !!readAlbumSession(req, `cat_auth_${catId}`, 'category', cat.passwordHash, catId);
   } catch {
     return false;
   }
@@ -502,15 +611,19 @@ function sanitizeCategoryForPublic(cat, db) {
 
 app.post('/api/album/categories/:id/verify', (req, res) => {
   if (!isAlbumAuthed(req)) return res.status(401).json({ error: '需要先驗證相冊全局密碼' });
-  const cat = (readDb().albumCategories || []).find((c) => c.id === req.params.id);
+  const catId = req.params.id;
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(catId)) return res.status(400).json({ error: '分類標識不合法' });
+  const cat = (readDb().albumCategories || []).find((c) => c.id === catId);
   if (!cat) return res.status(404).json({ error: '分類不存在' });
-  if (!cat.passwordHash) return res.json({ ok: true }); // 該分類無密碼保護
+  if (!cat.passwordHash) return res.json({ ok: true });
   const pwd = String(req.body?.password || '');
-  if (safeEqualStr(pwd, cat.passwordHash)) {
-    try {
-      const cookieName = `cat_auth_${req.params.id}`;
-      res.cookie(cookieName, crypto.randomBytes(16).toString('hex'), { httpOnly: true, maxAge: 7 * 24 * 3600 * 1000 });
-    } catch {}
+  if (safeEqualHash(pwd, cat.passwordHash)) {
+    const token = crypto.randomBytes(24).toString('hex');
+    persistAlbumSession({
+      token, exp: Date.now() + ALBUM_SESSION_TTL,
+      scope: 'category', catId, pwdHash: cat.passwordHash,
+    });
+    issueAlbumCookie(res, `cat_auth_${catId}`, token);
     return res.json({ ok: true });
   }
   res.status(401).json({ error: '密碼錯誤' });
@@ -548,8 +661,16 @@ app.get('/api/album/categories/:id/photos', (req, res) => {
   res.json(photos);
 });
 
+/* 统一后台鉴权：所有 /api/admin/* 路由自动受保护；仅 login 公开。
+ * 新增 admin 路由必须注册在本行之后，无需再写 requireAdmin。 */
+app.use('/api/admin', (req, res, next) => {
+  // req.path 在挂载点内已剥离前缀：/api/admin/login → '/login'
+  if (req.method === 'POST' && req.path === '/login') return next();
+  return requireAdmin(req, res, next);
+});
+
 /* ---------------- 相冊管理（admin） ---------------- */
-app.get('/api/admin/album/categories', requireAdmin, (_req, res) => {
+app.get('/api/admin/album/categories', (_req, res) => {
   // 管理端也不返回密碼哈希，只返回 hasPassword 標識
   const db = readDb();
   const cats = (db.albumCategories || []).map((c) => sanitizeCategoryForPublic(c, db));
@@ -557,7 +678,7 @@ app.get('/api/admin/album/categories', requireAdmin, (_req, res) => {
 });
 
 // 管理端直接讀取某分類所有照片（不需要密碼，僅需 admin token）
-app.get('/api/admin/album/categories/:id/photos', requireAdmin, (req, res) => {
+app.get('/api/admin/album/categories/:id/photos', (req, res) => {
   const db = readDb();
   const photos = (db.albumPhotos || [])
     .filter((p) => p.categoryId === req.params.id)
@@ -565,7 +686,7 @@ app.get('/api/admin/album/categories/:id/photos', requireAdmin, (req, res) => {
   res.json(photos);
 });
 
-app.post('/api/admin/album/categories', requireAdmin, (req, res) => {
+app.post('/api/admin/album/categories', (req, res) => {
   const db = readDb();
   const cat = {
     id: nextId('AC'),
@@ -592,7 +713,7 @@ app.post('/api/admin/album/categories', requireAdmin, (req, res) => {
   res.status(201).json(sanitizeCategoryForPublic(cat, db));
 });
 
-app.put('/api/admin/album/categories/:id', requireAdmin, (req, res) => {
+app.put('/api/admin/album/categories/:id', (req, res) => {
   const db = readDb();
   db.albumCategories = db.albumCategories || [];
   const idx = db.albumCategories.findIndex((c) => c.id === req.params.id);
@@ -631,7 +752,7 @@ app.put('/api/admin/album/categories/:id', requireAdmin, (req, res) => {
   res.json(sanitizeCategoryForPublic(db.albumCategories[idx], db));
 });
 
-app.delete('/api/admin/album/categories/:id', requireAdmin, (req, res) => {
+app.delete('/api/admin/album/categories/:id', (req, res) => {
   const db = readDb();
   db.albumCategories = (db.albumCategories || []).filter((c) => c.id !== req.params.id);
   db.albumPhotos = (db.albumPhotos || []).filter((p) => p.categoryId !== req.params.id);
@@ -640,7 +761,7 @@ app.delete('/api/admin/album/categories/:id', requireAdmin, (req, res) => {
 });
 
 // 单张图片上传（通用，返回 /uploads/xxx 路径）
-app.post('/api/admin/upload/image', requireAdmin, (req, res) => {
+app.post('/api/admin/upload/image', (req, res) => {
   upload.single('file')(req, res, (err) => {
     if (err) {
       if (err.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ error: '图片不能超过 5MB' });
@@ -653,6 +774,8 @@ app.post('/api/admin/upload/image', requireAdmin, (req, res) => {
 
 // 轮播图视频上传（独立 multer：mime + 大小规则与图片不同）
 const VIDEO_MIME = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
+// 与图片同理：mimetype 之外再校验扩展名（quicktime 对应 .mov）
+const VIDEO_EXT = new Set(['.mp4', '.webm', '.mov']);
 const MAX_VIDEO_SIZE = 50 * 1024 * 1024; // 50MB/个
 const videoUpload = multer({
   storage: multer.diskStorage({
@@ -664,11 +787,12 @@ const videoUpload = multer({
   }),
   limits: { fileSize: MAX_VIDEO_SIZE, files: 1 },
   fileFilter: (_req, file, cb) => {
-    if (VIDEO_MIME.has(file.mimetype)) cb(null, true);
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (VIDEO_MIME.has(file.mimetype) && VIDEO_EXT.has(ext)) cb(null, true);
     else cb(new Error('仅支持 MP4 / WebM / MOV 视频'));
   },
 });
-app.post('/api/admin/upload/video', requireAdmin, (req, res) => {
+app.post('/api/admin/upload/video', (req, res) => {
   videoUpload.single('file')(req, res, (err) => {
     if (err) {
       if (err.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ error: '视频不能超过 50MB' });
@@ -679,7 +803,7 @@ app.post('/api/admin/upload/video', requireAdmin, (req, res) => {
   });
 });
 
-app.post('/api/admin/album/upload', requireAdmin, (req, res) => {
+app.post('/api/admin/album/upload', (req, res) => {
   upload.array('images', 30)(req, res, (err) => {
     if (err) {
       if (err.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ error: '單張圖片不能超過 8MB' });
@@ -703,7 +827,7 @@ app.post('/api/admin/album/upload', requireAdmin, (req, res) => {
   });
 });
 
-app.delete('/api/admin/album/photos/:id', requireAdmin, (req, res) => {
+app.delete('/api/admin/album/photos/:id', (req, res) => {
   const db = readDb();
   const idx = (db.albumPhotos || []).findIndex((p) => p.id === req.params.id);
   if (idx < 0) return res.status(404).json({ error: '圖片不存在' });
@@ -712,7 +836,7 @@ app.delete('/api/admin/album/photos/:id', requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-app.put('/api/admin/album/photos/:id', requireAdmin, (req, res) => {
+app.put('/api/admin/album/photos/:id', (req, res) => {
   const db = readDb();
   const p = (db.albumPhotos || []).find((x) => x.id === req.params.id);
   if (!p) return res.status(404).json({ error: '圖片不存在' });
@@ -726,7 +850,7 @@ app.put('/api/admin/album/photos/:id', requireAdmin, (req, res) => {
 /* ---------------- 网址导航管理（admin 写） ---------------- */
 
 // Admin 读：返回原始数据（带 id/sort 字段）
-app.get('/api/admin/nav-links', requireAdmin, (_req, res) => {
+app.get('/api/admin/nav-links', (_req, res) => {
   const db = readDb();
   res.json({
     categories: db.navCategories || [],
@@ -735,7 +859,7 @@ app.get('/api/admin/nav-links', requireAdmin, (_req, res) => {
 });
 
 // Categories CRUD
-app.post('/api/admin/nav-categories', requireAdmin, (req, res) => {
+app.post('/api/admin/nav-categories', (req, res) => {
   const db = readDb();
   const name = (req.body.name || '').trim();
   if (!name) return res.status(400).json({ code: 1, msg: '分类名不能为空' });
@@ -745,7 +869,7 @@ app.post('/api/admin/nav-categories', requireAdmin, (req, res) => {
   res.json({ code: 0, data: db.navCategories });
 });
 
-app.put('/api/admin/nav-categories/:oldName', requireAdmin, (req, res) => {
+app.put('/api/admin/nav-categories/:oldName', (req, res) => {
   const db = readDb();
   const oldName = decodeURIComponent(req.params.oldName);
   const newName = (req.body.name || '').trim();
@@ -761,7 +885,7 @@ app.put('/api/admin/nav-categories/:oldName', requireAdmin, (req, res) => {
   res.json({ code: 0, data: { categories: db.navCategories, links: db.navLinks } });
 });
 
-app.delete('/api/admin/nav-categories/:name', requireAdmin, (req, res) => {
+app.delete('/api/admin/nav-categories/:name', (req, res) => {
   const db = readDb();
   const name = decodeURIComponent(req.params.name);
   const cats = db.navCategories || [];
@@ -773,7 +897,7 @@ app.delete('/api/admin/nav-categories/:name', requireAdmin, (req, res) => {
 });
 
 // Links CRUD
-app.post('/api/admin/nav-links', requireAdmin, (req, res) => {
+app.post('/api/admin/nav-links', (req, res) => {
   const db = readDb();
   const { category, name, url, desc, icon, sort } = req.body || {};
   if (!category || !name || !url) return res.status(400).json({ code: 1, msg: '分类/名称/URL 必填' });
@@ -785,7 +909,7 @@ app.post('/api/admin/nav-links', requireAdmin, (req, res) => {
 });
 
 // 批量更新排序（拖拽后保存）- 必须在 :id 之前
-app.put('/api/admin/nav-links/batch-reorder', requireAdmin, (req, res) => {
+app.put('/api/admin/nav-links/batch-reorder', (req, res) => {
   const db = readDb();
   const { links } = req.body || {};
   if (!Array.isArray(links)) return res.status(400).json({ code: 1, msg: 'links 必须是数组' });
@@ -798,7 +922,7 @@ app.put('/api/admin/nav-links/batch-reorder', requireAdmin, (req, res) => {
   res.json({ code: 0 });
 });
 
-app.put('/api/admin/nav-links/:id', requireAdmin, (req, res) => {
+app.put('/api/admin/nav-links/:id', (req, res) => {
   const db = readDb();
   const links = db.navLinks || [];
   const idx = links.findIndex((l) => l.id === req.params.id);
@@ -809,7 +933,7 @@ app.put('/api/admin/nav-links/:id', requireAdmin, (req, res) => {
   res.json({ code: 0, data: links[idx] });
 });
 
-app.delete('/api/admin/nav-links/:id', requireAdmin, (req, res) => {
+app.delete('/api/admin/nav-links/:id', (req, res) => {
   const db = readDb();
   db.navLinks = (db.navLinks || []).filter((l) => l.id !== req.params.id);
   saveDb(db);
@@ -956,21 +1080,57 @@ app.post('/api/contact', (req, res) => {
 /* ================================================================
  * 后台管理 API（隐藏入口 /admin，token 鉴权）
  * 密码来源优先级：环境变量 ADMIN_PASSWORD > db.json.adminPassword > 默认 admin123
- * 修改密码接口会将新密码写入 db.json.adminPassword 持久化
+ * db.json.adminPassword 存 scrypt 哈希；环境变量 ADMIN_PASSWORD 仍是明文语义
+ * 修改密码接口会将新密码以 scrypt 哈希写入 db.json.adminPassword
  * ================================================================ */
 
 const DEFAULT_ADMIN_PASSWORD = 'admin123';
+const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
-/** 获取当前后台密码：环境变量优先，其次 db.json，最后默认值 */
-function getAdminPassword() {
-  if (process.env.ADMIN_PASSWORD) return process.env.ADMIN_PASSWORD;
+/** 判断 db 中的后台密码是否已是 scrypt 哈希 */
+function isHashedAdminPassword(v) {
+  return typeof v === 'string' && v.startsWith('scrypt$');
+}
+
+/** 生成 scrypt 哈希：scrypt$<saltHex>$<keyHex>（盐 16 字节，密钥 32 字节） */
+function hashAdminPassword(plain) {
+  const salt = crypto.randomBytes(16);
+  const key = crypto.scryptSync(String(plain), salt, 32, SCRYPT_PARAMS);
+  return `scrypt$${salt.toString('hex')}$${key.toString('hex')}`;
+}
+
+/** 校验明文与 scrypt 哈希是否一致；格式或计算异常一律返回 false */
+function verifyAdminHash(plain, stored) {
+  try {
+    // 存储格式为 scrypt$<saltHex>$<keyHex>，共 3 段
+    const [, saltHex, keyHex] = String(stored).split('$');
+    const salt = Buffer.from(saltHex, 'hex');
+    const expected = Buffer.from(keyHex, 'hex');
+    if (salt.length !== 16 || expected.length !== 32) return false;
+    const actual = crypto.scryptSync(String(plain), salt, 32, SCRYPT_PARAMS);
+    return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+  } catch {
+    return false;
+  }
+}
+
+/** 后台密码来源：env 明文优先，其次 db 哈希（或旧明文），最后默认值 */
+function getAdminPasswordSource() {
+  if (process.env.ADMIN_PASSWORD) return { source: 'env', value: process.env.ADMIN_PASSWORD };
   try {
     const db = readDb();
-    if (db.adminPassword && typeof db.adminPassword === 'string') return db.adminPassword;
+    if (db.adminPassword && typeof db.adminPassword === 'string') {
+      return { source: 'db', value: db.adminPassword };
+    }
   } catch {
     /* db.json 读取失败时回退默认 */
   }
-  return DEFAULT_ADMIN_PASSWORD;
+  return { source: 'default', value: DEFAULT_ADMIN_PASSWORD };
+}
+
+/** 兼容旧调用方：返回当前生效的密码值（env 明文 / db scrypt 哈希 / 默认值） */
+function getAdminPassword() {
+  return getAdminPasswordSource().value;
 }
 
 if (!process.env.ADMIN_PASSWORD) {
@@ -987,11 +1147,40 @@ if (!process.env.ADMIN_PASSWORD) {
   }
 }
 
-/** 将新密码持久化到 db.json.adminPassword */
+/** 将新密码以 scrypt 哈希持久化到 db.json.adminPassword */
 function persistAdminPassword(newPassword) {
   const db = readDb();
-  db.adminPassword = newPassword;
+  db.adminPassword = hashAdminPassword(newPassword);
   saveDb(db);
+}
+
+/** 校验后台密码；命中 db 中旧明文时机会式补迁移（失败也不影响本次登录） */
+function verifyAdminPassword(plain) {
+  const { source, value } = getAdminPasswordSource();
+  if (source === 'env' || source === 'default') return safeEqualStr(plain, value);
+  if (isHashedAdminPassword(value)) return verifyAdminHash(plain, value);
+  if (!safeEqualStr(plain, value)) return false;
+  try {
+    persistAdminPassword(plain);
+  } catch (e) {
+    console.warn('[warn] 后台密码补迁移失败，本次仍允许登录：', e && e.message ? e.message : e);
+  }
+  return true;
+}
+
+/** 启动时将 db 中的旧明文密码迁移为 scrypt 哈希；失败只警告不阻断启动（兼容模式） */
+function migrateAdminPasswordOnBoot() {
+  try {
+    const db = readDb();
+    if (typeof db.adminPassword === 'string' && db.adminPassword
+        && !isHashedAdminPassword(db.adminPassword)) {
+      db.adminPassword = hashAdminPassword(db.adminPassword);
+      saveDb(db);
+      console.log('[startup] 已将 db.json.adminPassword 从明文迁移为 scrypt 哈希');
+    }
+  } catch (e) {
+    console.warn('[warn] db.json.adminPassword 迁移失败，兼容模式运行：', e && e.message ? e.message : e);
+  }
 }
 
 // 会话：内存缓存 + db.json 持久化（重启服务不失效），有效期 7 天
@@ -1012,6 +1201,14 @@ function loadAdminSessions() {
 }
 
 loadAdminSessions();
+// 启动时一次性迁移旧明文密码（即使设置了 ADMIN_PASSWORD 也执行：db 旧明文是死数据）
+migrateAdminPasswordOnBoot();
+
+/** 撤销全部后台会话（含当前）：清空内存并把传入 db 的 adminTokens 置空，由调用方一次 saveDb 落盘 */
+function revokeAllAdminSessions(db) {
+  adminSessions.clear();
+  db.adminTokens = [];
+}
 
 /** 登录成功：写入内存 + 持久化（同时清理过期会话） */
 function persistAdminSession(token, exp) {
@@ -1040,6 +1237,17 @@ function safeEqualStr(a, b) {
   return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
 }
 
+/** 校验明文与 sha256 十六进制摘要是否相等（分类相册密码存的是摘要） */
+function safeEqualHash(plain, hashHex) {
+  try {
+    const a = Buffer.from(sha256(plain), 'hex');
+    const b = Buffer.from(String(hashHex), 'hex');
+    return a.length === b.length && a.length === 32 && crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
 function requireAdmin(req, res, next) {
   const auth = req.headers.authorization || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
@@ -1054,7 +1262,7 @@ function requireAdmin(req, res, next) {
 
 app.post('/api/admin/login', (req, res) => {
   const { password } = req.body || {};
-  if (!password || typeof password !== 'string' || !safeEqualStr(password, getAdminPassword())) {
+  if (!password || typeof password !== 'string' || !verifyAdminPassword(password)) {
     return res.status(401).json({ error: '密码错误' });
   }
   const token = crypto.randomBytes(24).toString('hex');
@@ -1063,14 +1271,26 @@ app.post('/api/admin/login', (req, res) => {
   res.json({ token, expiresAt: new Date(exp).toISOString() });
 });
 
-app.post('/api/admin/logout', requireAdmin, (req, res) => {
+app.post('/api/admin/logout', (req, res) => {
   const auth = req.headers.authorization || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   removeAdminSession(token);
   res.json({ ok: true });
 });
 
-app.use('/api/admin', requireAdmin);
+/* 相冊會話退出：無需 admin 鑑權，清理 cookie 中已簽發的相冊會話 */
+app.post('/api/album/logout', (req, res) => {
+  const cookies = req.cookies || {};
+  for (const [name, token] of Object.entries(cookies)) {
+    if (name === 'album_auth' || /^cat_auth_[A-Za-z0-9_-]{1,64}$/.test(name)) {
+      if (typeof token === 'string' && albumSessions.has(token)) {
+        removeAlbumSession(token);
+      }
+      res.clearCookie(name, { sameSite: 'lax' });
+    }
+  }
+  res.json({ ok: true });
+});
 
 app.get('/api/admin/me', (_req, res) => {
   res.json({ ok: true });
@@ -1092,14 +1312,18 @@ app.post('/api/admin/change-password', (req, res) => {
   if (process.env.ADMIN_PASSWORD) {
     return res.status(400).json({ error: '当前密码由环境变量 ADMIN_PASSWORD 设置，无法在此修改' });
   }
-  if (!safeEqualStr(oldPassword, getAdminPassword())) {
+  if (!verifyAdminPassword(oldPassword)) {
     return res.status(401).json({ error: '旧密码错误' });
   }
   if (safeEqualStr(oldPassword, newPassword)) {
     return res.status(400).json({ error: '新密码不能与旧密码相同' });
   }
-  persistAdminPassword(newPassword);
-  res.json({ ok: true });
+  // 单次 read-modify-write：新密码哈希落库 + 撤销所有会话（含当前）
+  const db = readDb();
+  db.adminPassword = hashAdminPassword(newPassword);
+  revokeAllAdminSessions(db);
+  saveDb(db);
+  res.json({ ok: true, sessionsRevoked: true });
 });
 
 /* ---------- 站点设置 ---------- */
@@ -1107,39 +1331,7 @@ app.post('/api/admin/change-password', (req, res) => {
 app.get('/api/admin/settings', (_req, res) => {
   res.set('Cache-Control', 'no-store');
   const s = readDb().settings || {};
-  res.json({
-    fancyButtons: !!s.fancyButtons,
-    showCarousel: s.showCarousel !== false,
-    carouselPaginate: s.carouselPaginate !== false,
-    carouselInterval: s.carouselInterval || 5000,
-    clickEffectEnabled: s.clickEffectEnabled !== false,
-    clickEffect: s.clickEffect || 'hearts',
-    customClickImage: s.customClickImage || '',
-    clickEffectSize: typeof s.clickEffectSize === 'number' ? s.clickEffectSize : 1,
-    clickEffectGlow: s.clickEffectGlow || 'soft',
-    clickEffectGlowIntensity:
-      typeof s.clickEffectGlowIntensity === 'number' ? s.clickEffectGlowIntensity : 60,
-    clickEffectMulticolor: s.clickEffectMulticolor !== false,
-    musicEnabled: s.musicEnabled !== false,
-    musicSkin: s.musicSkin || 'default',
-    musicSkinBg: s.musicSkinBg || '',
-    musicSkinOpacity: typeof s.musicSkinOpacity === 'number' ? s.musicSkinOpacity : 85,
-    musicSkinBlur: typeof s.musicSkinBlur === 'number' ? s.musicSkinBlur : 12,
-    backgroundType: s.backgroundType || 'aurora',
-    // 看板娘
-    companionEnabled: s.companionEnabled !== false,
-    companionSkin: s.companionSkin || 'default',
-    companionIdleAnim: s.companionIdleAnim || 'bob',
-    companionCustomImage: s.companionCustomImage || '',
-    companionIdleAnimImage: s.companionIdleAnimImage || '',
-    companionSays: Array.isArray(s.companionSays) ? s.companionSays : [],
-    // 字体
-    siteFont: s.siteFont || 'default',
-    // 语言
-    siteLanguage: ['zh-Hant', 'zh-Hans', 'en'].includes(s.siteLanguage) ? s.siteLanguage : 'zh-Hant',
-    // 相冊版面配置
-    albumLayout: sanitizeAlbumLayout(s.albumLayout, DEFAULT_ALBUM_LAYOUT),
-  });
+  res.json(serializeSettings(s));
 });
 
 app.put('/api/admin/settings', (req, res) => {

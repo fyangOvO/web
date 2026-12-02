@@ -224,7 +224,7 @@ export async function adminLogout(): Promise<{ ok: boolean }> {
   return (await adminApi.post('/logout')).data;
 }
 
-/** 修改后台密码：旧密码 + 新密码，新密码持久化到 db.json.adminPassword */
+/** 修改后台密码：旧密码 + 新密码，新密码以 scrypt 哈希写入 db.json.adminPassword */
 export async function adminChangePassword(payload: {
   oldPassword: string;
   newPassword: string;

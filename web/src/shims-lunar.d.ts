@@ -13,7 +13,6 @@ declare module 'lunar-javascript' {
     getYear(): number;
     getMonth(): number;
     getDay(): number;
-    isLeap(): boolean;
     getYearInChinese(): string;
     getMonthInChinese(): string;
     getDayInChinese(): string;

@@ -1,12 +1,28 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-// lunar-javascript 为 CJS 模块，必须走默认导入再解构，避免命名导入互操作失败
-import LunarJS from 'lunar-javascript';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+// lunar-javascript 体积较大：组件挂载后再动态加载，避免阻塞页面首帧
+import type { Solar } from 'lunar-javascript';
 import AppIcon from '../ui/AppIcon.vue';
 import { useI18n } from '../../composables/useI18n';
 
 const { $t, $tFmt } = useI18n();
-const Solar = LunarJS.Solar;
+const SolarCtor = ref<typeof Solar | null>(null);
+let disposed = false;
+
+onMounted(() => {
+  void (async () => {
+    try {
+      // CJS 模块：优先取 default.Solar，同时兜底兼容 ESM 命名导出
+      const mod = await import('lunar-javascript');
+      const ctor = (mod as { default?: { Solar: typeof Solar } }).default?.Solar
+        ?? (mod as unknown as { Solar: typeof Solar }).Solar;
+      if (!disposed && ctor) SolarCtor.value = ctor;
+    } catch (e) {
+      console.warn('[calendar] 农历数据加载失败，降级为仅公历', e);
+    }
+  })();
+});
+onUnmounted(() => { disposed = true; });
 
 const HOLIDAY_TARGET = '2026-09-25'; // 倒计时目标：中秋节
 
@@ -36,12 +52,17 @@ interface Cell {
 
 /** 格子下方小字：节日（优先）> 农历日期（初一显示月份）；异常时安全回退 */
 function cellInfo(y: number, m: number, d: number): { sub: string; holiday: boolean } {
+  const S = SolarCtor.value; // computed 内的响应式读取：加载完成后 grid 自动重算
+  if (!S) return { sub: '', holiday: false };
   try {
-    const s = Solar.fromYmd(y, m + 1, d);
+    const s = S.fromYmd(y, m + 1, d);
     const l = s.getLunar();
     const fest = l.getFestivals()[0] || s.getFestivals()[0];
     if (fest) return { sub: fest.slice(0, 2), holiday: true };
-    if (l.getDay() === 1) return { sub: `${l.isLeap() ? '闰' : ''}${l.getMonthInChinese()}月`, holiday: false };
+    if (l.getDay() === 1) {
+      // getMonth() < 0 表示闰月，getMonthInChinese() 已含「闰」字，不可再手工拼前缀
+      return { sub: `${l.getMonthInChinese()}月`, holiday: false };
+    }
     return { sub: l.getDayInChinese(), holiday: false };
   } catch {
     return { sub: '', holiday: false };
