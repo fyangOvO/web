@@ -15,11 +15,22 @@ import {
   type VideoComment,
   type VideoItem,
 } from '../api/video';
+import { getPlatform, isAllowedEmbedUrl, type VideoPlatformKey } from '../composables/useVideoPlatforms';
 
 const route = useRoute();
 const router = useRouter();
 const id = computed(() => String(route.params.id || ''));
 const host = computed(() => String(route.query.host || ''));
+
+/** 外部平台模式：embed 为官方白名单 iframe 地址；source 为来源平台 key */
+const sourceKey = computed(() => String(route.query.source || '') as VideoPlatformKey);
+const isExternal = computed(() => !!sourceKey.value && sourceKey.value !== 'peertube');
+const externalPlatform = computed(() => getPlatform(sourceKey.value));
+const rawEmbed = computed(() => String(route.query.embed || ''));
+const embedUrl = computed(() => (isAllowedEmbedUrl(rawEmbed.value) ? rawEmbed.value : ''));
+const externalUrl = computed(() => String(route.query.url || externalPlatform.value.home));
+const externalTitle = computed(() => String(route.query.title || externalPlatform.value.label));
+const externalAuthor = computed(() => String(route.query.author || externalPlatform.value.label));
 
 const video = ref<VideoItem | null>(null);
 const loading = ref(true);
@@ -133,20 +144,45 @@ function open(v: VideoItem) {
 
 onMounted(async () => {
   loading.value = true;
-  try {
-    video.value = await getVideoDetail(id.value, host.value);
-  } catch {
-    try {
-      const cached = JSON.parse(sessionStorage.getItem('video:last') || 'null');
-      if (cached?.id === id.value) video.value = cached as VideoItem;
-    } catch { /* 缓存损坏则忽略 */ }
-    if (!video.value) loadError.value = '视频信息加载失败，源实例可能暂时不可用';
-  } finally {
+  if (isExternal.value) {
+    // 外部模式：不请求 PeerTube 详情，直接构造展示数据
+    video.value = {
+      id: id.value,
+      shortId: id.value,
+      title: externalTitle.value,
+      desc: embedUrl.value
+        ? '使用平台官方播放器播放，弹幕与评论保存在本站。'
+        : '该平台未提供公开嵌入，请通过下方官方入口观看；弹幕与评论保存在本站。',
+      duration: 0,
+      views: 0,
+      likes: 0,
+      cover: '',
+      author: externalAuthor.value,
+      avatar: '',
+      host: sourceKey.value,
+      embedUrl: embedUrl.value,
+      sourceUrl: externalUrl.value,
+      publishedAt: '',
+      category: '',
+      nsfw: false,
+    };
     loading.value = false;
+  } else {
+    try {
+      video.value = await getVideoDetail(id.value, host.value);
+    } catch {
+      try {
+        const cached = JSON.parse(sessionStorage.getItem('video:last') || 'null');
+        if (cached?.id === id.value) video.value = cached as VideoItem;
+      } catch { /* 缓存损坏则忽略 */ }
+      if (!video.value) loadError.value = '视频信息加载失败，源实例可能暂时不可用';
+    } finally {
+      loading.value = false;
+    }
   }
 
   await Promise.all([loadDanmaku(), loadComments()]);
-  if (video.value) {
+  if (video.value && !isExternal.value) {
     const term = video.value.category || video.value.author || 'travel';
     searchVideos(term, '-views')
       .then((list) => { related.value = list.filter((v) => v.id !== id.value).slice(0, 6); })
@@ -185,6 +221,7 @@ onUnmounted(() => window.clearInterval(pollTimer));
           <!-- 播放器 + 弹幕层 -->
           <div class="relative aspect-video overflow-hidden rounded-2xl bg-black shadow-2xl ring-1 ring-slate-200 dark:ring-slate-700">
             <iframe
+              v-if="video.embedUrl"
               :src="video.embedUrl"
               class="absolute inset-0 size-full border-0"
               allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
@@ -192,6 +229,27 @@ onUnmounted(() => window.clearInterval(pollTimer));
               referrerpolicy="no-referrer"
               :title="video.title"
             />
+            <div v-else class="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-gradient-to-br from-slate-900 to-slate-800 px-6 text-center text-white">
+              <span
+                class="grid size-14 place-items-center rounded-2xl bg-gradient-to-br shadow-lg"
+                :class="externalPlatform.tone"
+              >
+                <AppIcon :name="externalPlatform.icon" class="size-7" />
+              </span>
+              <div>
+                <p class="text-base font-semibold">{{ externalPlatform.label }} · 弹幕房间</p>
+                <p class="mt-1 text-xs text-slate-400">该平台不支持站内嵌入，视频请在官方页面观看</p>
+              </div>
+              <a
+                :href="externalUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-slate-900 transition-transform hover:scale-105"
+              >
+                <AppIcon name="external" class="size-4" />
+                前往{{ externalPlatform.label }}观看
+              </a>
+            </div>
             <DanmakuLayer ref="danmakuLayer" :items="danmaku" :enabled="danmakuEnabled" :opacity="danmakuOpacity" />
           </div>
 
@@ -249,9 +307,11 @@ onUnmounted(() => window.clearInterval(pollTimer));
                 <AppIcon v-else name="user" class="size-4" />
                 {{ video.author }}
               </span>
-              <span class="flex items-center gap-1"><AppIcon name="eye" class="size-3.5" />{{ formatViews(video.views) }} 播放</span>
-              <span class="flex items-center gap-1"><AppIcon name="heart" class="size-3.5" />{{ formatViews(video.likes) }} 点赞</span>
-              <span class="flex items-center gap-1"><AppIcon name="play" class="size-3.5" />{{ formatDuration(video.duration) }}</span>
+              <template v-if="!isExternal">
+                <span class="flex items-center gap-1"><AppIcon name="eye" class="size-3.5" />{{ formatViews(video.views) }} 播放</span>
+                <span class="flex items-center gap-1"><AppIcon name="heart" class="size-3.5" />{{ formatViews(video.likes) }} 点赞</span>
+                <span class="flex items-center gap-1"><AppIcon name="play" class="size-3.5" />{{ formatDuration(video.duration) }}</span>
+              </template>
               <span v-if="video.publishedAt" class="flex items-center gap-1">
                 <AppIcon name="calendar" class="size-3.5" />{{ video.publishedAt.slice(0, 10) }}
               </span>

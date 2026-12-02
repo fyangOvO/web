@@ -3,7 +3,7 @@
  * 视频站首页：真实视频来自 PeerTube / SepiaSearch（后端代理），
  * 搜索、分类、排序与热门排行都走同一个数据源；弹幕和评论由本站自己存储。
  */
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import AppIcon from '../components/ui/AppIcon.vue';
 import {
@@ -13,8 +13,70 @@ import {
   type VideoCategory,
   type VideoItem,
 } from '../api/video';
+import {
+  DEFAULT_PLATFORM,
+  VIDEO_PLATFORMS,
+  getPlatform,
+  parseExternalVideo,
+  type VideoPlatformKey,
+} from '../composables/useVideoPlatforms';
 
 const router = useRouter();
+
+/** 模式切换：默认开放视频，刷新后记住上次选择 */
+const activePlatform = ref<VideoPlatformKey>(DEFAULT_PLATFORM);
+const platform = computed(() => getPlatform(activePlatform.value));
+const linkInput = ref('');
+const linkError = ref('');
+
+function switchPlatform(key: VideoPlatformKey) {
+  activePlatform.value = key;
+  linkInput.value = '';
+  linkError.value = '';
+  try { sessionStorage.setItem('video:platform', key); } catch { /* 隐私模式忽略 */ }
+}
+
+function openExternal() {
+  linkError.value = '';
+  const parsed = parseExternalVideo(activePlatform.value, linkInput.value);
+  if (!parsed) {
+    linkError.value =
+      activePlatform.value === 'bilibili'
+        ? '没识别到 BV 号或 av 号，试试粘贴完整视频链接'
+        : activePlatform.value === 'youtube'
+          ? '没识别到视频 ID，试试 youtu.be 链接或 11 位 ID'
+          : '请输入内容后再继续';
+    return;
+  }
+  router.push({
+    name: 'video-watch',
+    params: { id: parsed.videoId },
+    query: {
+      source: activePlatform.value,
+      title: parsed.title,
+      author: parsed.author,
+      url: parsed.sourceUrl,
+      ...(parsed.embedUrl ? { embed: parsed.embedUrl } : {}),
+    },
+  });
+}
+
+function openOfficial(kind: 'home' | 'search') {
+  const target = kind === 'home' ? platform.value.home : platform.value.searchUrl(linkInput.value.trim());
+  if (target) window.open(target, '_blank', 'noopener,noreferrer');
+}
+
+/** 参考 MyDouyin 的 ⌘1~7：这里用 Alt+1~8，避免与浏览器标签快捷键冲突 */
+function onKeydown(e: KeyboardEvent) {
+  const target = e.target as HTMLElement | null;
+  if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+  if (!e.altKey || e.ctrlKey || e.metaKey) return;
+  const n = Number(e.key);
+  if (n >= 1 && n <= VIDEO_PLATFORMS.length) {
+    e.preventDefault();
+    switchPlatform(VIDEO_PLATFORMS[n - 1].key);
+  }
+}
 
 const keywordInput = ref('');
 const keyword = ref('');
@@ -94,6 +156,11 @@ function open(video: VideoItem) {
 
 onMounted(async () => {
   try {
+    const saved = sessionStorage.getItem('video:platform') as VideoPlatformKey | null;
+    if (saved && VIDEO_PLATFORMS.some((p) => p.key === saved)) activePlatform.value = saved;
+  } catch { /* 隐私模式忽略 */ }
+  window.addEventListener('keydown', onKeydown);
+  try {
     categories.value = await getVideoCategories();
   } catch {
     categories.value = [];
@@ -105,6 +172,8 @@ onMounted(async () => {
   }
   await load();
 });
+
+onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 </script>
 
 <template>
@@ -118,10 +187,32 @@ onMounted(async () => {
         视频<span class="text-gradient">研究所</span>
       </h1>
       <p class="mx-auto mt-4 max-w-xl text-sm text-slate-600 dark:text-slate-400 md:text-base">
-        发现有趣的世界。搜索、排行、发弹幕、写评论，和同好一起看。
+        八大模式一站切换。官方播放器、开放视频源、弹幕评论，全在这里。
       </p>
 
-      <form class="mx-auto mt-7 flex max-w-2xl gap-2" @submit.prevent="doSearch">
+      <!-- 模式切换胶囊：参考 MyDouyin 的快捷切换，Alt+1~8 -->
+      <div v-reveal class="mx-auto mt-7 max-w-4xl">
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <button
+            v-for="(p, i) in VIDEO_PLATFORMS"
+            :key="p.key"
+            type="button"
+            class="group inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all"
+            :class="activePlatform === p.key
+              ? 'bg-gradient-to-r text-white shadow-md shadow-cyan-500/20 ' + p.tone
+              : 'bg-white/70 text-slate-600 ring-1 ring-slate-200 hover:text-[rgb(var(--accent-1-rgb))] dark:bg-slate-800/70 dark:text-slate-300 dark:ring-slate-600'"
+            :title="`${p.label}（Alt+${i + 1}）`"
+            @click="switchPlatform(p.key)"
+          >
+            <AppIcon :name="p.icon" class="size-3.5 shrink-0" />
+            <span>{{ p.label }}</span>
+            <span class="rounded bg-black/10 px-1 text-[9px] opacity-70 dark:bg-white/10">Alt+{{ i + 1 }}</span>
+          </button>
+        </div>
+        <p class="mt-2 text-[11px] text-slate-400">当前模式：{{ platform.hint }}</p>
+      </div>
+
+      <form v-if="activePlatform === 'peertube'" class="mx-auto mt-7 flex max-w-2xl gap-2" @submit.prevent="doSearch">
         <input
           v-model="keywordInput"
           class="ui-field ui-field--lg min-w-0 flex-1"
@@ -138,6 +229,60 @@ onMounted(async () => {
       <p class="mt-3 text-[11px] text-slate-400">视频数据来自 PeerTube 开放网络，弹幕与评论保存在本站</p>
     </section>
 
+    <!-- 非 PeerTube 模式：官方入口 + 链接解析 + 本站弹幕评论房间 -->
+    <section v-if="activePlatform !== 'peertube'" v-reveal class="mt-10">
+      <div class="glass mx-auto max-w-3xl rounded-2xl p-6 md:p-8">
+        <div class="flex items-center gap-3">
+          <span
+            class="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white"
+            :class="platform.tone"
+          >
+            <AppIcon :name="platform.icon" class="size-5" />
+          </span>
+          <div>
+            <h2 class="text-lg font-semibold text-slate-900 dark:text-white">{{ platform.label }}</h2>
+            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{{ platform.hint }}</p>
+          </div>
+        </div>
+
+        <form class="mt-6 flex flex-col gap-2 sm:flex-row" @submit.prevent="openExternal">
+          <input
+            v-model="linkInput"
+            class="ui-field ui-field--lg min-w-0 flex-1"
+            type="text"
+            :placeholder="platform.placeholder"
+            :aria-label="`${platform.label} 链接或关键词`"
+          />
+          <button type="submit" class="btn-primary inline-flex shrink-0 items-center justify-center gap-2">
+            <AppIcon name="play" class="size-4" />
+            {{ platform.mode === 'embed' ? '解析并播放' : '建弹幕房间' }}
+          </button>
+        </form>
+        <p v-if="linkError" class="mt-2 text-xs text-rose-500">{{ linkError }}</p>
+
+        <div class="mt-5 flex flex-wrap gap-2 border-t border-slate-200 pt-5 dark:border-slate-700">
+          <button type="button" class="btn-ghost ui-btn--sm" @click="openOfficial('home')">
+            <AppIcon name="external" class="size-3.5" />
+            打开{{ platform.label }}官网
+          </button>
+          <button
+            v-if="platform.searchUrl(linkInput.trim())"
+            type="button"
+            class="btn-ghost ui-btn--sm"
+            @click="openOfficial('search')"
+          >
+            <AppIcon name="search" class="size-3.5" />
+            在官方搜索{{ linkInput.trim() ? `「${linkInput.trim().slice(0, 12)}」` : '' }}
+          </button>
+        </div>
+
+        <p v-if="platform.mode === 'external'" class="mt-4 text-[11px] leading-relaxed text-slate-400">
+          说明：该平台未提供公开嵌入播放，点「建弹幕房间」后会在本站生成独立弹幕与评论区，视频请通过官方入口观看。
+        </p>
+      </div>
+    </section>
+
+    <template v-if="activePlatform === 'peertube'">
     <!-- 分类与排序 -->
     <div class="mt-12 flex flex-wrap items-center gap-2">
       <button
@@ -286,5 +431,6 @@ onMounted(async () => {
         </div>
       </aside>
     </div>
+    </template>
   </div>
 </template>
