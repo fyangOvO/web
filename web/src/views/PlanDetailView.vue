@@ -103,7 +103,7 @@ function tableHeaders(s: PlanSection): string[] {
       <!-- 返回 -->
       <RouterLink
         to="/plans"
-        class="mb-6 inline-flex items-center gap-1.5 text-sm text-slate-500 transition-colors hover:text-cyan-600 dark:text-slate-400 dark:hover:text-cyan-400"
+        class="mb-6 inline-flex items-center gap-1.5 text-sm text-slate-500 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
       >
         <AppIcon name="chevron-left" class="size-4" />
         {{ $t('plan.back') }}

@@ -58,13 +58,13 @@ async function copyCode(content: string) {
 </script>
 
 <template>
-  <div class="shell pb-10 pt-28 md:pt-32">
+  <div class="shell pb-10 pt-28 md:pt-36">
     <div class="mx-auto max-w-3xl">
       <RouterLink
         :to="listPath"
-        class="link-underline inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 dark:text-slate-400"
+        class="inline-flex items-center gap-1.5 text-sm text-slate-500 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
       >
-        <AppIcon name="arrow-right" class="size-4 rotate-180" />
+        <AppIcon name="chevron-left" class="size-4" />
         {{ $t('blog.backToList') }}
       </RouterLink>
 

@@ -132,7 +132,7 @@ export default defineComponent({
           <div class="mb-4 flex items-center justify-between gap-3">
             <button
               type="button"
-              class="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+              class="inline-flex items-center gap-1.5 text-sm text-slate-500 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
               @click="albumCurrentCat = null; albumPhotos = []"
             >
               <AppIcon name="chevron-left" class="size-4" />
