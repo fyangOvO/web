@@ -106,7 +106,7 @@ export default defineComponent({
           </div>
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-all hover:shadow-md"
+            class="btn-primary ui-btn--square ui-btn--compact"
             @click="openBannerForm()"
           >
             <AppIcon name="plus" class="size-4" />
@@ -229,14 +229,14 @@ export default defineComponent({
                       type="text"
                       maxlength="80"
                       placeholder="主标题"
-                      class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                      class="ui-field"
                     />
                   </div>
                   <div>
                     <label class="mb-1 block text-xs text-slate-500">分类类型</label>
                     <select
                       v-model="bannerForm.kind"
-                      class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                      class="ui-field"
                     >
                       <option value="blog">博客</option>
                       <option value="essay">随笔</option>
@@ -254,7 +254,7 @@ export default defineComponent({
                     type="text"
                     maxlength="200"
                     placeholder="副标题"
-                    class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                    class="ui-field"
                   />
                 </div>
 
@@ -277,7 +277,7 @@ export default defineComponent({
                       type="text"
                       maxlength="200"
                       placeholder="/posts 或 https://..."
-                      class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                      class="ui-field"
                     />
                   </div>
                   <div>
@@ -287,7 +287,7 @@ export default defineComponent({
                       type="number"
                       min="0"
                       max="999"
-                      class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                      class="ui-field"
                     />
                   </div>
                 </div>
@@ -365,7 +365,7 @@ export default defineComponent({
                     type="text"
                     maxlength="100"
                     placeholder="from-cyan-700 via-sky-800 to-blue-900"
-                    class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                    class="ui-field"
                   />
                 </div>
               </div>
@@ -415,7 +415,7 @@ export default defineComponent({
                     <label class="mb-1 block text-xs text-slate-500">字重</label>
                     <select
                       v-model="bannerForm.titleWeight"
-                      class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                      class="ui-field"
                     >
                       <option value="normal">常规</option>
                       <option value="medium">中等</option>
@@ -516,7 +516,7 @@ export default defineComponent({
                     <label class="mb-1 block text-xs text-slate-500">水平位置</label>
                     <select
                       v-model="bannerForm.textPosition"
-                      class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                      class="ui-field"
                     >
                       <option value="left">左对齐</option>
                       <option value="center">居中</option>
@@ -527,7 +527,7 @@ export default defineComponent({
                     <label class="mb-1 block text-xs text-slate-500">文字对齐</label>
                     <select
                       v-model="bannerForm.textAlign"
-                      class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                      class="ui-field"
                     >
                       <option value="left">左对齐</option>
                       <option value="center">居中</option>
@@ -550,11 +550,11 @@ export default defineComponent({
               <p v-if="bannerErr" class="mt-4 text-xs text-red-500">{{ bannerErr }}</p>
 
               <div class="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-700">
-                <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="bannerFormOpen = false">
+                <button type="button" class="btn-ghost ui-btn--sm" @click="bannerFormOpen = false">
                   <AppIcon name="close" class="size-3.5" />
                   取消
                 </button>
-                <button type="submit" class="btn-primary !px-4 !py-2 text-xs" :disabled="bannerLoading">
+                <button type="submit" class="btn-primary ui-btn--sm" :disabled="bannerLoading">
                   <AppIcon name="check" class="size-3.5" />
                   {{ bannerLoading ? '保存中...' : '保存' }}
                 </button>

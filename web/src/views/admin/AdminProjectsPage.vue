@@ -22,7 +22,7 @@ export default defineComponent({
   <section class="admin-page">
         <div class="mb-4 flex items-center justify-between">
           <h2 class="font-semibold">项目（{{ projects.length }}）</h2>
-          <button type="button" class="btn-primary !px-5 !py-2.5 text-sm" @click="projectEditor = { open: true, project: null }">
+          <button type="button" class="btn-primary ui-btn--md" @click="projectEditor = { open: true, project: null }">
             <AppIcon name="plus" class="size-4" />
             新增项目
           </button>
@@ -39,11 +39,11 @@ export default defineComponent({
               <p class="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{{ p.desc }}</p>
             </div>
             <div class="flex shrink-0 items-center gap-2">
-              <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="projectEditor = { open: true, project: p }">
+              <button type="button" class="btn-ghost ui-btn--sm" @click="projectEditor = { open: true, project: p }">
                 <AppIcon name="edit" class="size-3.5" />
                 编辑
               </button>
-              <button type="button" class="btn-ghost !px-4 !py-2 text-xs !text-red-500 hover:!border-red-400" @click="removeProject(p)">
+              <button type="button" class="btn-ghost ui-btn--sm !text-red-500 hover:!border-red-400" @click="removeProject(p)">
                 <AppIcon name="trash" class="size-3.5" />
                 删除
               </button>

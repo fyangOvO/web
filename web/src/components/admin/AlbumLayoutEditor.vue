@@ -3,9 +3,11 @@
  * AlbumLayoutEditor —— 相冊「相冊內照片」版面配置編輯器。
  * 全局配置（設置頁）與分類級獨立配置（分類編輯彈窗）共用同一套表單。
  */
+import { computed } from 'vue';
 import type { AlbumPhotoSettings } from '../../api';
 import AppIcon from '../ui/AppIcon.vue';
 import ToggleSwitch from '../ui/ToggleSwitch.vue';
+import UiSegmented from '../ui/UiSegmented.vue';
 import {
   ALBUM_PHOTO_PRESETS,
   PHOTO_COL_OPTIONS,
@@ -13,14 +15,7 @@ import {
   PHOTO_LAYOUT_OPTIONS,
   PHOTO_RATIO_OPTIONS,
   isPresetActive,
-  segClass,
-  segStyle,
 } from '../../composables/admin/useAdminSettings';
-
-/** 一鍵套用預設：整組 emit 新物件，之後仍可單項微調。 */
-function applyPreset(preset: (typeof ALBUM_PHOTO_PRESETS)[number]): void {
-  emit('update:modelValue', { ...preset.settings });
-}
 
 const props = defineProps<{
   modelValue: AlbumPhotoSettings;
@@ -28,6 +23,20 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ 'update:modelValue': [value: AlbumPhotoSettings] }>();
+
+/** 快速預設的選項：5 個字段無法用 === 比較，交由 activeValue 覆蓋高亮判定。 */
+const presetOptions = computed(() =>
+  ALBUM_PHOTO_PRESETS.map((p) => ({ value: p.key, label: p.label, desc: p.desc })),
+);
+const activePresetKey = computed(
+  () => ALBUM_PHOTO_PRESETS.find((p) => isPresetActive(props.modelValue, p))?.key ?? null,
+);
+
+/** 一鍵套用預設：按 key 查找，整組 emit 新物件，之後仍可單項微調。 */
+function applyPresetByKey(key: string | number): void {
+  const preset = ALBUM_PHOTO_PRESETS.find((p) => p.key === key);
+  if (preset) emit('update:modelValue', { ...preset.settings });
+}
 
 /** 以新物件 emit，保持 v-model 單向數據流。 */
 function update<K extends keyof AlbumPhotoSettings>(key: K, value: AlbumPhotoSettings[K]): void {
@@ -49,20 +58,12 @@ function update<K extends keyof AlbumPhotoSettings>(key: K, value: AlbumPhotoSet
         <AppIcon name="sparkles" class="size-3.5 text-cyan-500" />
         快速預設（點一下套用，之後仍可微調）
       </label>
-      <div class="flex flex-wrap gap-1.5">
-        <button
-          v-for="preset in ALBUM_PHOTO_PRESETS"
-          :key="preset.key"
-          type="button"
-          :title="preset.desc"
-          class="rounded-lg border px-3 py-1.5 text-xs font-medium transition-all"
-          :class="segClass(isPresetActive(modelValue, preset))"
-          :style="segStyle(isPresetActive(modelValue, preset))"
-          @click="applyPreset(preset)"
-        >
-          {{ preset.label }}
-        </button>
-      </div>
+      <UiSegmented
+        :options="presetOptions"
+        :active-value="activePresetKey"
+        aria-label="快速預設"
+        @update:model-value="applyPresetByKey"
+      />
       <p class="mt-1.5 text-[11px] text-slate-400 dark:text-slate-500">
         {{ ALBUM_PHOTO_PRESETS.find((p) => isPresetActive(modelValue, p))?.desc || '目前為自定義配置' }}
       </p>
@@ -70,19 +71,12 @@ function update<K extends keyof AlbumPhotoSettings>(key: K, value: AlbumPhotoSet
 
     <div class="mb-3">
       <label class="mb-1.5 block text-xs text-slate-500 dark:text-slate-400">擺放風格</label>
-      <div class="flex flex-wrap gap-1.5">
-        <button
-          v-for="opt in PHOTO_LAYOUT_OPTIONS"
-          :key="opt.value"
-          type="button"
-          class="rounded-lg border px-3 py-1.5 text-xs font-medium transition-all"
-          :class="segClass(modelValue.layout === opt.value)"
-          :style="segStyle(modelValue.layout === opt.value)"
-          @click="update('layout', opt.value)"
-        >
-          {{ opt.label }}
-        </button>
-      </div>
+      <UiSegmented
+        :options="PHOTO_LAYOUT_OPTIONS"
+        :model-value="modelValue.layout"
+        aria-label="擺放風格"
+        @update:model-value="update('layout', $event as AlbumPhotoSettings['layout'])"
+      />
       <p class="mt-1.5 text-xs text-slate-400 dark:text-slate-500">
         {{ PHOTO_LAYOUT_OPTIONS.find((o) => o.value === modelValue.layout)?.desc }}
       </p>
@@ -90,36 +84,22 @@ function update<K extends keyof AlbumPhotoSettings>(key: K, value: AlbumPhotoSet
 
     <div class="mb-3">
       <label class="mb-1.5 block text-xs text-slate-500 dark:text-slate-400">列數</label>
-      <div class="flex flex-wrap gap-1.5">
-        <button
-          v-for="opt in PHOTO_COL_OPTIONS"
-          :key="String(opt.value)"
-          type="button"
-          class="rounded-lg border px-3 py-1.5 text-xs font-medium transition-all"
-          :class="segClass(modelValue.columns === opt.value)"
-          :style="segStyle(modelValue.columns === opt.value)"
-          @click="update('columns', opt.value)"
-        >
-          {{ opt.label }}
-        </button>
-      </div>
+      <UiSegmented
+        :options="PHOTO_COL_OPTIONS"
+        :model-value="modelValue.columns"
+        aria-label="列數"
+        @update:model-value="update('columns', $event as AlbumPhotoSettings['columns'])"
+      />
     </div>
 
     <div class="mb-3">
       <label class="mb-1.5 block text-xs text-slate-500 dark:text-slate-400">間距</label>
-      <div class="flex flex-wrap gap-1.5">
-        <button
-          v-for="opt in PHOTO_GAP_OPTIONS"
-          :key="opt.value"
-          type="button"
-          class="rounded-lg border px-3 py-1.5 text-xs font-medium transition-all"
-          :class="segClass(modelValue.gap === opt.value)"
-          :style="segStyle(modelValue.gap === opt.value)"
-          @click="update('gap', opt.value)"
-        >
-          {{ opt.label }}
-        </button>
-      </div>
+      <UiSegmented
+        :options="PHOTO_GAP_OPTIONS"
+        :model-value="modelValue.gap"
+        aria-label="間距"
+        @update:model-value="update('gap', $event as AlbumPhotoSettings['gap'])"
+      />
     </div>
 
     <div class="mb-3">
@@ -127,20 +107,13 @@ function update<K extends keyof AlbumPhotoSettings>(key: K, value: AlbumPhotoSet
         裁剪比例
         <span v-if="modelValue.layout !== 'grid'">（僅等寬網格生效）</span>
       </label>
-      <div class="flex flex-wrap gap-1.5">
-        <button
-          v-for="opt in PHOTO_RATIO_OPTIONS"
-          :key="opt.value"
-          type="button"
-          class="rounded-lg border px-3 py-1.5 text-xs font-medium transition-all disabled:cursor-not-allowed disabled:opacity-40"
-          :class="segClass(modelValue.ratio === opt.value)"
-          :style="segStyle(modelValue.ratio === opt.value)"
-          :disabled="modelValue.layout !== 'grid'"
-          @click="update('ratio', opt.value)"
-        >
-          {{ opt.label }}
-        </button>
-      </div>
+      <UiSegmented
+        :options="PHOTO_RATIO_OPTIONS"
+        :model-value="modelValue.ratio"
+        :disabled="modelValue.layout !== 'grid'"
+        aria-label="裁剪比例"
+        @update:model-value="update('ratio', $event as AlbumPhotoSettings['ratio'])"
+      />
     </div>
 
     <div class="pt-1">

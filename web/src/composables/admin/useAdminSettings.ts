@@ -103,16 +103,6 @@ export function isPresetActive(current: AlbumPhotoSettings, preset: AlbumPhotoPr
   );
 }
 
-/** 分段按鈕的選中 / 未選中樣式 */
-export function segClass(active: boolean): string {
-  return active
-    ? 'border-transparent text-white shadow-sm'
-    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300';
-}
-export function segStyle(active: boolean): { background: string } | undefined {
-  return active ? { background: 'linear-gradient(135deg, var(--accent-1), var(--accent-2))' } : undefined;
-}
-
 /** 表單副本：改動先存本地，點「保存配置」才寫回後台（模塊級單例） */
 const albumLayoutForm = ref<AlbumLayout>({
   wall: { ...DEFAULT_ALBUM_LAYOUT.wall },
@@ -483,7 +473,5 @@ export function useAdminSettings() {
     WALL_SIZE_OPTIONS,
     PHOTO_GAP_OPTIONS,
     PHOTO_RATIO_OPTIONS,
-    segClass,
-    segStyle,
   };
 }

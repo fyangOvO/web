@@ -56,7 +56,7 @@ function onKeydown(e: KeyboardEvent) {
           <div class="mt-6 flex justify-end gap-2">
             <button
               type="button"
-              class="btn-ghost !px-4 !py-2 text-sm"
+              class="btn-ghost ui-btn--sm"
               @click="cancel"
             >
               <AppIcon name="close" class="size-4" />
@@ -64,10 +64,8 @@ function onKeydown(e: KeyboardEvent) {
             </button>
             <button
               type="button"
-              class="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-white shadow transition-all hover:shadow-md active:scale-[0.98]"
-              :class="state.danger
-                ? 'bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700'
-                : 'bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-600 hover:to-indigo-600'"
+              class="ui-btn--danger"
+              :class="state.danger ? '' : 'ui-btn--info'"
               @click="confirm"
             >
               <AppIcon :name="state.danger ? 'trash' : 'check'" class="size-4" />

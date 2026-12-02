@@ -29,11 +29,11 @@ export default defineComponent({
                 {{ c.read ? '已读' : '未读' }}
               </span>
               <span class="ml-auto flex items-center gap-2">
-                <button v-if="!c.read" type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="markContactRead(c)">
+                <button v-if="!c.read" type="button" class="btn-ghost ui-btn--sm" @click="markContactRead(c)">
                   <AppIcon name="check" class="size-3.5" />
                   标记已读
                 </button>
-                <button type="button" class="btn-ghost !px-4 !py-2 text-xs !text-red-500 hover:!border-red-400" @click="removeContact(c)">
+                <button type="button" class="btn-ghost ui-btn--sm !text-red-500 hover:!border-red-400" @click="removeContact(c)">
                   <AppIcon name="trash" class="size-3.5" />
                   删除
                 </button>

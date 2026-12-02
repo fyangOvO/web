@@ -62,19 +62,19 @@ export default defineComponent({
           <div class="grid gap-5 sm:grid-cols-2">
             <div>
               <label class="mb-1.5 block text-sm font-medium">姓名 *</label>
-              <input v-model="pf.name" type="text" class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200" />
+              <input v-model="pf.name" type="text" class="ui-field ui-field--lg" />
             </div>
             <div>
               <label class="mb-1.5 block text-sm font-medium">职位</label>
-              <input v-model="pf.title" type="text" class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200" />
+              <input v-model="pf.title" type="text" class="ui-field ui-field--lg" />
             </div>
             <div>
               <label class="mb-1.5 block text-sm font-medium">坐标</label>
-              <input v-model="pf.location" type="text" class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200" />
+              <input v-model="pf.location" type="text" class="ui-field ui-field--lg" />
             </div>
             <div>
               <label class="mb-1.5 block text-sm font-medium">邮箱</label>
-              <input v-model="pf.email" type="email" class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200" />
+              <input v-model="pf.email" type="email" class="ui-field ui-field--lg" />
             </div>
           </div>
 
@@ -90,17 +90,17 @@ export default defineComponent({
 
           <div class="mt-5">
             <label class="mb-1.5 block text-sm font-medium">兴趣爱好（逗号分隔）</label>
-            <input v-model="pf.hobbies" type="text" class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200" />
+            <input v-model="pf.hobbies" type="text" class="ui-field ui-field--lg" />
           </div>
 
           <div class="mt-5">
             <label class="mb-1.5 block text-sm font-medium">社交链接（每行：名称=网址）</label>
-            <textarea v-model="pf.socials" rows="3" placeholder="GitHub=https://github.com/you" class="w-full resize-y rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 font-mono text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200" />
+            <textarea v-model="pf.socials" rows="3" placeholder="GitHub=https://github.com/you" class="ui-field ui-field--lg ui-field--mono resize-y" />
           </div>
 
           <div class="mt-5">
             <label class="mb-1.5 block text-sm font-medium">数据统计（每行：标签=数值）</label>
-            <textarea v-model="pf.stats" rows="3" placeholder="年开发经验=5+" class="w-full resize-y rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 font-mono text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200" />
+            <textarea v-model="pf.stats" rows="3" placeholder="年开发经验=5+" class="ui-field ui-field--lg ui-field--mono resize-y" />
           </div>
 
           <div class="mt-8 flex justify-end">

@@ -1,8 +1,10 @@
 <script lang="ts">
 import { defineComponent } from 'vue';
+import type { AlbumLayout } from '../../api';
 import AppIcon from '../../components/ui/AppIcon.vue';
 import ToggleSwitch from '../../components/ui/ToggleSwitch.vue';
 import AlbumLayoutEditor from '../../components/admin/AlbumLayoutEditor.vue';
+import UiSegmented from '../../components/ui/UiSegmented.vue';
 import { useAdminSettings } from '../../composables/admin/useAdminSettings';
 import { MUSIC_SKINS } from '../../composables/useMusicSkin';
 import { COMPANION_SKINS, getCompanionSkin } from '../../composables/useCompanionSkin';
@@ -10,7 +12,7 @@ import { FONT_PRESETS } from '../../composables/useFontLoader';
 
 /** 后台独立页面：settings，只暴露本页模板需要的状态。 */
 export default defineComponent({
-  components: { AppIcon, ToggleSwitch, AlbumLayoutEditor },
+  components: { AppIcon, ToggleSwitch, AlbumLayoutEditor, UiSegmented },
   name: 'AdminSettingsPage',
   setup() {
     const settings = useAdminSettings();
@@ -66,8 +68,7 @@ export default defineComponent({
       WALL_SIZE_OPTIONS: settings.WALL_SIZE_OPTIONS,
       PHOTO_GAP_OPTIONS: settings.PHOTO_GAP_OPTIONS,
       PHOTO_RATIO_OPTIONS: settings.PHOTO_RATIO_OPTIONS,
-      segClass: settings.segClass,
-      segStyle: settings.segStyle,
+      UiSegmented,
       MUSIC_SKINS,
       COMPANION_SKINS,
       getCompanionSkin,
@@ -518,22 +519,21 @@ export default defineComponent({
                   href="/album"
                   target="_blank"
                   rel="noopener"
-                  class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                  class="btn-ghost ui-btn--xs ui-btn--square"
                 >
                   <AppIcon name="external" class="size-3.5" />
                   前台預覽
                 </a>
                 <button
                   type="button"
-                  class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                  class="btn-ghost ui-btn--xs ui-btn--square"
                   @click="resetAlbumLayout"
                 >
                   還原默認
                 </button>
                 <button
                   type="button"
-                  class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-60"
-                  :style="{ background: 'linear-gradient(135deg, var(--accent-1), var(--accent-2))' }"
+                  class="btn-primary ui-btn--square ui-btn--compact"
                   :disabled="albumLayoutSaving"
                   @click="saveAlbumLayout"
                 >
@@ -550,19 +550,12 @@ export default defineComponent({
 
                 <div class="mb-3">
                   <label class="mb-1.5 block text-xs text-slate-500 dark:text-slate-400">擺放風格</label>
-                  <div class="flex flex-wrap gap-1.5">
-                    <button
-                      v-for="opt in WALL_LAYOUT_OPTIONS"
-                      :key="opt.value"
-                      type="button"
-                      class="rounded-lg border px-3 py-1.5 text-xs font-medium transition-all"
-                      :class="segClass(albumLayoutForm.wall.layout === opt.value)"
-                      :style="segStyle(albumLayoutForm.wall.layout === opt.value)"
-                      @click="albumLayoutForm.wall.layout = opt.value"
-                    >
-                      {{ opt.label }}
-                    </button>
-                  </div>
+                  <UiSegmented
+                    :options="WALL_LAYOUT_OPTIONS"
+                    :model-value="albumLayoutForm.wall.layout"
+                    aria-label="擺放風格"
+                    @update:model-value="albumLayoutForm.wall.layout = $event as AlbumLayout['wall']['layout']"
+                  />
                   <p class="mt-1.5 text-xs text-slate-400 dark:text-slate-500">
                     {{ WALL_LAYOUT_OPTIONS.find((o) => o.value === albumLayoutForm.wall.layout)?.desc }}
                   </p>
@@ -570,36 +563,22 @@ export default defineComponent({
 
                 <div class="mb-3">
                   <label class="mb-1.5 block text-xs text-slate-500 dark:text-slate-400">列數</label>
-                  <div class="flex flex-wrap gap-1.5">
-                    <button
-                      v-for="opt in WALL_COL_OPTIONS"
-                      :key="String(opt.value)"
-                      type="button"
-                      class="rounded-lg border px-3 py-1.5 text-xs font-medium transition-all"
-                      :class="segClass(albumLayoutForm.wall.columns === opt.value)"
-                      :style="segStyle(albumLayoutForm.wall.columns === opt.value)"
-                      @click="albumLayoutForm.wall.columns = opt.value"
-                    >
-                      {{ opt.label }}
-                    </button>
-                  </div>
+                  <UiSegmented
+                    :options="WALL_COL_OPTIONS"
+                    :model-value="albumLayoutForm.wall.columns"
+                    aria-label="列數"
+                    @update:model-value="albumLayoutForm.wall.columns = $event as AlbumLayout['wall']['columns']"
+                  />
                 </div>
 
                 <div class="mb-3">
                   <label class="mb-1.5 block text-xs text-slate-500 dark:text-slate-400">卡片尺寸</label>
-                  <div class="flex flex-wrap gap-1.5">
-                    <button
-                      v-for="opt in WALL_SIZE_OPTIONS"
-                      :key="opt.value"
-                      type="button"
-                      class="rounded-lg border px-3 py-1.5 text-xs font-medium transition-all"
-                      :class="segClass(albumLayoutForm.wall.size === opt.value)"
-                      :style="segStyle(albumLayoutForm.wall.size === opt.value)"
-                      @click="albumLayoutForm.wall.size = opt.value"
-                    >
-                      {{ opt.label }}
-                    </button>
-                  </div>
+                  <UiSegmented
+                    :options="WALL_SIZE_OPTIONS"
+                    :model-value="albumLayoutForm.wall.size"
+                    aria-label="卡片尺寸"
+                    @update:model-value="albumLayoutForm.wall.size = $event as AlbumLayout['wall']['size']"
+                  />
                 </div>
 
                 <div v-if="albumLayoutForm.wall.layout === 'tilt'" class="mb-3">
@@ -782,7 +761,7 @@ export default defineComponent({
                 <span v-else class="text-xs text-slate-400">預覽</span>
               </div>
               <div class="flex-1 space-y-2">
-                <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-gradient-to-r px-3 py-1.5 text-sm font-medium text-white shadow-sm" style="background: linear-gradient(135deg, var(--accent-1), var(--accent-2));">
+                <label class="btn-primary ui-btn--square ui-btn--compact cursor-pointer">
                   <input
                     type="file"
                     accept="image/*"
@@ -849,10 +828,7 @@ export default defineComponent({
                   <span v-else class="text-xs text-slate-400">預覽</span>
                 </div>
                 <div class="flex-1 space-y-2">
-                  <label
-                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-gradient-to-r px-3 py-1.5 text-sm font-medium text-white shadow-sm"
-                    style="background: linear-gradient(135deg, var(--accent-1), var(--accent-2));"
-                  >
+                  <label class="btn-primary ui-btn--square ui-btn--compact cursor-pointer">
                     <input
                       type="file"
                       accept="image/*"
@@ -883,15 +859,14 @@ export default defineComponent({
             <textarea
               ref="companionSaysInput"
               rows="4"
-              class="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+              class="ui-field"
               :value="companionSays.join('\n')"
               placeholder="今天也要開心哦～&#10;摸摸頭 🐾"
             />
             <div class="mt-2 flex justify-end">
               <button
                 type="button"
-                class="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r px-4 py-1.5 text-sm font-medium text-white shadow-sm"
-                style="background: linear-gradient(135deg, var(--accent-1), var(--accent-2));"
+                class="btn-primary ui-btn--compact"
                 @click="saveCompanionSays($refs.companionSaysInput as HTMLTextAreaElement)"
               >
                 <AppIcon name="check" class="size-4" />

@@ -649,3 +649,113 @@ body {
 .pswp__thumb-img {
   border-radius: inherit;
 }
+
+/* ================= 设计系统 Token：按钮尺寸 / 形状 ================= */
+.btn-primary.ui-btn--xs,
+.btn-ghost.ui-btn--xs      { padding: .375rem .75rem;  font-size: .75rem; }
+.btn-primary.ui-btn--sm,
+.btn-ghost.ui-btn--sm      { padding: .5rem 1rem;      font-size: .75rem; }
+.btn-primary.ui-btn--md,
+.btn-ghost.ui-btn--md      { padding: .625rem 1.25rem; font-size: .875rem; }
+.btn-primary.ui-btn--compact,
+.btn-ghost.ui-btn--compact { padding: .375rem .75rem;  font-size: .875rem; }
+.btn-primary.ui-btn--square,
+.btn-ghost.ui-btn--square  { border-radius: .5rem; }
+
+/* danger / info：结构对齐 ConfirmDialog 现有手写主按钮 */
+.ui-btn--danger,
+.ui-btn--info {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  border: 0; border-radius: 9999px; padding: .5rem 1rem;
+  font-size: .875rem; font-weight: 500; line-height: 1.25; color: #fff;
+  box-shadow: 0 1px 2px 0 rgb(15 23 42 / .06);
+  cursor: pointer;
+  transition: box-shadow .2s ease, transform .12s ease, filter .2s ease;
+}
+.ui-btn--danger { background: linear-gradient(90deg, #f43f5e, #e11d48); }
+.ui-btn--info   { background: linear-gradient(90deg, #0ea5e9, #6366f1); }
+.ui-btn--danger:hover,
+.ui-btn--info:hover   { box-shadow: 0 4px 6px -1px rgb(15 23 42 / .1); filter: brightness(1.05); }
+.ui-btn--danger:active,
+.ui-btn--info:active  { transform: scale(.98); }
+
+/* 状态 */
+.btn-primary:disabled,
+.btn-ghost:disabled,
+.ui-btn--danger:disabled,
+.ui-btn--info:disabled,
+.ui-btn.is-loading { opacity: .6; cursor: not-allowed; transform: none !important; }
+.ui-btn.is-loading { pointer-events: none; }
+.ui-btn-spinner {
+  width: 1em; height: 1em; flex: none;
+  border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: ui-spin .7s linear infinite;
+}
+@keyframes ui-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .ui-btn--danger:hover, .ui-btn--info:hover { transform: none; }
+  .ui-btn-spinner { animation-duration: 1.6s; }
+}
+
+/* ================= 设计系统 Token：表单控件 ================= */
+.ui-field {
+  display: block; width: 100%;
+  border: 1px solid #e2e8f0;
+  border-radius: .5rem;
+  background: rgba(248, 250, 252, .8);
+  padding: .5rem .75rem;
+  font-size: .875rem; line-height: 1.5;
+  color: #0f172a; outline: none;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.ui-field::placeholder        { color: #94a3b8; }
+.ui-field:hover:not(:disabled){ border-color: #cbd5e1; }
+.ui-field:disabled            { cursor: not-allowed; opacity: .55; }
+.dark .ui-field               { border-color: #475569; background: #1e293b; color: #e2e8f0; }
+.dark .ui-field::placeholder  { color: #64748b; }
+.ui-field:focus {
+  border-color: var(--accent-1);
+  box-shadow: 0 0 0 3px rgba(var(--accent-1-rgb), .12);
+}
+.ui-field--lg {
+  border-radius: .75rem;
+  background: rgba(255, 255, 255, .7);
+  padding: .625rem 1rem;
+}
+.dark .ui-field--lg { border-color: #334155; background: rgba(15, 23, 42, .6); }
+.ui-field--mono { font-family: var(--font-mono); }
+
+/* ================= 设计系统 Token：卡片容器 ================= */
+.ui-card {
+  border: 1px solid #e2e8f0;
+  border-radius: .75rem;
+  background: #fff;
+  box-shadow: 0 1px 2px 0 rgb(15 23 42 / .05);
+}
+.dark .ui-card { border-color: #334155; background: #1e293b; }
+.ui-card--panel {
+  border-radius: .5rem;
+  background: rgba(248, 250, 252, .6);
+  box-shadow: none;
+}
+.dark .ui-card--panel { border-color: #334155; background: rgba(15, 23, 42, .3); }
+
+/* ================= 设计系统 Token：分段选择器 ================= */
+.ui-segmented { display: flex; flex-wrap: wrap; gap: .375rem; }
+.ui-seg {
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid #e2e8f0;
+  border-radius: .5rem; padding: .375rem .75rem;
+  font-size: .75rem; font-weight: 500; line-height: 1.25;
+  color: #475569; background: #fff;
+  cursor: pointer; transition: all .2s ease;
+}
+.ui-seg:hover:not(:disabled):not(.ui-seg--active) { border-color: #cbd5e1; }
+.ui-seg:disabled { cursor: not-allowed; opacity: .4; }
+.dark .ui-seg { border-color: #475569; background: #334155; color: #cbd5e1; }
+.dark .ui-seg:hover:not(:disabled):not(.ui-seg--active) { border-color: #64748b; }
+.ui-seg.ui-seg--active {
+  border-color: transparent; color: #fff;
+  background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+  box-shadow: 0 1px 2px 0 rgb(15 23 42 / .05);
+}

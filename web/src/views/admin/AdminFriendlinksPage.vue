@@ -17,7 +17,7 @@ export default defineComponent({
   <section class="admin-page">
         <div class="mb-4 flex items-center justify-between">
           <h2 class="font-semibold">友链（{{ friendLinks.length }}）</h2>
-          <button type="button" class="btn-primary !px-5 !py-2.5 text-sm" @click="openFriendForm()">
+          <button type="button" class="btn-primary ui-btn--md" @click="openFriendForm()">
             <AppIcon name="plus" class="size-4" />
             新增友链
           </button>
@@ -34,14 +34,14 @@ export default defineComponent({
               type="text"
               maxlength="30"
               placeholder="站点名称 *"
-              class="rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+              class="ui-field ui-field--lg"
             />
             <input
               v-model="friendForm.url"
               type="url"
               maxlength="200"
               placeholder="网址 https://… *"
-              class="rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+              class="ui-field ui-field--lg"
             />
           </div>
           <input
@@ -49,15 +49,15 @@ export default defineComponent({
             type="text"
             maxlength="120"
             placeholder="一句话简介"
-            class="mt-4 w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+            class="mt-4 ui-field ui-field--lg"
           />
           <p v-if="friendErr" class="mt-2 text-xs text-red-500">{{ friendErr }}</p>
           <div class="mt-4 flex justify-end gap-3">
-            <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="friendFormOpen = false">
+            <button type="button" class="btn-ghost ui-btn--sm" @click="friendFormOpen = false">
               <AppIcon name="close" class="size-3.5" />
               取消
             </button>
-            <button type="submit" class="btn-primary !px-5 !py-2 text-xs">
+            <button type="submit" class="btn-primary ui-btn--sm">
               <AppIcon name="check" class="size-3.5" />
               保存
             </button>
@@ -87,15 +87,15 @@ export default defineComponent({
               <p v-if="l.desc" class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ l.desc }}</p>
             </div>
             <div class="flex shrink-0 items-center gap-2">
-              <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="openFriendForm(l)">
+              <button type="button" class="btn-ghost ui-btn--sm" @click="openFriendForm(l)">
                 <AppIcon name="edit" class="size-3.5" />
                 编辑
               </button>
-              <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="toggleFriendLink(l)">
+              <button type="button" class="btn-ghost ui-btn--sm" @click="toggleFriendLink(l)">
                 <AppIcon :name="l.visible ? 'eye-off' : 'eye'" class="size-3.5" />
                 {{ l.visible ? '隐藏' : '显示' }}
               </button>
-              <button type="button" class="btn-ghost !px-4 !py-2 text-xs !text-red-500 hover:!border-red-400" @click="removeFriendLink(l)">
+              <button type="button" class="btn-ghost ui-btn--sm !text-red-500 hover:!border-red-400" @click="removeFriendLink(l)">
                 <AppIcon name="trash" class="size-3.5" />
                 删除
               </button>

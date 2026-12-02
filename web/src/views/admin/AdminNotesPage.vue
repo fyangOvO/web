@@ -44,11 +44,11 @@ export default defineComponent({
               </p>
             </div>
             <div class="flex shrink-0 items-center gap-2">
-              <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="toggleNote(n)">
+              <button type="button" class="btn-ghost ui-btn--sm" @click="toggleNote(n)">
                 <AppIcon :name="n.visible ? 'eye-off' : 'eye'" class="size-3.5" />
                 {{ n.visible ? '隐藏' : '显示' }}
               </button>
-              <button type="button" class="btn-ghost !px-4 !py-2 text-xs !text-red-500 hover:!border-red-400" @click="removeNote(n)">
+              <button type="button" class="btn-ghost ui-btn--sm !text-red-500 hover:!border-red-400" @click="removeNote(n)">
                 <AppIcon name="trash" class="size-3.5" />
                 删除
               </button>

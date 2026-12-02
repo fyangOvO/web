@@ -38,25 +38,25 @@ export default defineComponent({
               />
               <button
                 type="button"
-                class="btn-primary !px-4 !py-2 text-xs"
+                class="btn-primary ui-btn--sm"
                 :disabled="planParsing"
                 @click="planFileInput?.click()"
               >
                 <AppIcon name="upload" class="size-4" />
                 {{ planParsing ? '解析中…' : '上传 md / html 生成' }}
               </button>
-              <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="openPlanForm()">
+              <button type="button" class="btn-ghost ui-btn--sm" @click="openPlanForm()">
                 <AppIcon name="plus" class="size-4" />
                 手动新增
               </button>
-              <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="downloadPlanTemplate">
+              <button type="button" class="btn-ghost ui-btn--sm" @click="downloadPlanTemplate">
                 <AppIcon name="book" class="size-4" />
                 下载模板
               </button>
               <button
                 v-if="!planSeeded || !planItems.length"
                 type="button"
-                class="btn-ghost !px-4 !py-2 text-xs"
+                class="btn-ghost ui-btn--sm"
                 :disabled="planImporting"
                 @click="importBuiltinPlans"
               >
@@ -230,7 +230,7 @@ export default defineComponent({
                       type="text"
                       maxlength="80"
                       placeholder="计划标题"
-                      class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                      class="ui-field"
                     />
                   </div>
 
@@ -241,7 +241,7 @@ export default defineComponent({
                       type="text"
                       maxlength="140"
                       placeholder="一句话说明这个计划"
-                      class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                      class="ui-field"
                     />
                   </div>
 
@@ -252,7 +252,7 @@ export default defineComponent({
                       rows="2"
                       maxlength="500"
                       placeholder="列表卡片上展示的简介"
-                      class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                      class="ui-field"
                     />
                   </div>
 
@@ -261,7 +261,7 @@ export default defineComponent({
                       <label class="mb-1 block text-xs text-slate-500">分类</label>
                       <select
                         v-model="planForm.category"
-                        class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                        class="ui-field"
                       >
                         <option v-for="c in planCatOptions" :key="c" :value="c">
                           {{ CATEGORY_EMOJI[c] }} {{ PLAN_CAT_LABELS[c] }}
@@ -275,7 +275,7 @@ export default defineComponent({
                         type="text"
                         maxlength="4"
                         placeholder="📌"
-                        class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                        class="ui-field"
                       />
                     </div>
                     <div>
@@ -285,7 +285,7 @@ export default defineComponent({
                         type="number"
                         min="0"
                         max="999"
-                        class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                        class="ui-field"
                       />
                     </div>
                   </div>
@@ -311,7 +311,7 @@ export default defineComponent({
                         v-model="planTagsText"
                         type="text"
                         placeholder="音乐节、看海、古城"
-                        class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                        class="ui-field"
                       />
                     </div>
                     <div>
@@ -320,7 +320,7 @@ export default defineComponent({
                         v-model="planRouteText"
                         type="text"
                         placeholder="南京 → 聊城 → 青岛"
-                        class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                        class="ui-field"
                       />
                     </div>
                   </div>
@@ -449,11 +449,11 @@ export default defineComponent({
                     在前台显示
                   </label>
                   <div class="flex gap-3">
-                    <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="planFormOpen = false">
+                    <button type="button" class="btn-ghost ui-btn--sm" @click="planFormOpen = false">
                       <AppIcon name="close" class="size-3.5" />
                       取消
                     </button>
-                    <button type="submit" class="btn-primary !px-5 !py-2 text-xs" :disabled="planSaving">
+                    <button type="submit" class="btn-primary ui-btn--sm" :disabled="planSaving">
                       <AppIcon name="check" class="size-3.5" />
                       {{ planSaving ? '保存中…' : '保存' }}
                     </button>

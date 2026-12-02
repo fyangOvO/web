@@ -29,11 +29,11 @@ export default defineComponent({
                 {{ c.visible ? '公开中' : '已隐藏' }}
               </span>
               <span class="ml-auto flex items-center gap-2">
-                <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="toggleComment(c)">
+                <button type="button" class="btn-ghost ui-btn--sm" @click="toggleComment(c)">
                   <AppIcon :name="c.visible ? 'eye-off' : 'eye'" class="size-3.5" />
                   {{ c.visible ? '隐藏' : '显示' }}
                 </button>
-                <button type="button" class="btn-ghost !px-4 !py-2 text-xs !text-red-500 hover:!border-red-400" @click="removeComment(c)">
+                <button type="button" class="btn-ghost ui-btn--sm !text-red-500 hover:!border-red-400" @click="removeComment(c)">
                   <AppIcon name="trash" class="size-3.5" />
                   删除
                 </button>

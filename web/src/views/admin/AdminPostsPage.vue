@@ -39,7 +39,7 @@ export default defineComponent({
                 {{ c === 'all' ? '全部' : c === 'blog' ? '博客' : '随笔' }}
               </button>
             </div>
-            <button type="button" class="btn-primary !px-5 !py-2.5 text-sm" @click="postEditor = { open: true, post: null }">
+            <button type="button" class="btn-primary ui-btn--md" @click="postEditor = { open: true, post: null }">
               <AppIcon name="plus" class="size-4" />
               新增文章
             </button>
@@ -67,11 +67,11 @@ export default defineComponent({
               </p>
             </div>
             <div class="flex shrink-0 items-center gap-2">
-              <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="postEditor = { open: true, post: p }">
+              <button type="button" class="btn-ghost ui-btn--sm" @click="postEditor = { open: true, post: p }">
                 <AppIcon name="edit" class="size-3.5" />
                 编辑
               </button>
-              <button type="button" class="btn-ghost !px-4 !py-2 text-xs !text-red-500 hover:!border-red-400" @click="removePost(p)">
+              <button type="button" class="btn-ghost ui-btn--sm !text-red-500 hover:!border-red-400" @click="removePost(p)">
                 <AppIcon name="trash" class="size-3.5" />
                 删除
               </button>

@@ -138,16 +138,16 @@ export default defineComponent({
           </div>
 
           <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
-            <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="navAdd">
+            <button type="button" class="btn-ghost ui-btn--sm" @click="navAdd">
               <AppIcon name="plus" class="size-3.5" />
               新增一项
             </button>
             <div class="flex gap-2">
-              <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="loadNavDraft">
+              <button type="button" class="btn-ghost ui-btn--sm" @click="loadNavDraft">
                 <AppIcon name="refresh-cw" class="size-3.5" />
                 重置
               </button>
-              <button type="button" class="btn-primary !px-5 !py-2 text-xs" @click="saveNavDraft">
+              <button type="button" class="btn-primary ui-btn--sm" @click="saveNavDraft">
                 <AppIcon name="check" class="size-3.5" />
                 保存导航栏
               </button>

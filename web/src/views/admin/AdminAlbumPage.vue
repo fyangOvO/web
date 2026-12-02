@@ -28,8 +28,7 @@ export default defineComponent({
           <h2 class="font-semibold">相册分类</h2>
           <button
             type="button"
-            class="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-white shadow-sm transition-opacity hover:opacity-90"
-            :style="{ background: 'linear-gradient(135deg, var(--accent-1), var(--accent-2))' }"
+            class="btn-primary ui-btn--square ui-btn--compact"
             @click="openAlbumCatForm()"
           >
             <AppIcon name="plus" class="size-4" />
@@ -225,7 +224,7 @@ export default defineComponent({
                     v-model="albumForm.title"
                     required
                     maxlength="40"
-                    class="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                    class="ui-field"
                     placeholder="例如：旅行、美食、日常"
                   />
                 </div>
@@ -268,7 +267,7 @@ export default defineComponent({
                   <input
                     v-model.number="albumForm.sort"
                     type="number"
-                    class="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                    class="ui-field"
                   />
                 </div>
                 <!-- 密码设置 -->
@@ -295,7 +294,7 @@ export default defineComponent({
                     type="password"
                     :disabled="albumForm.clearPassword"
                     maxlength="64"
-                    class="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                    class="ui-field"
                     :placeholder="albumEditingCat ? '留空則保持原密碼不變' : '為該分類設置獨立密碼（可選）'"
                   />
                   <input
@@ -303,7 +302,7 @@ export default defineComponent({
                     type="password"
                     :disabled="albumForm.clearPassword || !albumForm.password"
                     maxlength="64"
-                    class="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                    class="ui-field"
                     placeholder="再次輸入密碼確認"
                   />
                 </div>
@@ -326,11 +325,11 @@ export default defineComponent({
                   />
                 </div>
                 <div class="mt-5 flex justify-end gap-3 border-t border-slate-200/70 pt-5 dark:border-slate-700/60">
-                  <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="albumFormOpen = false">
+                  <button type="button" class="btn-ghost ui-btn--sm" @click="albumFormOpen = false">
                     <AppIcon name="close" class="size-3.5" />
                     取消
                   </button>
-                  <button type="submit" class="btn-primary !px-5 !py-2 text-xs">
+                  <button type="submit" class="btn-primary ui-btn--sm">
                     <AppIcon name="check" class="size-3.5" />
                     保存
                   </button>
@@ -358,7 +357,7 @@ export default defineComponent({
                   <input
                     v-model="albumPhotoForm.caption"
                     maxlength="80"
-                    class="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                    class="ui-field"
                     placeholder="可选"
                   />
                 </div>
@@ -366,7 +365,7 @@ export default defineComponent({
                   <label class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">所属分类</label>
                   <select
                     v-model="albumPhotoForm.categoryId"
-                    class="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                    class="ui-field"
                   >
                     <option v-for="c in albumCategories" :key="c.id" :value="c.id">{{ c.title }}</option>
                   </select>
@@ -376,15 +375,15 @@ export default defineComponent({
                   <input
                     v-model.number="albumPhotoForm.sort"
                     type="number"
-                    class="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                    class="ui-field"
                   />
                 </div>
                 <div class="mt-5 flex justify-end gap-3 border-t border-slate-200/70 pt-5 dark:border-slate-700/60">
-                  <button type="button" class="btn-ghost !px-4 !py-2 text-xs" @click="albumPhotoFormOpen = false">
+                  <button type="button" class="btn-ghost ui-btn--sm" @click="albumPhotoFormOpen = false">
                     <AppIcon name="close" class="size-3.5" />
                     取消
                   </button>
-                  <button type="submit" class="btn-primary !px-5 !py-2 text-xs">
+                  <button type="submit" class="btn-primary ui-btn--sm">
                     <AppIcon name="check" class="size-3.5" />
                     保存
                   </button>
