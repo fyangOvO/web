@@ -3787,6 +3787,13 @@
       "cover": "",
       "desc": "",
       "sort": 0
+    },
+    {
+      "id": "ACmx5jcd1tfq74",
+      "title": "搖滾現場·試點",
+      "cover": "/uploads/rock-01.jpg",
+      "desc": "搖滾現場素材壓縮試點：10 張照片 + 1 段 5 秒現場短片，長邊 1600px / H.264 網頁友好格式。",
+      "sort": 1
     }
   ],
   "albumPhotos": [
@@ -3817,6 +3824,83 @@
       "url": "/uploads/mtvbl577-r61ted.png",
       "caption": "",
       "sort": 1789032211640
+    },
+    {
+      "id": "APmx5jcd1uajh3",
+      "categoryId": "ACmx5jcd1tfq74",
+      "url": "/uploads/rock-01.jpg",
+      "caption": "長江潮音樂節 · 海報",
+      "sort": 1
+    },
+    {
+      "id": "APmx5jcd1u25xm",
+      "categoryId": "ACmx5jcd1tfq74",
+      "url": "/uploads/rock-02.jpg",
+      "caption": "咪豆音樂節 第12屆 · 現場",
+      "sort": 2
+    },
+    {
+      "id": "APmx5jcd1uoeib",
+      "categoryId": "ACmx5jcd1tfq74",
+      "url": "/uploads/rock-03.jpg",
+      "caption": "許嵩 呼吸之野巡演 · 演出",
+      "sort": 3
+    },
+    {
+      "id": "APmx5jcd1uek17",
+      "categoryId": "ACmx5jcd1tfq74",
+      "url": "/uploads/rock-04.jpg",
+      "caption": "金牛湖茉莉花音樂節 · 應援合影",
+      "sort": 4
+    },
+    {
+      "id": "APmx5jcd1u14c9",
+      "categoryId": "ACmx5jcd1tfq74",
+      "url": "/uploads/rock-05.jpg",
+      "caption": "銀河左岸音樂節 · 人物自拍",
+      "sort": 5
+    },
+    {
+      "id": "APmx5jcd1uyxnf",
+      "categoryId": "ACmx5jcd1tfq74",
+      "url": "/uploads/rock-06.jpg",
+      "caption": "天目湖大麓青年音樂節 · 舞台演出",
+      "sort": 6
+    },
+    {
+      "id": "APmx5jcd1ujxyy",
+      "categoryId": "ACmx5jcd1tfq74",
+      "url": "/uploads/rock-07.jpg",
+      "caption": "馬鞍山葫蘆果 · 環境空鏡",
+      "sort": 7
+    },
+    {
+      "id": "APmx5jcd1u6d7y",
+      "categoryId": "ACmx5jcd1tfq74",
+      "url": "/uploads/rock-08.jpg",
+      "caption": "莫干山奇幻音樂節 · 現場人群",
+      "sort": 8
+    },
+    {
+      "id": "APmx5jcd1uwixw",
+      "categoryId": "ACmx5jcd1tfq74",
+      "url": "/uploads/rock-09.jpg",
+      "caption": "湖州綠洲音樂節 · 應援合影",
+      "sort": 9
+    },
+    {
+      "id": "APmx5jcd1uebtc",
+      "categoryId": "ACmx5jcd1tfq74",
+      "url": "/uploads/rock-10.jpg",
+      "caption": "蜜桃火山音樂節 · 舞台演出",
+      "sort": 10
+    },
+    {
+      "id": "APmx5jcd1uelsa",
+      "categoryId": "ACmx5jcd1tfq74",
+      "url": "/uploads/rock-video-01.mp4",
+      "caption": "現場人群 · 5 秒短片（H.264）",
+      "sort": 11
     }
   ],
   "plans": [

@@ -32,6 +32,11 @@ const lightboxIdx = ref(-1);
 const lightboxOpen = computed(() => lightboxIdx.value >= 0);
 const lightboxPhoto = computed(() => photos.value[lightboxIdx.value]);
 
+/** 根据 URL 扩展名判断是否为可播放视频（兼容带查询参数的地址）。 */
+function isVideoUrl(url: string): boolean {
+  return /\.(mp4|webm|mov)(\?|$)/i.test(url || '');
+}
+
 /* ---- 相冊內照片的擺放配置（由後台「版面配置」控制） ---- */
 const { albumLayout, fetchSettings } = useSettings();
 const photoLayout = computed(() => albumLayout.value.photos);
@@ -200,13 +205,32 @@ onUnmounted(() => {
         class="photo-item"
         @click="openLightbox(i)"
       >
+        <video
+          v-if="isVideoUrl(p.url)"
+          :src="p.url"
+          class="photo-img photo-video"
+          controls
+          preload="metadata"
+          playsinline
+          @click.stop
+        ></video>
         <img
+          v-else
           :src="p.url"
           :alt="p.caption || p.id"
           loading="lazy"
           class="photo-img"
           @error="(e) => ((e.target as unknown as HTMLImageElement).style.opacity = '0.3')"
         />
+        <button
+          v-if="isVideoUrl(p.url)"
+          type="button"
+          class="photo-zoom"
+          :aria-label="$t('album.open')"
+          @click.stop="openLightbox(i)"
+        >
+          <AppIcon name="maximize" class="size-4" />
+        </button>
         <div v-if="p.caption" class="photo-caption">{{ p.caption }}</div>
       </div>
     </div>
@@ -242,8 +266,18 @@ onUnmounted(() => {
         >
           <AppIcon name="chevron-right" class="size-6" />
         </button>
+        <video
+          v-if="lightboxPhoto && isVideoUrl(lightboxPhoto.url)"
+          :key="lightboxPhoto.id"
+          :src="lightboxPhoto.url"
+          class="lb-img lb-video"
+          controls
+          autoplay
+          playsinline
+        ></video>
         <img
-          v-if="lightboxPhoto"
+          v-else-if="lightboxPhoto"
+          :key="lightboxPhoto.id"
           :src="lightboxPhoto.url"
           :alt="lightboxPhoto.caption || ''"
           class="lb-img"
@@ -351,6 +385,26 @@ onUnmounted(() => {
 }
 .photo-item:hover .photo-img { transform: scale(1.03); }
 
+/* 视频条目与图片同宽同裁剪，仅在网格内预览，点击右上角按钮进灯箱播放 */
+.photo-video { background: #000; }
+.photo-zoom {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  cursor: zoom-in;
+  display: grid;
+  place-items: center;
+  transition: background 0.2s;
+  z-index: 1;
+}
+.photo-zoom:hover { background: rgba(0, 0, 0, 0.8); }
+
 @media (max-width: 1024px) {
   .photo-grid { column-count: 2; }
   .photo-grid[data-layout='grid'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -389,6 +443,7 @@ onUnmounted(() => {
   border-radius: 0.5rem;
   object-fit: contain;
 }
+.lb-video { background: #000; }
 .lb-caption {
   position: absolute;
   bottom: 1.5rem;
