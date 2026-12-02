@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { getProfile, getTimeline } from '../api';
 import type { Profile, TimelineItem } from '../types';
+import { resolveSocials } from '../composables/useSocialLinks';
 import AvatarBadge from '../components/ui/AvatarBadge.vue';
 import AppIcon from '../components/ui/AppIcon.vue';
 import { useI18n } from '../composables/useI18n';
@@ -12,6 +13,7 @@ const profile = ref<Profile | null>(null);
 const timeline = ref<TimelineItem[]>([]);
 const loading = ref(true);
 const error = ref('');
+const socials = computed(() => resolveSocials(profile.value?.socials));
 
 onMounted(async () => {
   try {
@@ -57,15 +59,16 @@ onMounted(async () => {
           </p>
           <div class="mt-6 flex flex-wrap justify-center gap-3">
             <a
-              v-for="s in profile.socials"
+              v-for="s in socials"
               :key="s.name"
               :href="s.url"
               target="_blank"
               rel="noopener"
               class="grid size-10 place-items-center rounded-full border border-slate-200 text-slate-500 transition-colors hover:border-cyan-400 hover:text-cyan-500 dark:border-slate-700 dark:text-slate-400"
               :aria-label="s.name"
+              :title="s.name"
             >
-              <AppIcon :name="s.name === '邮件' || s.name === 'Email' ? 'mail' : 'github'" class="size-4" />
+              <AppIcon :name="s.icon" class="size-4" />
             </a>
           </div>
         </div>

@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { getProfile, getMapInfo, postContact } from '../api';
 import type { Profile, MapInfo } from '../types';
 import AppIcon from '../components/ui/AppIcon.vue';
 import MapModal from '../components/ui/MapModal.vue';
 import { useI18n } from '../composables/useI18n';
+import { CONTACT_EMAIL, resolveSocials } from '../composables/useSocialLinks';
 
 const { $t, $tFmt } = useI18n();
 
 const profile = ref<Profile | null>(null);
 const mapOpen = ref(false);
 const mapInfo = ref<MapInfo | null>(null);
+const socials = computed(() => resolveSocials(profile.value?.socials));
+const primarySocial = computed(() => socials.value[0]);
 
 const form = ref({ name: '', email: '', message: '' });
 const website = ref(''); // honeypot
@@ -93,7 +96,7 @@ async function submit() {
                   :href="`mailto:${profile?.email ?? ''}`"
                   class="link-underline font-medium"
                 >
-                  {{ profile?.email ?? 'hello@example.com' }}
+                  {{ profile?.email || CONTACT_EMAIL }}
                 </a>
               </div>
             </li>
@@ -123,12 +126,12 @@ async function submit() {
               <div>
                 <div class="text-slate-400">{{ $t('contact.codeLabel') }}</div>
                 <a
-                  :href="profile?.socials?.[0]?.url ?? '#'"
+                  :href="primarySocial?.url ?? '#'"
                   target="_blank"
                   rel="noopener"
                   class="link-underline font-medium"
                 >
-                  {{ profile?.socials?.[0]?.name ?? 'GitHub' }}
+                  {{ primarySocial?.name ?? 'GitHub' }}
                 </a>
               </div>
             </li>

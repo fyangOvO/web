@@ -1,9 +1,23 @@
 <script setup lang="ts">
-import AppIcon from "../ui/AppIcon.vue";
-import { useI18n } from "../../composables/useI18n";
+import { computed, onMounted, ref } from 'vue';
+import AppIcon from '../ui/AppIcon.vue';
+import { useI18n } from '../../composables/useI18n';
+import { getProfile } from '../../api';
+import type { Profile } from '../../types';
+import { CONTACT_EMAIL, resolveSocials } from '../../composables/useSocialLinks';
 
 const { $t } = useI18n();
 const year = new Date().getFullYear();
+const profile = ref<Profile | null>(null);
+const socials = computed(() => resolveSocials(profile.value?.socials));
+
+onMounted(async () => {
+  try {
+    profile.value = await getProfile();
+  } catch {
+    /* 页脚链接失败时回退到内置的真实地址 */
+  }
+});
 
 const nav = [
   { to: "/about", label: $t('nav.about') },
@@ -13,11 +27,6 @@ const nav = [
   { to: "/contact", label: $t('contact.title') },
 ];
 
-const socials = [
-  { name: "GitHub", url: "https://github.com/yourname", icon: "github" },
-  { name: "Gitee", url: "https://gitee.com/yourname", icon: "code" },
-  { name: $t('contact.title'), url: "mailto:hello@example.com", icon: "mail" },
-];
 </script>
 
 <template>
@@ -35,8 +44,7 @@ const socials = [
         <p
           class="mt-4 text-sm leading-relaxed text-slate-500 dark:text-slate-400"
         >
-          用代码构建更美好的互联网，记录技术思考与成长轨迹。本站为演示内容，请在
-          server/data/db.json 中替换为你的真实信息。
+          用代码构建更美好的互联网，记录技术思考与成长轨迹。这个站点是我的作品集、技术笔记与生活记录，欢迎交流。
         </p>
       </div>
 
@@ -58,7 +66,7 @@ const socials = [
         <div class="mt-4 space-y-2 text-sm text-slate-500 dark:text-slate-400">
           <p class="flex items-center gap-2">
             <AppIcon name="mail" class="size-4 text-cyan-500" />
-            sun@example.com
+            {{ profile?.email || CONTACT_EMAIL }}
           </p>
           <p class="flex items-center gap-2">
             <AppIcon name="map-pin" class="size-4 text-cyan-500" />

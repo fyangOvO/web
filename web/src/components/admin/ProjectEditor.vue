@@ -2,6 +2,7 @@
 import { reactive } from 'vue';
 import type { Project } from '../../types';
 import AppIcon from '../ui/AppIcon.vue';
+import { GITHUB_URL } from '../../composables/useSocialLinks';
 
 const props = defineProps<{ project: Project | null }>();
 const emit = defineEmits<{ save: [payload: Partial<Project>]; cancel: [] }>();
@@ -25,7 +26,7 @@ const form = reactive({
   desc: props.project?.desc ?? '',
   techText: (props.project?.tech ?? []).join(', '),
   tagsText: (props.project?.tags ?? []).join(', '),
-  repo: props.project?.repo ?? 'https://github.com/yourname',
+  repo: props.project?.repo ?? GITHUB_URL,
   demo: props.project?.demo ?? '#',
   gradient: props.project?.gradient ?? GRADIENTS[1],
   icon: props.project?.icon ?? 'code',
