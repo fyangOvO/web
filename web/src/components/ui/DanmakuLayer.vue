@@ -15,36 +15,66 @@ interface Flying {
   color: string;
   track: number;
   duration: number;
+  variant: 'history' | 'fresh';
 }
 
+const TRACKS = 8;
 const flying = ref<Flying[]>([]);
-let lastId = '';
-let trackCursor = 0;
+// 用 id 去重替代「只看最后一条」：显式投放与轮询拉回不会让同一条弹幕上屏两次
+const seenIds = new Set<string>();
+const trackLastUsed = Array.from({ length: TRACKS }, () => 0);
+let initialized = false;
 
-function push(d: DanmakuItem) {
+/** 选最久没用过的轨道，避免新弹幕压在刚发出的那条上。 */
+function pickTrack(): number {
+  let best = 0;
+  for (let i = 1; i < TRACKS; i++) if (trackLastUsed[i] < trackLastUsed[best]) best = i;
+  trackLastUsed[best] = Date.now();
+  return best;
+}
+
+function spawn(d: DanmakuItem, variant: Flying['variant']) {
+  seenIds.add(d.id);
+  if (!props.enabled) return;
+  const fresh = variant === 'fresh';
   flying.value.push({
-    key: `${d.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    key: `${d.id}-${variant}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     text: d.text,
     color: d.color || '#ffffff',
-    track: trackCursor++ % 8,
-    duration: 8 + Math.random() * 4,
+    track: pickTrack(),
+    duration: fresh ? 7.5 : 8 + Math.random() * 4,
+    variant,
   });
   if (flying.value.length > 40) flying.value.splice(0, flying.value.length - 40);
 }
+
+/** 新弹幕直接投放：不靠 items 数组原地 push 触发，也不打断已在飞行的弹幕。 */
+function fire(d: DanmakuItem) {
+  spawn(d, 'fresh');
+}
+defineExpose({ fire });
 
 watch(
   () => props.items,
   (list) => {
     if (!list?.length) return;
-    const newest = list[list.length - 1];
-    if (newest.id === lastId) return;
-    // 首次进入只补最后 6 条，避免历史弹幕一次铺满画面
-    const fresh = lastId ? [newest] : list.slice(-6);
-    lastId = newest.id;
-    fresh.forEach(push);
+    const unseen = list.filter((d) => !seenIds.has(d.id));
+    if (!initialized) {
+      initialized = true;
+      // 首次进入只补最后 6 条，其余标记已见，避免轮询把全部历史逐批补上
+      unseen.slice(-6).forEach((d) => spawn(d, 'history'));
+      list.forEach((d) => seenIds.add(d.id));
+      return;
+    }
+    unseen.forEach((d) => spawn(d, 'history'));
   },
-  // items 会原地 push 新弹幕，引用不变，必须深度监听才能立刻上屏
+  // items 会原地 push，引用不变，仍需深度监听才能发现新到达的弹幕
   { immediate: true, deep: true },
+);
+
+watch(
+  () => props.enabled,
+  (on) => { if (!on) flying.value = []; },
 );
 
 function remove(key: string) {
@@ -64,6 +94,7 @@ function remove(key: string) {
       v-for="f in flying"
       :key="f.key"
       class="danmaku-item absolute whitespace-nowrap text-sm font-semibold"
+      :class="{ 'danmaku-item--fresh': f.variant === 'fresh' }"
       :style="{
         top: `${6 + f.track * 11}%`,
         color: f.color,
@@ -82,9 +113,20 @@ function remove(key: string) {
   animation-timing-function: linear;
   animation-fill-mode: forwards;
 }
+/* 新发出的弹幕独立版本：入场淡入回弹 + 发光，不改动已在飞行的旧弹幕 */
+.danmaku-item--fresh {
+  animation-name: danmaku-fly-fresh;
+  text-shadow: 0 0 9px currentColor, 0 1px 3px rgba(0, 0, 0, .95);
+}
 @keyframes danmaku-fly {
   from { transform: translateX(0); }
   to { transform: translateX(calc(-160vw - 100%)); }
+}
+@keyframes danmaku-fly-fresh {
+  0% { transform: translateX(0) scale(.86); opacity: 0; }
+  7% { transform: translateX(-7vw) scale(1.08); opacity: 1; }
+  15% { transform: translateX(-15vw) scale(1); opacity: 1; }
+  100% { transform: translateX(calc(-160vw - 100%)) scale(1); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .danmaku-item { animation: none; display: none; }

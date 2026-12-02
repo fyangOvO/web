@@ -28,6 +28,7 @@ const danmaku = ref<DanmakuItem[]>([]);
 const comments = ref<VideoComment[]>([]);
 const related = ref<VideoItem[]>([]);
 
+const danmakuLayer = ref<InstanceType<typeof DanmakuLayer> | null>(null);
 const danmakuEnabled = ref(true);
 const danmakuOpacity = ref(90);
 const danmakuText = ref('');
@@ -86,6 +87,8 @@ async function sendDanmaku() {
   try {
     const item = await postDanmaku({ videoId: id.value, text, color: danmakuColor.value, time: 0 });
     danmaku.value.push(item);
+    // 直接投放新弹幕，避免依赖数组原地 push 触发 deep watch 才上屏
+    danmakuLayer.value?.fire(item);
     danmakuText.value = '';
   } catch (e: any) {
     danmakuError.value = e?.response?.data?.error ?? '发送失败，请稍后重试';
@@ -189,7 +192,7 @@ onUnmounted(() => window.clearInterval(pollTimer));
               referrerpolicy="no-referrer"
               :title="video.title"
             />
-            <DanmakuLayer :items="danmaku" :enabled="danmakuEnabled" :opacity="danmakuOpacity" />
+            <DanmakuLayer ref="danmakuLayer" :items="danmaku" :enabled="danmakuEnabled" :opacity="danmakuOpacity" />
           </div>
 
           <!-- 弹幕控制台 -->
