@@ -1,5 +1,5 @@
 import { ref, watch } from 'vue';
-import type { AlbumLayout } from '../../api';
+import type { AlbumLayout, AlbumPhotoSettings } from '../../api';
 import { DEFAULT_ALBUM_LAYOUT, useSettings } from '../useSettings';
 import { setLang, type SupportedLang } from '../useI18n';
 import { showToast } from './adminToast';
@@ -57,6 +57,51 @@ export const PHOTO_RATIO_OPTIONS: { value: AlbumLayout['photos']['ratio']; label
   { value: '3:4', label: '3:4' },
   { value: '16:9', label: '16:9' },
 ];
+
+/** 照片版面快速預設：一鍵填入整套參數，仍可再單項微調。 */
+export interface AlbumPhotoPreset {
+  key: string;
+  label: string;
+  desc: string;
+  settings: AlbumPhotoSettings;
+}
+export const ALBUM_PHOTO_PRESETS: AlbumPhotoPreset[] = [
+  {
+    key: 'waterfall',
+    label: '瀑布流',
+    desc: '保留原圖比例、錯落自然（系統默認）',
+    settings: { layout: 'masonry', columns: 'auto', gap: 'md', ratio: 'original', rounded: true },
+  },
+  {
+    key: 'classic',
+    label: '經典網格',
+    desc: '等寬 4:3、圓角、適中間距，最百搭',
+    settings: { layout: 'grid', columns: 4, gap: 'md', ratio: '4:3', rounded: true },
+  },
+  {
+    key: 'gallery',
+    label: '大圖展示',
+    desc: '2 列 16:9、無圓角，適合舞台大圖',
+    settings: { layout: 'grid', columns: 2, gap: 'lg', ratio: '16:9', rounded: false },
+  },
+  {
+    key: 'compact',
+    label: '緊湊多列',
+    desc: '6 列 1:1 方圖、小間距，適合大量照片',
+    settings: { layout: 'grid', columns: 6, gap: 'sm', ratio: 'square', rounded: true },
+  },
+];
+
+/** 當前參數是否與某個預設完全一致（用於高亮） */
+export function isPresetActive(current: AlbumPhotoSettings, preset: AlbumPhotoPreset): boolean {
+  return (
+    current.layout === preset.settings.layout &&
+    current.columns === preset.settings.columns &&
+    current.gap === preset.settings.gap &&
+    current.ratio === preset.settings.ratio &&
+    current.rounded === preset.settings.rounded
+  );
+}
 
 /** 分段按鈕的選中 / 未選中樣式 */
 export function segClass(active: boolean): string {

@@ -4,15 +4,23 @@
  * 全局配置（設置頁）與分類級獨立配置（分類編輯彈窗）共用同一套表單。
  */
 import type { AlbumPhotoSettings } from '../../api';
+import AppIcon from '../ui/AppIcon.vue';
 import ToggleSwitch from '../ui/ToggleSwitch.vue';
 import {
+  ALBUM_PHOTO_PRESETS,
   PHOTO_COL_OPTIONS,
   PHOTO_GAP_OPTIONS,
   PHOTO_LAYOUT_OPTIONS,
   PHOTO_RATIO_OPTIONS,
+  isPresetActive,
   segClass,
   segStyle,
 } from '../../composables/admin/useAdminSettings';
+
+/** 一鍵套用預設：整組 emit 新物件，之後仍可單項微調。 */
+function applyPreset(preset: (typeof ALBUM_PHOTO_PRESETS)[number]): void {
+  emit('update:modelValue', { ...preset.settings });
+}
 
 const props = defineProps<{
   modelValue: AlbumPhotoSettings;
@@ -34,6 +42,31 @@ function update<K extends keyof AlbumPhotoSettings>(key: K, value: AlbumPhotoSet
       僅套用於此分類，不跟隨全局配置
     </p>
     <div v-else class="mb-3" />
+
+    <!-- 快速預設：一鍵填入整套參數 -->
+    <div class="mb-4 rounded-lg border border-cyan-200/70 bg-cyan-50/50 p-3 dark:border-cyan-800/50 dark:bg-cyan-950/20">
+      <label class="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+        <AppIcon name="sparkles" class="size-3.5 text-cyan-500" />
+        快速預設（點一下套用，之後仍可微調）
+      </label>
+      <div class="flex flex-wrap gap-1.5">
+        <button
+          v-for="preset in ALBUM_PHOTO_PRESETS"
+          :key="preset.key"
+          type="button"
+          :title="preset.desc"
+          class="rounded-lg border px-3 py-1.5 text-xs font-medium transition-all"
+          :class="segClass(isPresetActive(modelValue, preset))"
+          :style="segStyle(isPresetActive(modelValue, preset))"
+          @click="applyPreset(preset)"
+        >
+          {{ preset.label }}
+        </button>
+      </div>
+      <p class="mt-1.5 text-[11px] text-slate-400 dark:text-slate-500">
+        {{ ALBUM_PHOTO_PRESETS.find((p) => isPresetActive(modelValue, p))?.desc || '目前為自定義配置' }}
+      </p>
+    </div>
 
     <div class="mb-3">
       <label class="mb-1.5 block text-xs text-slate-500 dark:text-slate-400">擺放風格</label>
