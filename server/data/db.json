@@ -18,19 +18,11 @@
     "socials": [
       {
         "name": "GitHub",
-        "url": "https://github.com/yourname"
+        "url": "https://github.com/fyangOvO"
       },
       {
-        "name": "Gitee",
-        "url": "https://gitee.com/yourname"
-      },
-      {
-        "name": "掘金",
-        "url": "https://juejin.cn/user/yourname"
-      },
-      {
-        "name": "知乎",
-        "url": "https://www.zhihu.com/people/yourname"
+        "name": "Email",
+        "url": "mailto:1126546831@qq.com"
       }
     ],
     "stats": [
@@ -65,7 +57,7 @@
       },
       {
         "label": "邮箱",
-        "value": "hello@example.com"
+        "value": "1126546831@qq.com"
       }
     ]
   },
@@ -3682,21 +3674,21 @@
     "showCarousel": true,
     "carouselPaginate": false,
     "carouselInterval": 5000,
-    "clickEffect": "hearts",
+    "clickEffect": "sparkle",
     "customClickImage": "",
-    "musicEnabled": false,
-    "musicSkin": "frosted",
+    "musicEnabled": true,
+    "musicSkin": "default",
     "musicSkinBg": "",
-    "backgroundType": "interactive-grid",
-    "companionSkin": "default",
-    "companionIdleAnim": "bob",
-    "siteFont": "default",
-    "companionEnabled": false,
+    "backgroundType": "neural",
+    "companionSkin": "style-chibi",
+    "companionIdleAnim": "breathe",
+    "siteFont": "noto-sans-sc",
+    "companionEnabled": true,
     "navItems": [
       {
         "to": "/",
-        "label": "首",
-        "icon": "",
+        "label": "序",
+        "icon": "/api/uploads/mx5nuvxj-x9u5ik.png",
         "hidden": false
       },
       {
@@ -3751,7 +3743,7 @@
         "to": "/verse",
         "label": "詩",
         "icon": "",
-        "hidden": true
+        "hidden": false
       },
       {
         "to": "/plans",
@@ -3762,12 +3754,12 @@
     ],
     "musicSkinOpacity": 85,
     "musicSkinBlur": 12,
-    "clickEffectSize": 0.95,
-    "clickEffectGlow": "soft",
-    "clickEffectGlowIntensity": 30,
+    "clickEffectSize": 0.4,
+    "clickEffectGlow": "none",
+    "clickEffectGlowIntensity": 100,
     "clickEffectMulticolor": true,
     "companionSays": [],
-    "clickEffectEnabled": true,
+    "clickEffectEnabled": false,
     "siteLanguage": "zh-Hans",
     "albumLayout": {
       "wall": {
@@ -4025,16 +4017,6 @@
       "width": 1600,
       "height": 1200,
       "thumbUrl": "/uploads/thumbs/rock-04.webp"
-    },
-    {
-      "id": "APmx5jcd1u14c9",
-      "categoryId": "ACmx5jcd1tfq74",
-      "url": "/uploads/rock-05.jpg",
-      "caption": "銀河左岸音樂節 · 人物自拍",
-      "sort": 5,
-      "width": 1600,
-      "height": 1200,
-      "thumbUrl": "/uploads/thumbs/rock-05.webp"
     },
     {
       "id": "APmx5jcd1uyxnf",
