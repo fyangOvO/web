@@ -603,3 +603,49 @@ body {
 .dark .prose-body .tip-card {
   color: var(--accent-1);
 }
+
+/* ===== PhotoSwipe v5 相冊燈箱（暗色主題 + 視頻 slide + 縮略圖導航） ===== */
+.pswp.pswp {
+  --pswp-bg: #080d1a;
+  --pswp-placeholder-bg: #121a2b;
+  --pswp-preloader-color: rgba(148, 163, 184, 0.25);
+  --pswp-preloader-color-secondary: #f8fafc;
+  --pswp-icon-color: #f8fafc;
+  --pswp-icon-color-secondary: #334155;
+  --pswp-icon-stroke-color: #f8fafc;
+  /* photoswipe-thumbs-plugin 尺寸（由 .pswp__thumb 繼承） */
+  --pswp-thumb-width: 58px;
+  --pswp-thumb-active-width: 92px;
+  --pswp-thumb-border-radius: 8px;
+  --pswp-thumbs-wrapper-height: 74px;
+  --pswp-thumbs-wrapper-gap: 8px;
+}
+
+/* 視頻 slide：不可縮放，鋪滿可視區域但保持比例 */
+.pswp-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  touch-action: pan-y;
+  background: #000;
+}
+
+/* 縮略圖條：圓角 + 選中態高亮，與站點強調色一致 */
+.pswp__thumbs {
+  padding: 0 8px 8px;
+}
+.pswp__thumb {
+  opacity: 0.6;
+  border: 2px solid transparent;
+  transition: width 0.3s ease-in-out, margin 0.3s ease-in-out, opacity 0.2s;
+}
+.pswp__thumb:hover,
+.pswp__thumb--active {
+  opacity: 1;
+}
+.pswp__thumb--active {
+  border-color: var(--accent-1, #22d3ee);
+}
+.pswp__thumb-img {
+  border-radius: inherit;
+}

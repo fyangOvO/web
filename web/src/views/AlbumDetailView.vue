@@ -4,12 +4,13 @@
  * 顯示該分類下所有圖片（網格佈局），點擊圖片可放大預覽（lightbox）。
  * 如果分類有獨立密碼保護且未驗證，會彈窗提示輸入密碼。
  */
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { getAlbumCategory, getAlbumPhotos, verifyCategoryPassword, type AlbumCategory, type AlbumPhoto } from '../api/album';
 import AppIcon from '../components/ui/AppIcon.vue';
 import { useI18n } from '../composables/useI18n';
-import { useSettings } from '../composables/useSettings';
+import { DEFAULT_ALBUM_LAYOUT, useSettings } from '../composables/useSettings';
+import { useAlbumPhotoswipe } from '../composables/useAlbumPhotoswipe';
 
 const route = useRoute();
 const router = useRouter();
@@ -27,19 +28,21 @@ const categoryPwd = ref('');
 const categoryPwdError = ref('');
 const categoryPwdLoading = ref(false);
 
-// Lightbox
-const lightboxIdx = ref(-1);
-const lightboxOpen = computed(() => lightboxIdx.value >= 0);
-const lightboxPhoto = computed(() => photos.value[lightboxIdx.value]);
-
 /** 根据 URL 扩展名判断是否为可播放视频（兼容带查询参数的地址）。 */
 function isVideoUrl(url: string): boolean {
   return /\.(mp4|webm|mov)(\?|$)/i.test(url || '');
 }
 
-/* ---- 相冊內照片的擺放配置（由後台「版面配置」控制） ---- */
+/* ---- PhotoSwipe v5 畫廊（縮放 / 拖拽 / 手勢 / 縮略圖導航） ---- */
+const { init: initPhotoswipe, openAt } = useAlbumPhotoswipe();
+
+/* ---- 相冊內照片的擺放配置：全局配置 + 分類級覆蓋 ---- */
 const { albumLayout, fetchSettings } = useSettings();
-const photoLayout = computed(() => albumLayout.value.photos);
+const photoLayout = computed(() => ({
+  ...DEFAULT_ALBUM_LAYOUT.photos,
+  ...albumLayout.value.photos,
+  ...(category.value?.layout?.photos || {}),
+}));
 
 /** 間距檔位 → 實際數值 */
 const GAP_PX: Record<string, string> = { sm: '0.4rem', md: '0.75rem', lg: '1.15rem' };
@@ -63,17 +66,16 @@ const photoGridStyle = computed(() => {
   };
 });
 
-function openLightbox(i: number) { lightboxIdx.value = i; }
-function closeLightbox() { lightboxIdx.value = -1; }
-function prev() { lightboxIdx.value = (lightboxIdx.value - 1 + photos.value.length) % photos.value.length; }
-function next() { lightboxIdx.value = (lightboxIdx.value + 1) % photos.value.length; }
-
-function onKey(e: KeyboardEvent) {
-  if (!lightboxOpen.value) return;
-  if (e.key === 'Escape') closeLightbox();
-  else if (e.key === 'ArrowLeft') prev();
-  else if (e.key === 'ArrowRight') next();
-}
+// 網格是 v-if 異步渲染的：照片就緒後再綁定 PhotoSwipe 的 DOM 委託
+watch(
+  photos,
+  async (list) => {
+    if (!list.length) return;
+    await nextTick();
+    initPhotoswipe();
+  },
+  { flush: 'post' },
+);
 
 async function loadData() {
   loading.value = true;
@@ -135,11 +137,6 @@ onMounted(() => {
   // 每次進入相冊頁都重新拉一次設置，避免後台改完版面配置後前台不刷新
   fetchSettings();
   loadData();
-  window.addEventListener('keydown', onKey);
-});
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', onKey);
 });
 </script>
 
@@ -191,19 +188,25 @@ onUnmounted(() => {
       {{ $t('album.noPhotos') }}
     </div>
 
-    <!-- 照片網格 -->
+    <!-- 照片網格（PhotoSwipe v5 通過 DOM 委託接管 <a> 點擊） -->
     <div
       v-else
+      id="album-photo-grid"
       class="photo-grid"
       :data-layout="photoLayout.layout"
       :data-ratio="photoLayout.ratio"
       :style="photoGridStyle"
     >
-      <div
+      <a
         v-for="(p, i) in photos"
         :key="p.id"
-        class="photo-item"
-        @click="openLightbox(i)"
+        class="photo-item pswp-item"
+        :href="p.url"
+        :data-pswp-width="p.width || 1600"
+        :data-pswp-height="p.height || 1200"
+        :data-pswp-thumb="p.thumbUrl || p.url"
+        :data-pswp-type="isVideoUrl(p.url) ? 'html' : undefined"
+        :data-video-src="isVideoUrl(p.url) ? p.url : undefined"
       >
         <video
           v-if="isVideoUrl(p.url)"
@@ -216,77 +219,28 @@ onUnmounted(() => {
         ></video>
         <img
           v-else
-          :src="p.url"
+          :src="p.thumbUrl || p.url"
           :alt="p.caption || p.id"
           loading="lazy"
           class="photo-img"
-          @error="(e) => ((e.target as unknown as HTMLImageElement).style.opacity = '0.3')"
+          @error="(e) => {
+            const img = e.target as HTMLImageElement;
+            if (img.src !== p.url) img.src = p.url;
+            else img.style.opacity = '0.3';
+          }"
         />
         <button
           v-if="isVideoUrl(p.url)"
           type="button"
           class="photo-zoom"
           :aria-label="$t('album.open')"
-          @click.stop="openLightbox(i)"
+          @click.stop.prevent="openAt(i)"
         >
           <AppIcon name="maximize" class="size-4" />
         </button>
         <div v-if="p.caption" class="photo-caption">{{ p.caption }}</div>
-      </div>
+      </a>
     </div>
-
-    <!-- Lightbox -->
-    <Transition name="fade">
-      <div
-        v-if="lightboxOpen"
-        class="lightbox"
-        @click.self="closeLightbox"
-      >
-        <button
-          type="button"
-          class="lb-close"
-          :aria-label="$t('common.close')"
-          @click="closeLightbox"
-        >
-          <AppIcon name="close" class="size-5" />
-        </button>
-        <button
-          type="button"
-          class="lb-nav lb-prev"
-          :aria-label="$t('album.prevPhoto')"
-          @click="prev"
-        >
-          <AppIcon name="chevron-left" class="size-6" />
-        </button>
-        <button
-          type="button"
-          class="lb-nav lb-next"
-          :aria-label="$t('album.nextPhoto')"
-          @click="next"
-        >
-          <AppIcon name="chevron-right" class="size-6" />
-        </button>
-        <video
-          v-if="lightboxPhoto && isVideoUrl(lightboxPhoto.url)"
-          :key="lightboxPhoto.id"
-          :src="lightboxPhoto.url"
-          class="lb-img lb-video"
-          controls
-          autoplay
-          playsinline
-        ></video>
-        <img
-          v-else-if="lightboxPhoto"
-          :key="lightboxPhoto.id"
-          :src="lightboxPhoto.url"
-          :alt="lightboxPhoto.caption || ''"
-          class="lb-img"
-        />
-        <div v-if="lightboxPhoto?.caption" class="lb-caption">
-          {{ lightboxPhoto.caption }}
-        </div>
-      </div>
-    </Transition>
 
     <!-- 分類密碼驗證彈窗 -->
     <Transition name="fade">
@@ -352,6 +306,9 @@ onUnmounted(() => {
 }
 
 .photo-item {
+  display: block;
+  color: inherit;
+  text-decoration: none;
   break-inside: avoid;
   margin-bottom: var(--ph-gap, 0.75rem);
   border-radius: var(--ph-radius, 0.75rem);
@@ -426,68 +383,4 @@ onUnmounted(() => {
 }
 .photo-item:hover .photo-caption { opacity: 1; }
 
-/* ===== Lightbox ===== */
-.lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  background: rgba(0, 0, 0, 0.92);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-}
-.lb-img {
-  max-width: 90vw;
-  max-height: 85vh;
-  border-radius: 0.5rem;
-  object-fit: contain;
-}
-.lb-video { background: #000; }
-.lb-caption {
-  position: absolute;
-  bottom: 1.5rem;
-  left: 50%;
-  transform: translateX(-50%);
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 0.85rem;
-}
-.lb-close {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: none;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.15);
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition: background 0.2s;
-}
-.lb-close:hover { background: rgba(255, 255, 255, 0.3); }
-
-.lb-nav {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: none;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.1);
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  transition: background 0.2s;
-}
-.lb-nav:hover { background: rgba(255, 255, 255, 0.25); }
-.lb-prev { left: 1.5rem; }
-.lb-next { right: 1.5rem; }
-
-.fade-enter-active, .fade-leave-active { transition: opacity 0.25s ease; }
-.fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>

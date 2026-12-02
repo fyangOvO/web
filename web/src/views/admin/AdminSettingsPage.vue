@@ -2,6 +2,7 @@
 import { defineComponent } from 'vue';
 import AppIcon from '../../components/ui/AppIcon.vue';
 import ToggleSwitch from '../../components/ui/ToggleSwitch.vue';
+import AlbumLayoutEditor from '../../components/admin/AlbumLayoutEditor.vue';
 import { useAdminSettings } from '../../composables/admin/useAdminSettings';
 import { MUSIC_SKINS } from '../../composables/useMusicSkin';
 import { COMPANION_SKINS, getCompanionSkin } from '../../composables/useCompanionSkin';
@@ -9,7 +10,7 @@ import { FONT_PRESETS } from '../../composables/useFontLoader';
 
 /** 后台独立页面：settings，只暴露本页模板需要的状态。 */
 export default defineComponent({
-  components: { AppIcon, ToggleSwitch, },
+  components: { AppIcon, ToggleSwitch, AlbumLayoutEditor },
   name: 'AdminSettingsPage',
   setup() {
     const settings = useAdminSettings();
@@ -53,6 +54,20 @@ export default defineComponent({
       companionSays: settings.companionSays,
       siteFont: settings.siteFont,
       siteLanguage: settings.siteLanguage,
+      /* 相冊版面配置 */
+      albumLayoutForm: settings.albumLayoutForm,
+      albumLayoutSaving: settings.albumLayoutSaving,
+      saveAlbumLayout: settings.saveAlbumLayout,
+      resetAlbumLayout: settings.resetAlbumLayout,
+      WALL_LAYOUT_OPTIONS: settings.WALL_LAYOUT_OPTIONS,
+      PHOTO_LAYOUT_OPTIONS: settings.PHOTO_LAYOUT_OPTIONS,
+      WALL_COL_OPTIONS: settings.WALL_COL_OPTIONS,
+      PHOTO_COL_OPTIONS: settings.PHOTO_COL_OPTIONS,
+      WALL_SIZE_OPTIONS: settings.WALL_SIZE_OPTIONS,
+      PHOTO_GAP_OPTIONS: settings.PHOTO_GAP_OPTIONS,
+      PHOTO_RATIO_OPTIONS: settings.PHOTO_RATIO_OPTIONS,
+      segClass: settings.segClass,
+      segStyle: settings.segStyle,
       MUSIC_SKINS,
       COMPANION_SKINS,
       getCompanionSkin,
@@ -483,6 +498,140 @@ export default defineComponent({
               >
                 {{ bg.label }}
               </button>
+            </div>
+          </div>
+
+          <!-- 相冊版面配置（由相冊管理頁遷入） -->
+          <div class="rounded-xl border border-slate-200 bg-white p-5 text-sm dark:border-slate-700 dark:bg-slate-900">
+            <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 class="flex items-center gap-1.5 font-semibold">
+                  <AppIcon name="sliders" class="size-4" />
+                  相冊版面配置
+                </h3>
+                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  控制前台相冊牆、相冊卡片與相冊內照片的擺放效果
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <a
+                  href="/album"
+                  target="_blank"
+                  rel="noopener"
+                  class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                >
+                  <AppIcon name="external" class="size-3.5" />
+                  前台預覽
+                </a>
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                  @click="resetAlbumLayout"
+                >
+                  還原默認
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-60"
+                  :style="{ background: 'linear-gradient(135deg, var(--accent-1), var(--accent-2))' }"
+                  :disabled="albumLayoutSaving"
+                  @click="saveAlbumLayout"
+                >
+                  <AppIcon :name="albumLayoutSaving ? 'refresh-cw' : 'check'" class="size-3.5" />
+                  {{ albumLayoutSaving ? '保存中…' : '保存配置' }}
+                </button>
+              </div>
+            </div>
+
+            <div class="grid gap-4 lg:grid-cols-2">
+              <!-- 相册墙（相册列表页） -->
+              <div class="rounded-lg border border-slate-200/80 bg-slate-50/60 p-3.5 dark:border-slate-700 dark:bg-slate-900/30">
+                <h4 class="mb-3 text-sm font-medium text-slate-800 dark:text-slate-100">相冊牆（相冊列表頁）</h4>
+
+                <div class="mb-3">
+                  <label class="mb-1.5 block text-xs text-slate-500 dark:text-slate-400">擺放風格</label>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button
+                      v-for="opt in WALL_LAYOUT_OPTIONS"
+                      :key="opt.value"
+                      type="button"
+                      class="rounded-lg border px-3 py-1.5 text-xs font-medium transition-all"
+                      :class="segClass(albumLayoutForm.wall.layout === opt.value)"
+                      :style="segStyle(albumLayoutForm.wall.layout === opt.value)"
+                      @click="albumLayoutForm.wall.layout = opt.value"
+                    >
+                      {{ opt.label }}
+                    </button>
+                  </div>
+                  <p class="mt-1.5 text-xs text-slate-400 dark:text-slate-500">
+                    {{ WALL_LAYOUT_OPTIONS.find((o) => o.value === albumLayoutForm.wall.layout)?.desc }}
+                  </p>
+                </div>
+
+                <div class="mb-3">
+                  <label class="mb-1.5 block text-xs text-slate-500 dark:text-slate-400">列數</label>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button
+                      v-for="opt in WALL_COL_OPTIONS"
+                      :key="String(opt.value)"
+                      type="button"
+                      class="rounded-lg border px-3 py-1.5 text-xs font-medium transition-all"
+                      :class="segClass(albumLayoutForm.wall.columns === opt.value)"
+                      :style="segStyle(albumLayoutForm.wall.columns === opt.value)"
+                      @click="albumLayoutForm.wall.columns = opt.value"
+                    >
+                      {{ opt.label }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="mb-3">
+                  <label class="mb-1.5 block text-xs text-slate-500 dark:text-slate-400">卡片尺寸</label>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button
+                      v-for="opt in WALL_SIZE_OPTIONS"
+                      :key="opt.value"
+                      type="button"
+                      class="rounded-lg border px-3 py-1.5 text-xs font-medium transition-all"
+                      :class="segClass(albumLayoutForm.wall.size === opt.value)"
+                      :style="segStyle(albumLayoutForm.wall.size === opt.value)"
+                      @click="albumLayoutForm.wall.size = opt.value"
+                    >
+                      {{ opt.label }}
+                    </button>
+                  </div>
+                </div>
+
+                <div v-if="albumLayoutForm.wall.layout === 'tilt'" class="mb-3">
+                  <label class="mb-1.5 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <span>錯落角度</span>
+                    <span class="font-medium text-slate-700 dark:text-slate-200">{{ albumLayoutForm.wall.tilt }}°</span>
+                  </label>
+                  <input
+                    v-model.number="albumLayoutForm.wall.tilt"
+                    type="range"
+                    min="0"
+                    max="10"
+                    step="1"
+                    class="w-full"
+                    style="accent-color: var(--accent-1)"
+                  />
+                </div>
+
+                <div class="flex flex-wrap gap-x-5 gap-y-2 pt-1">
+                  <label class="flex cursor-pointer items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                    <ToggleSwitch v-model="albumLayoutForm.wall.showCount" />
+                    顯示照片數量
+                  </label>
+                  <label class="flex cursor-pointer items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                    <ToggleSwitch v-model="albumLayoutForm.wall.showDesc" />
+                    顯示相冊描述
+                  </label>
+                </div>
+              </div>
+
+              <!-- 相册内照片（公共组件） -->
+              <AlbumLayoutEditor v-model="albumLayoutForm.photos" mode="global" />
             </div>
           </div>
         </div>

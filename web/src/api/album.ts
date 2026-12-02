@@ -1,4 +1,5 @@
 import axios from 'axios';
+import type { AlbumLayout } from './index';
 
 const api = axios.create({ baseURL: '/api' });
 
@@ -25,6 +26,8 @@ export interface AlbumCategory {
   hasPassword?: boolean;
   /** 該分類下的照片數量（由後端統計返回） */
   photoCount?: number;
+  /** 分類級獨立版面配置（可選；未設置時使用全局配置） */
+  layout?: AlbumLayout;
 }
 
 export interface AlbumPhoto {
@@ -33,6 +36,12 @@ export interface AlbumPhoto {
   url: string;
   caption: string;
   sort: number;
+  /** 原圖寬度（ PhotoSwipe 必需；後台上傳時由 sharp 寫入） */
+  width?: number;
+  /** 原圖高度（PhotoSwipe 必需；後台上傳時由 sharp 寫入） */
+  height?: number;
+  /** 400px 寬 webp 縮略圖（列表頁使用，減少首屏流量） */
+  thumbUrl?: string;
 }
 
 /* ================= 公開 API（需密碼 cookie） ================= */
@@ -83,12 +92,28 @@ export async function adminGetAlbumCategories(): Promise<AlbumCategory[]> {
   return r.data;
 }
 
-export async function adminCreateAlbumCategory(data: { title: string; cover?: string; desc?: string; sort?: number; password?: string; passwordConfirm?: string }): Promise<AlbumCategory> {
+export async function adminCreateAlbumCategory(data: {
+  title: string;
+  cover?: string;
+  desc?: string;
+  sort?: number;
+  password?: string;
+  passwordConfirm?: string;
+  layout?: AlbumLayout | null;
+}): Promise<AlbumCategory> {
   const r = await adminApi.post('/album/categories', data);
   return r.data;
 }
 
-export async function adminUpdateAlbumCategory(id: string, patch: Partial<AlbumCategory> & { password?: string; passwordConfirm?: string; clearPassword?: boolean }): Promise<AlbumCategory> {
+export async function adminUpdateAlbumCategory(
+  id: string,
+  patch: Omit<Partial<AlbumCategory>, 'layout'> & {
+    layout?: AlbumLayout | null;
+    password?: string;
+    passwordConfirm?: string;
+    clearPassword?: boolean;
+  }
+): Promise<AlbumCategory> {
   const r = await adminApi.put(`/album/categories/${id}`, patch);
   return r.data;
 }

@@ -637,6 +637,13 @@
   ],
   "messages": [
     {
+      "id": "mmx5jnkelkitg",
+      "name": "阳宝",
+      "content": "測側耳",
+      "date": "2026-12-02",
+      "visible": true
+    },
+    {
       "id": "m-seed-3",
       "name": "Jane",
       "content": "页面很好看，暗色模式很舒服，动效克制不花哨，加油！",
@@ -3830,77 +3837,110 @@
       "categoryId": "ACmx5jcd1tfq74",
       "url": "/uploads/rock-01.jpg",
       "caption": "長江潮音樂節 · 海報",
-      "sort": 1
+      "sort": 1,
+      "width": 1200,
+      "height": 1600,
+      "thumbUrl": "/uploads/thumbs/rock-01.webp"
     },
     {
       "id": "APmx5jcd1u25xm",
       "categoryId": "ACmx5jcd1tfq74",
       "url": "/uploads/rock-02.jpg",
       "caption": "咪豆音樂節 第12屆 · 現場",
-      "sort": 2
+      "sort": 2,
+      "width": 1600,
+      "height": 900,
+      "thumbUrl": "/uploads/thumbs/rock-02.webp"
     },
     {
       "id": "APmx5jcd1uoeib",
       "categoryId": "ACmx5jcd1tfq74",
       "url": "/uploads/rock-03.jpg",
       "caption": "許嵩 呼吸之野巡演 · 演出",
-      "sort": 3
+      "sort": 3,
+      "width": 1200,
+      "height": 1600,
+      "thumbUrl": "/uploads/thumbs/rock-03.webp"
     },
     {
       "id": "APmx5jcd1uek17",
       "categoryId": "ACmx5jcd1tfq74",
       "url": "/uploads/rock-04.jpg",
       "caption": "金牛湖茉莉花音樂節 · 應援合影",
-      "sort": 4
+      "sort": 4,
+      "width": 1600,
+      "height": 1200,
+      "thumbUrl": "/uploads/thumbs/rock-04.webp"
     },
     {
       "id": "APmx5jcd1u14c9",
       "categoryId": "ACmx5jcd1tfq74",
       "url": "/uploads/rock-05.jpg",
       "caption": "銀河左岸音樂節 · 人物自拍",
-      "sort": 5
+      "sort": 5,
+      "width": 1600,
+      "height": 1200,
+      "thumbUrl": "/uploads/thumbs/rock-05.webp"
     },
     {
       "id": "APmx5jcd1uyxnf",
       "categoryId": "ACmx5jcd1tfq74",
       "url": "/uploads/rock-06.jpg",
       "caption": "天目湖大麓青年音樂節 · 舞台演出",
-      "sort": 6
+      "sort": 6,
+      "width": 1600,
+      "height": 1200,
+      "thumbUrl": "/uploads/thumbs/rock-06.webp"
     },
     {
       "id": "APmx5jcd1ujxyy",
       "categoryId": "ACmx5jcd1tfq74",
       "url": "/uploads/rock-07.jpg",
       "caption": "馬鞍山葫蘆果 · 環境空鏡",
-      "sort": 7
+      "sort": 7,
+      "width": 1600,
+      "height": 1200,
+      "thumbUrl": "/uploads/thumbs/rock-07.webp"
     },
     {
       "id": "APmx5jcd1u6d7y",
       "categoryId": "ACmx5jcd1tfq74",
       "url": "/uploads/rock-08.jpg",
       "caption": "莫干山奇幻音樂節 · 現場人群",
-      "sort": 8
+      "sort": 8,
+      "width": 1600,
+      "height": 1067,
+      "thumbUrl": "/uploads/thumbs/rock-08.webp"
     },
     {
       "id": "APmx5jcd1uwixw",
       "categoryId": "ACmx5jcd1tfq74",
       "url": "/uploads/rock-09.jpg",
       "caption": "湖州綠洲音樂節 · 應援合影",
-      "sort": 9
+      "sort": 9,
+      "width": 1600,
+      "height": 1200,
+      "thumbUrl": "/uploads/thumbs/rock-09.webp"
     },
     {
       "id": "APmx5jcd1uebtc",
       "categoryId": "ACmx5jcd1tfq74",
       "url": "/uploads/rock-10.jpg",
       "caption": "蜜桃火山音樂節 · 舞台演出",
-      "sort": 10
+      "sort": 10,
+      "width": 1600,
+      "height": 1200,
+      "thumbUrl": "/uploads/thumbs/rock-10.webp"
     },
     {
       "id": "APmx5jcd1uelsa",
       "categoryId": "ACmx5jcd1tfq74",
       "url": "/uploads/rock-video-01.mp4",
       "caption": "現場人群 · 5 秒短片（H.264）",
-      "sort": 11
+      "sort": 11,
+      "width": 1280,
+      "height": 720,
+      "thumbUrl": "/uploads/thumbs/rock-video-01.webp"
     }
   ],
   "plans": [

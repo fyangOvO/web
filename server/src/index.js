@@ -12,6 +12,7 @@ const path = require('path');
 const fs = require('fs');
 const multer = require('multer');
 const nodemailer = require('nodemailer');
+const sharp = require('sharp');
 const { readDb, saveDb, nextId } = require('./store');
 const { filterSensitive, validateMessage, validateContact } = require('./validate');
 const musicRouter = require('./music');
@@ -69,14 +70,22 @@ app.use(express.json({ limit: '256kb' }));
 app.use('/api/music', musicRouter);
 
 const UPLOAD_DIR = path.join(__dirname, '..', 'uploads');
+// 相冊照片的 400px webp 縮略圖目錄（/uploads/thumbs/xxx.webp）
+const THUMB_DIR = path.join(UPLOAD_DIR, 'thumbs');
 if (!fs.existsSync(UPLOAD_DIR)) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 }
+if (!fs.existsSync(THUMB_DIR)) {
+  fs.mkdirSync(THUMB_DIR, { recursive: true });
+}
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
 // 兜底：通过 /api/uploads/* 也能访问（绕开 nginx 正则 location 优先级问题）
+// 支持 thumbs/ 子目录（缩略图），同时用 resolve + 前缀校验防目录穿越。
 app.get('/api/uploads/*', (req, res) => {
-  const file = path.basename(req.params[0]);
-  const fullPath = path.join(UPLOAD_DIR, file);
+  const rel = String(req.params[0] || '');
+  const fullPath = path.resolve(UPLOAD_DIR, rel);
+  const root = path.resolve(UPLOAD_DIR) + path.sep;
+  if (!fullPath.startsWith(root)) return res.status(400).json({ error: '路径不合法' });
   res.sendFile(fullPath, { maxAge: '7d' }, (err) => {
     if (err && !res.headersSent) res.status(404).json({ error: '文件不存在' });
   });
@@ -707,6 +716,10 @@ app.post('/api/admin/album/categories', (req, res) => {
     }
     cat.passwordHash = sha256(rawPassword);
   }
+  // 分類級獨立版面配置：白名單收斂，缺省值回退到全局配置
+  if (req.body?.layout && typeof req.body.layout === 'object') {
+    cat.layout = sanitizeAlbumLayout(req.body.layout, db.settings.albumLayout || DEFAULT_ALBUM_LAYOUT);
+  }
   db.albumCategories = db.albumCategories || [];
   db.albumCategories.push(cat);
   saveDb(db);
@@ -746,6 +759,13 @@ app.put('/api/admin/album/categories/:id', (req, res) => {
     updateData.passwordHash = sha256(rawPassword);
   }
   // 否則：不動原密碼
+
+  // 分類級版面配置：傳 object 更新（收斂白名單），傳 null 清除（回退全局）
+  if (req.body.layout && typeof req.body.layout === 'object') {
+    updateData.layout = sanitizeAlbumLayout(req.body.layout, db.settings.albumLayout || DEFAULT_ALBUM_LAYOUT);
+  } else if (req.body.layout === null) {
+    delete updateData.layout;
+  }
 
   db.albumCategories[idx] = updateData;
   saveDb(db);
@@ -804,7 +824,7 @@ app.post('/api/admin/upload/video', (req, res) => {
 });
 
 app.post('/api/admin/album/upload', (req, res) => {
-  upload.array('images', 30)(req, res, (err) => {
+  upload.array('images', 30)(req, res, async (err) => {
     if (err) {
       if (err.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ error: '單張圖片不能超過 8MB' });
       if (err.code === 'LIMIT_FILE_COUNT') return res.status(400).json({ error: '一次最多上傳 30 張' });
@@ -812,18 +832,45 @@ app.post('/api/admin/album/upload', (req, res) => {
     }
     if (!req.files || !req.files.length) return res.status(400).json({ error: '請選擇圖片' });
     const categoryId = String(req.body.categoryId || '');
-    const db = readDb();
-    db.albumPhotos = db.albumPhotos || [];
-    const photos = req.files.map((f, i) => ({
-      id: nextId('AP'),
-      categoryId,
-      url: '/uploads/' + f.filename,
-      caption: '',
-      sort: Date.now() + i,
-    }));
-    db.albumPhotos.push(...photos);
-    saveDb(db);
-    res.status(201).json(photos);
+    try {
+      const db = readDb();
+      db.albumPhotos = db.albumPhotos || [];
+      const photos = [];
+      // sharp 為異步：逐張讀取真實寬高並生成 400px webp 縮略圖，全部完成後再一次性 saveDb
+      for (const [i, f] of req.files.entries()) {
+        const photo = {
+          id: nextId('AP'),
+          categoryId,
+          url: '/uploads/' + f.filename,
+          caption: '',
+          sort: Date.now() + i,
+        };
+        try {
+          const meta = await sharp(f.path).metadata();
+          if (meta.width && meta.height) {
+            photo.width = meta.width;
+            photo.height = meta.height;
+          }
+          const thumbName = path.basename(f.filename, path.extname(f.filename)) + '.webp';
+          await sharp(f.path)
+            .rotate() // 尊重 EXIF 方向，避免縮略圖與原圖朝向不一致
+            .resize({ width: 400, withoutEnlargement: true })
+            .webp({ quality: 80 })
+            .toFile(path.join(THUMB_DIR, thumbName));
+          photo.thumbUrl = '/uploads/thumbs/' + thumbName;
+        } catch (sharpErr) {
+          // 單張處理失敗不阻塞其餘圖片：前台會回退用原圖 + 默認寬高
+          console.warn('[album] 縮略圖生成失敗，回退原圖：', f.filename, sharpErr?.message || sharpErr);
+        }
+        photos.push(photo);
+      }
+      db.albumPhotos.push(...photos);
+      saveDb(db);
+      res.status(201).json(photos);
+    } catch (e) {
+      console.error('[album] 上傳落庫失敗：', e);
+      res.status(500).json({ error: '保存失敗' });
+    }
   });
 });
 
