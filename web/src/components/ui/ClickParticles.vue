@@ -25,6 +25,16 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useSettings } from '../../composables/useSettings';
 
+/**
+ * effectOverride / autoListen 给特效展示页做本地预览用：
+ * 传了 override 就不写全局设置，也不监听全站点击，只由页面按钮调用 emitPreview。
+ * 默认行为保持不变，现有调用方无需改动。
+ */
+const props = withDefaults(
+  defineProps<{ effectOverride?: string; autoListen?: boolean }>(),
+  { effectOverride: '', autoListen: true },
+);
+
 const particleCanvasRef = ref<HTMLCanvasElement | null>(null);
 const {
   clickEffectEnabled,
@@ -37,6 +47,7 @@ const {
 } = useSettings();
 const route = useRoute();
 const isAdmin = computed(() => route.path.startsWith('/admin'));
+const activeEffect = computed(() => props.effectOverride || clickEffect.value);
 
 type ParticleKind = 'hearts' | 'burst' | 'sparkle' | 'firework' | 'petal' | 'confetti' | 'ripple' | 'custom';
 type GlowKind = 'none' | 'soft' | 'strong' | 'neon';
@@ -155,7 +166,7 @@ function applyGlow(ctx: CanvasRenderingContext2D, rgb: string, size: number, alp
 }
 
 function spawnParticles(x: number, y: number, isBurst = false) {
-  const kind: ParticleKind = clickEffect.value === 'custom' && customImg ? 'custom' : clickEffect.value;
+  const kind: ParticleKind = activeEffect.value === 'custom' && customImg ? 'custom' : (activeEffect.value as ParticleKind);
   // 大小倍率在此统一生效，各分支只给出基础尺寸
   const scale = Math.max(0.4, Math.min(3, clickEffectSize.value || 1));
   const multicolor = clickEffectMulticolor.value;
@@ -517,7 +528,8 @@ function handleClick(e: MouseEvent) {
 
 /** 后台改设置后立即在页面上试一下（用于预览按钮） */
 function emitPreview(x: number, y: number, burst = true) {
-  if (!clickEffectEnabled.value) return;
+  // 展示页的本地预览有自己的 override，不受全站总开关影响
+  if (!clickEffectEnabled.value && !props.effectOverride) return;
   spawnParticles(x, y, burst);
 }
 defineExpose({ emitPreview });
@@ -533,7 +545,7 @@ onMounted(() => {
   rafId = requestAnimationFrame(loop);
 
   window.addEventListener('resize', resize);
-  document.addEventListener('click', handleClick);
+  if (props.autoListen) document.addEventListener('click', handleClick);
 
   observer = new MutationObserver(() => { readAccentColors(); });
   observer.observe(document.documentElement, {

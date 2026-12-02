@@ -9,6 +9,13 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '个人主页 · 技术作品集' },
   },
   {
+    // 备用首页：集中展示站点背景与点击特效，不影响主首页
+    path: '/fx',
+    name: 'fx-home',
+    component: () => import('../views/FxHomeView.vue'),
+    meta: { title: '炫酷首页 · 特效实验室' },
+  },
+  {
     path: '/about',
     name: 'about',
     component: () => import('../views/AboutView.vue'),
