@@ -3582,13 +3582,13 @@
       "subtitle": "",
       "desc": "",
       "to": "/blog/p1",
-      "image": "/uploads/test.jpg",
-      "gradient": "from-cyan-700 via-sky-800 to-blue-900",
+      "image": "/api/uploads/test.jpg",
+      "gradient": "from-teal-700 via-orange-700 to-red-900",
       "kind": "custom",
       "sort": 0,
       "visible": true,
-      "showTitle": true,
-      "showSubtitle": true,
+      "showTitle": false,
+      "showSubtitle": false,
       "showDesc": false,
       "titleSize": 48,
       "titleWeight": "bold",
@@ -3601,7 +3601,7 @@
       "textAlign": "left",
       "textOffsetY": 0,
       "video": "",
-      "showKind": true
+      "showKind": false
     },
     {
       "id": "b2",
@@ -3610,13 +3610,13 @@
       "desc": "",
       "to": "/projects",
       "image": "/api/uploads/mu0zjsnt-ee29hb.jpg",
-      "gradient": "from-violet-700 via-purple-800 to-indigo-900",
+      "gradient": "from-sky-600 via-sky-700 to-emerald-800",
       "kind": "project",
       "sort": 2,
       "visible": true,
-      "showTitle": true,
-      "showSubtitle": true,
-      "showDesc": true,
+      "showTitle": false,
+      "showSubtitle": false,
+      "showDesc": false,
       "titleSize": 48,
       "titleWeight": "bold",
       "titleColor": "#ffffff",
@@ -3626,7 +3626,9 @@
       "descColor": "rgba(255,255,255,0.75)",
       "textPosition": "left",
       "textAlign": "left",
-      "textOffsetY": 0
+      "textOffsetY": 0,
+      "video": "",
+      "showKind": false
     },
     {
       "id": "b3",
@@ -3637,7 +3639,7 @@
       "gradient": "from-amber-700 via-orange-800 to-rose-900",
       "kind": "essay",
       "sort": 3,
-      "visible": true
+      "visible": false
     },
     {
       "id": "b4",
@@ -3648,7 +3650,7 @@
       "gradient": "from-emerald-700 via-teal-800 to-cyan-900",
       "kind": "project",
       "sort": 4,
-      "visible": true
+      "visible": false
     },
     {
       "id": "b5",
@@ -3659,7 +3661,34 @@
       "gradient": "from-rose-700 via-pink-800 to-fuchsia-900",
       "kind": "blog",
       "sort": 5,
-      "visible": true
+      "visible": false
+    },
+    {
+      "id": "bmx6z8g01g2m8",
+      "title": "",
+      "subtitle": "",
+      "desc": "",
+      "to": "/",
+      "image": "",
+      "gradient": "from-cyan-700 via-sky-800 to-blue-900",
+      "kind": "album",
+      "sort": 0,
+      "visible": true,
+      "showTitle": false,
+      "showSubtitle": false,
+      "showDesc": false,
+      "titleSize": 48,
+      "titleWeight": "bold",
+      "titleColor": "#ffffff",
+      "subtitleSize": 16,
+      "subtitleColor": "rgba(255,255,255,0.85)",
+      "descSize": 14,
+      "descColor": "rgba(255,255,255,0.75)",
+      "textPosition": "left",
+      "textAlign": "left",
+      "textOffsetY": 0,
+      "video": "/api/uploads/mx6z8bsv-dl9xox.mp4",
+      "showKind": false
     }
   ],
   "settings": {
@@ -3667,6 +3696,7 @@
     "showCarousel": true,
     "carouselPaginate": false,
     "carouselInterval": 5000,
+    "carouselShowKind": false,
     "clickEffect": "sparkle",
     "customClickImage": "",
     "musicEnabled": false,
@@ -3688,61 +3718,61 @@
         "to": "/about",
         "label": "吾",
         "icon": "",
-        "hidden": true
+        "hidden": false
       },
       {
         "to": "/projects",
         "label": "作",
         "icon": "",
-        "hidden": true
+        "hidden": false
       },
       {
         "to": "/blog",
         "label": "文",
         "icon": "",
-        "hidden": true
+        "hidden": false
       },
       {
         "to": "/essay",
         "label": "思",
         "icon": "",
-        "hidden": true
+        "hidden": false
       },
       {
         "to": "/notes",
         "label": "影",
         "icon": "",
-        "hidden": true
+        "hidden": false
       },
       {
         "to": "/album",
         "label": "忆",
         "icon": "",
-        "hidden": true
+        "hidden": false
       },
       {
         "to": "/nav",
         "label": "趣",
         "icon": "",
-        "hidden": true
+        "hidden": false
       },
       {
         "to": "/guestbook",
         "label": "言",
         "icon": "",
-        "hidden": true
+        "hidden": false
       },
       {
         "to": "/verse",
         "label": "詩",
         "icon": "",
-        "hidden": true
+        "hidden": false
       },
       {
         "to": "/plans",
         "label": "計",
         "icon": "",
-        "hidden": true
+        "hidden": false
       }
     ],
     "musicSkinOpacity": 85,
@@ -8557,5 +8587,7 @@
     }
   ],
   "albumPassword": "yang1126@",
-  "albumTokens": []
+  "albumTokens": [],
+  "danmaku": [],
+  "videoComments": []
 }
