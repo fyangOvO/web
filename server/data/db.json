@@ -3794,7 +3794,13 @@
       "interval": 9000
     },
     "adminPageLinks": [],
-    "videoHidden": false
+    "videoHidden": false,
+    "adminQuickLinks": [
+      "posts",
+      "projects",
+      "notes",
+      "messages"
+    ]
   },
   "albumCategories": [
     {
