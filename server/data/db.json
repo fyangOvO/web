@@ -136,9 +136,10 @@
       ],
       "repo": "https://github.com/yourname/vue-admin",
       "demo": "#",
-      "featured": true,
-      "gradient": "linear-gradient(135deg,#22c55e,#0ea5e9)",
-      "icon": "server"
+      "featured": false,
+      "cover": "/api/uploads/mx73i819-bksqgz.png",
+      "gradient": "linear-gradient(135deg,#f59e0b,#ef4444)",
+      "icon": "rocket"
     },
     {
       "id": "blog-engine",
@@ -3582,13 +3583,13 @@
       "subtitle": "",
       "desc": "",
       "to": "/blog/p1",
-      "image": "/api/uploads/test.jpg",
-      "gradient": "from-teal-700 via-orange-700 to-red-900",
+      "image": "/uploads/test.jpg",
+      "gradient": "from-cyan-700 via-sky-800 to-blue-900",
       "kind": "custom",
       "sort": 0,
-      "visible": true,
-      "showTitle": false,
-      "showSubtitle": false,
+      "visible": false,
+      "showTitle": true,
+      "showSubtitle": true,
       "showDesc": false,
       "titleSize": 48,
       "titleWeight": "bold",
@@ -3601,7 +3602,7 @@
       "textAlign": "left",
       "textOffsetY": 0,
       "video": "",
-      "showKind": false
+      "showKind": true
     },
     {
       "id": "b2",
