@@ -135,8 +135,8 @@ onMounted(async () => {
           class="rounded-full px-4 py-2 text-sm font-medium transition-all"
           :class="
             activeCategory === ''
-              ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/25'
-              : 'glass text-slate-600 hover:text-cyan-600 dark:text-slate-300 dark:hover:text-cyan-400'
+              ? 'ui-active-gradient'
+              : 'glass text-slate-600 ui-hover-accent dark:text-slate-300'
           "
           @click="scrollToCat('')"
         >
@@ -149,8 +149,8 @@ onMounted(async () => {
           class="rounded-full px-4 py-2 text-sm font-medium transition-all"
           :class="
             activeCategory === tab
-              ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/25'
-              : 'glass text-slate-600 hover:text-cyan-600 dark:text-slate-300 dark:hover:text-cyan-400'
+              ? 'ui-active-gradient'
+              : 'glass text-slate-600 ui-hover-accent dark:text-slate-300'
           "
           @click="scrollToCat(tab)"
         >

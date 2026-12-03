@@ -148,7 +148,7 @@ const countdown = computed(() => {
           class="relative grid aspect-square place-items-center rounded-lg text-[13px] transition-colors"
           :class="[
             c.iso === todayISO
-              ? 'bg-gradient-to-br from-cyan-500 to-blue-600 font-bold text-white shadow-md shadow-cyan-500/30'
+              ? 'ui-active-gradient font-bold'
               : c.holiday
                 ? 'bg-amber-500/15 font-semibold text-amber-700 dark:text-amber-400'
                 : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',

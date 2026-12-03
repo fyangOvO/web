@@ -305,7 +305,7 @@ export default defineComponent({
                   class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors"
                   :class="
                     isNavActive(t)
-                      ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white'
+                      ? 'ui-active-gradient'
                       : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                   "
                   @click="onNavClick(t)"
@@ -355,8 +355,8 @@ export default defineComponent({
                     class="group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition-all"
                     :class="
                       isNavActive(t)
-                        ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/25'
-                        : 'text-slate-600 hover:bg-slate-500/8 hover:text-cyan-600 dark:text-slate-300 dark:hover:text-cyan-400'
+                        ? 'ui-active-gradient'
+                        : 'text-slate-600 hover:bg-slate-500/8 ui-hover-accent dark:text-slate-300'
                     "
                     @click="onNavClick(t)"
                   >

@@ -81,7 +81,7 @@ function save() {
                 class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors"
                 :class="
                   form.category === 'blog'
-                    ? 'border-cyan-400 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400'
+                    ? 'ui-active-outline'
                     : 'border-slate-200 text-slate-500 hover:border-cyan-300 dark:border-slate-700 dark:text-slate-400'
                 "
                 @click="form.category = 'blog'"

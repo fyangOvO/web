@@ -31,8 +31,8 @@ export default defineComponent({
                 class="rounded-full px-3 py-1.5 font-medium transition-colors"
                 :class="
                   postFilter === c
-                    ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white'
-                    : 'text-slate-500 hover:text-cyan-600 dark:text-slate-400'
+                    ? 'ui-active-gradient'
+                    : 'text-slate-500 ui-hover-accent dark:text-slate-400'
                 "
                 @click="postFilter = c"
               >
