@@ -28,6 +28,18 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '正在播放' },
   },
   {
+    path: '/novel',
+    name: 'novel',
+    component: () => import('../views/NovelView.vue'),
+    meta: { title: '小说阅读室' },
+  },
+  {
+    path: '/novel/read/:id/:chapterId',
+    name: 'novel-read',
+    component: () => import('../views/NovelReadView.vue'),
+    meta: { title: '正在阅读' },
+  },
+  {
     path: '/about',
     name: 'about',
     component: () => import('../views/AboutView.vue'),

@@ -30,6 +30,7 @@ const nav = computed(() => {
     { to: "/contact", label: $t('contact.title') },
     { to: "/fx", label: "炫酷首页" },
     { to: "/video", label: "视频研究所" },
+    { to: "/novel", label: "小说阅读室" },
   ];
   return videoHidden.value ? items.filter((item) => item.to !== '/video') : items;
 });

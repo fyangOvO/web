@@ -8,6 +8,7 @@ export const ADMIN_PAGE_CATALOG: Omit<AdminPageLink, 'enabled'>[] = [
   { key: 'home', label: '个人主页', icon: 'home', path: '/' },
   { key: 'fx', label: '炫酷首页', icon: 'sparkle', path: '/fx' },
   { key: 'video', label: '视频研究所', icon: 'play', path: '/video' },
+  { key: 'novel', label: '小说阅读室', icon: 'book', path: '/novel' },
   { key: 'about', label: '关于我', icon: 'user', path: '/about' },
   { key: 'projects', label: '项目作品', icon: 'layers', path: '/projects' },
   { key: 'blog', label: '博客文章', icon: 'book', path: '/blog' },

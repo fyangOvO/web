@@ -17,6 +17,7 @@ const { readDb, saveDb, nextId } = require('./store');
 const { filterSensitive, validateMessage, validateContact } = require('./validate');
 const musicRouter = require('./music');
 const videoSource = require('./video');
+const novelSource = require('./novels');
 const { parsePlanDocument } = require('./planParser');
 
 const app = express();
@@ -1123,6 +1124,38 @@ app.post('/api/notes/:id/comments', (req, res) => {
 
 /* ---------------- 视频页：PeerTube 数据代理 + 弹幕/评论 ---------------- */
 
+/* ---------------- 小说页：内置公版书库 + 本地书架进度 ---------------- */
+
+app.get('/api/novels/categories', (_req, res) => {
+  res.json(novelSource.categories());
+});
+
+app.get('/api/novels/list', (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 40);
+  const category = String(req.query.category || 'all').slice(0, 20);
+  const sort = ['latest', 'words', 'rating'].includes(String(req.query.sort)) ? String(req.query.sort) : 'latest';
+  res.json(novelSource.list({ category, q, sort }));
+});
+
+app.get('/api/novels/detail/:id', (req, res) => {
+  const book = novelSource.detail(req.params.id);
+  if (!book) return res.status(404).json({ error: '小说不存在' });
+  res.json(book);
+});
+
+app.get('/api/novels/chapters/:id', (req, res) => {
+  const list = novelSource.chapterList(req.params.id);
+  if (!list) return res.status(404).json({ error: '小说不存在' });
+  res.json(list);
+});
+
+app.get('/api/novels/chapter/:id/:chapterId', (req, res) => {
+  const data = novelSource.chapter(req.params.id, req.params.chapterId);
+  if (!data) return res.status(404).json({ error: '章节不存在' });
+  res.json(data);
+});
+
+// 书架/进度完全存浏览器 localStorage，这里只提供公开榜单统计（无个人信息）
 app.get('/api/videos/categories', (_req, res) => {
   res.json(videoSource.CATEGORIES.map(({ key, label, keyword }) => ({ key, label, keyword })));
 });
