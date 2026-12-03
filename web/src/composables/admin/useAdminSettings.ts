@@ -155,6 +155,7 @@ export function useAdminSettings() {
     backgroundType,
     fxBackgrounds,
     adminPageLinks,
+    videoHidden,
     companionEnabled,
     companionSkin,
     companionIdleAnim,
@@ -570,6 +571,16 @@ export function useAdminSettings() {
     }
   }
 
+  /** 视频入口隐藏开关：隐藏后前台导航/页脚/后台侧栏不再出现，直链仍可访问。 */
+  async function saveVideoHidden(hidden: boolean) {
+    try {
+      await updateSettings({ videoHidden: hidden });
+      showToast(hidden ? '视频入口已隐藏（直链仍可访问）' : '视频入口已显示');
+    } catch {
+      showToast('保存失败');
+    }
+  }
+
   return {
     settingsSaving,
     toggleSetting,
@@ -607,6 +618,7 @@ export function useAdminSettings() {
     backgroundType,
     fxBackgrounds,
     adminPageLinks,
+    videoHidden,
     companionEnabled,
     companionSkin,
     companionIdleAnim,
@@ -617,6 +629,8 @@ export function useAdminSettings() {
     siteLanguage,
     navItems,
     albumLayout,
+    /* 视频入口隐藏开关 */
+    saveVideoHidden,
     /* /fx 背景模板配置 */
     fxBackgroundsForm,
     fxBackgroundsSaving,

@@ -5,11 +5,13 @@ import { useI18n } from '../../composables/useI18n';
 import { getProfile } from '../../api';
 import type { Profile } from '../../types';
 import { CONTACT_EMAIL, resolveSocials } from '../../composables/useSocialLinks';
+import { useSettings } from '../../composables/useSettings';
 
 const { $t } = useI18n();
 const year = new Date().getFullYear();
 const profile = ref<Profile | null>(null);
 const socials = computed(() => resolveSocials(profile.value?.socials));
+const { videoHidden } = useSettings();
 
 onMounted(async () => {
   try {
@@ -19,15 +21,18 @@ onMounted(async () => {
   }
 });
 
-const nav = [
-  { to: "/about", label: $t('nav.about') },
-  { to: "/projects", label: $t('nav.projects') },
-  { to: "/blog", label: $t('nav.blog') },
-  { to: "/guestbook", label: $t('nav.guestbook') },
-  { to: "/contact", label: $t('contact.title') },
-  { to: "/fx", label: "炫酷首页" },
-  { to: "/video", label: "视频研究所" },
-];
+const nav = computed(() => {
+  const items = [
+    { to: "/about", label: $t('nav.about') },
+    { to: "/projects", label: $t('nav.projects') },
+    { to: "/blog", label: $t('nav.blog') },
+    { to: "/guestbook", label: $t('nav.guestbook') },
+    { to: "/contact", label: $t('contact.title') },
+    { to: "/fx", label: "炫酷首页" },
+    { to: "/video", label: "视频研究所" },
+  ];
+  return videoHidden.value ? items.filter((item) => item.to !== '/video') : items;
+});
 
 </script>
 

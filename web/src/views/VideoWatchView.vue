@@ -15,7 +15,13 @@ import {
   type VideoComment,
   type VideoItem,
 } from '../api/video';
-import { getPlatform, isAllowedEmbedUrl, type VideoPlatformKey } from '../composables/useVideoPlatforms';
+import {
+  getPlatform,
+  isAllowedEmbedUrl,
+  isDirectVideoUrl,
+  type VideoPlatformKey,
+} from '../composables/useVideoPlatforms';
+import type Hls from 'hls.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -31,6 +37,12 @@ const embedUrl = computed(() => (isAllowedEmbedUrl(rawEmbed.value) ? rawEmbed.va
 const externalUrl = computed(() => String(route.query.url || externalPlatform.value.home));
 const externalTitle = computed(() => String(route.query.title || externalPlatform.value.label));
 const externalAuthor = computed(() => String(route.query.author || externalPlatform.value.label));
+
+/** 片源直连：用户自备的 mp4/webm/m3u8 直链，本站不解析第三方页面 */
+const isDirect = computed(() => sourceKey.value === 'direct');
+const directUrl = computed(() => (isDirectVideoUrl(externalUrl.value) ? externalUrl.value : ''));
+const videoEl = ref<HTMLVideoElement | null>(null);
+let hlsInstance: InstanceType<typeof Hls> | null = null;
 
 const video = ref<VideoItem | null>(null);
 const loading = ref(true);
@@ -142,6 +154,36 @@ function open(v: VideoItem) {
   router.push({ name: 'video-watch', params: { id: v.id }, query: { host: v.host } });
 }
 
+/** HLS 用 hls.js 挂在原生 video 上；不支持的浏览器交给系统原生播放。 */
+async function initDirectPlayer() {
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  const el = videoEl.value;
+  if (!el || !directUrl.value) return;
+  if (!/\.m3u8(?:[?#]|$)/i.test(directUrl.value)) {
+    el.src = directUrl.value;
+    return;
+  }
+  try {
+    const { default: HlsCtor } = await import('hls.js');
+    if (HlsCtor.isSupported()) {
+      hlsInstance = new HlsCtor({ enableWorker: true, lowLatencyMode: false });
+      hlsInstance.loadSource(directUrl.value);
+      hlsInstance.attachMedia(el);
+      hlsInstance.on(HlsCtor.Events.ERROR, (_evt, data) => {
+        if (data?.fatal) {
+          loadError.value = 'HLS 片源加载失败，请检查地址是否可公开访问';
+          hlsInstance?.destroy();
+          hlsInstance = null;
+        }
+      });
+    } else {
+      el.src = directUrl.value;
+    }
+  } catch {
+    el.src = directUrl.value;
+  }
+}
+
 onMounted(async () => {
   loading.value = true;
   if (isExternal.value) {
@@ -150,9 +192,11 @@ onMounted(async () => {
       id: id.value,
       shortId: id.value,
       title: externalTitle.value,
-      desc: embedUrl.value
-        ? '使用平台官方播放器播放，弹幕与评论保存在本站。'
-        : '该平台未提供公开嵌入，请通过下方官方入口观看；弹幕与评论保存在本站。',
+      desc: isDirect.value
+        ? '片源由你提供，本站直接播放；弹幕与评论保存在本站。'
+        : embedUrl.value
+          ? '使用平台官方播放器播放，弹幕与评论保存在本站。'
+          : '该平台未提供公开嵌入，请通过下方官方入口观看；弹幕与评论保存在本站。',
       duration: 0,
       views: 0,
       likes: 0,
@@ -181,6 +225,9 @@ onMounted(async () => {
     }
   }
 
+  if (isDirect.value && directUrl.value) {
+    await initDirectPlayer();
+  }
   await Promise.all([loadDanmaku(), loadComments()]);
   if (video.value && !isExternal.value) {
     const term = video.value.category || video.value.author || 'travel';
@@ -191,7 +238,11 @@ onMounted(async () => {
   pollTimer = window.setInterval(loadDanmaku, 10000);
 });
 
-onUnmounted(() => window.clearInterval(pollTimer));
+onUnmounted(() => {
+  window.clearInterval(pollTimer);
+  hlsInstance?.destroy();
+  hlsInstance = null;
+});
 </script>
 
 <template>
@@ -220,8 +271,18 @@ onUnmounted(() => window.clearInterval(pollTimer));
         <div class="min-w-0">
           <!-- 播放器 + 弹幕层 -->
           <div class="relative aspect-video overflow-hidden rounded-2xl bg-black shadow-2xl ring-1 ring-slate-200 dark:ring-slate-700">
+            <!-- 片源直连：用户自备可公开访问的 mp4/webm/m3u8 直链 -->
+            <video
+              v-if="isDirect && directUrl"
+              ref="videoEl"
+              class="absolute inset-0 size-full bg-black"
+              controls
+              playsinline
+              preload="metadata"
+              :title="video.title"
+            />
             <iframe
-              v-if="video.embedUrl"
+              v-else-if="video.embedUrl"
               :src="video.embedUrl"
               class="absolute inset-0 size-full border-0"
               allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
@@ -229,6 +290,10 @@ onUnmounted(() => window.clearInterval(pollTimer));
               referrerpolicy="no-referrer"
               :title="video.title"
             />
+            <div v-else-if="isDirect" class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-900 px-6 text-center text-sm text-slate-300">
+              <AppIcon name="alert-circle" class="size-8 text-rose-400" />
+              片源地址无效，请返回视频首页重新粘贴 http(s) 直链
+            </div>
             <div v-else class="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-gradient-to-br from-slate-900 to-slate-800 px-6 text-center text-white">
               <span
                 class="grid size-14 place-items-center rounded-2xl bg-gradient-to-br shadow-lg"

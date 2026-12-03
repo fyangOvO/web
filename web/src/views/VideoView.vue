@@ -43,9 +43,11 @@ function openExternal() {
     linkError.value =
       activePlatform.value === 'bilibili'
         ? '没识别到 BV 号或 av 号，试试粘贴完整视频链接'
-        : activePlatform.value === 'youtube'
+        :       activePlatform.value === 'youtube'
           ? '没识别到视频 ID，试试 youtu.be 链接或 11 位 ID'
-          : '请输入内容后再继续';
+          : activePlatform.value === 'direct'
+            ? '请粘贴以 http:// 或 https:// 开头的视频直链'
+            : '请输入内容后再继续';
     return;
   }
   router.push({
@@ -66,7 +68,7 @@ function openOfficial(kind: 'home' | 'search') {
   if (target) window.open(target, '_blank', 'noopener,noreferrer');
 }
 
-/** 参考 MyDouyin 的 ⌘1~7：这里用 Alt+1~8，避免与浏览器标签快捷键冲突 */
+/** 参考 MyDouyin 的 ⌘1~7：这里用 Alt+1~9，避免与浏览器标签快捷键冲突 */
 function onKeydown(e: KeyboardEvent) {
   const target = e.target as HTMLElement | null;
   if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
@@ -187,10 +189,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
         视频<span class="text-gradient">研究所</span>
       </h1>
       <p class="mx-auto mt-4 max-w-xl text-sm text-slate-600 dark:text-slate-400 md:text-base">
-        八大模式一站切换。官方播放器、开放视频源、弹幕评论，全在这里。
+        九大模式一站切换。官方播放器、开放视频源、片源直连、弹幕评论，全在这里。
       </p>
 
-      <!-- 模式切换胶囊：参考 MyDouyin 的快捷切换，Alt+1~8 -->
+      <!-- 模式切换胶囊：参考 MyDouyin 的快捷切换，Alt+1~9 -->
       <div v-reveal class="mx-auto mt-7 max-w-4xl">
         <div class="flex flex-wrap items-center justify-center gap-2">
           <button
@@ -255,7 +257,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
           />
           <button type="submit" class="btn-primary inline-flex shrink-0 items-center justify-center gap-2">
             <AppIcon name="play" class="size-4" />
-            {{ platform.mode === 'embed' ? '解析并播放' : '建弹幕房间' }}
+            {{ platform.mode === 'embed' || platform.key === 'direct' ? '解析并播放' : '建弹幕房间' }}
           </button>
         </form>
         <p v-if="linkError" class="mt-2 text-xs text-rose-500">{{ linkError }}</p>

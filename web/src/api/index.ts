@@ -316,6 +316,8 @@ export interface SiteSettings {
   fxBackgrounds: { enabled: string[]; interval: number };
   /** 后台侧栏显示的前台页面入口 */
   adminPageLinks: AdminPageLink[];
+  /** 隐藏视频站入口（页脚/导航/后台侧栏），直链仍可访问 */
+  videoHidden: boolean;
   // 看板娘
   companionEnabled: boolean;
   companionSkin: 'default' | 'cat' | 'bunny' | 'bear' | 'panda' | 'fox' | 'avatar' | 'custom' | 'style-pixel8' | 'style-pixel16' | 'style-hd2d' | 'style-ink' | 'style-cyber' | 'style-rubber' | 'style-chibi' | 'style-lowpoly' | 'style-clay' | 'style-comic' | 'style-wuxia' | 'style-storybook';

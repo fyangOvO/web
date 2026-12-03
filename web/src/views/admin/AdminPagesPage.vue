@@ -51,6 +51,28 @@ export default defineComponent({
       的页面登记表里补一条，它会自动出现在这里；勾选启用后点保存即可直达该路由。
     </p>
 
+    <!-- 隐藏口子：视频站入口整体隐藏，但直链 /video 始终可访问 -->
+    <div class="glass mb-4 rounded-2xl p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">视频入口隐藏开关</h3>
+          <p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            开启后，视频站的页脚入口与后台侧栏入口都会消失；直接访问
+            <code class="rounded bg-slate-500/10 px-1 py-0.5">/video</code>
+            仍可打开（备用入口）。前台任意页面按
+            <kbd class="rounded bg-slate-500/10 px-1 py-0.5">Alt + Shift + V</kbd>
+            也可直达。
+          </p>
+        </div>
+        <ToggleSwitch
+          :model-value="videoHidden"
+          class="shrink-0"
+          :title="videoHidden ? '已隐藏' : '已显示'"
+          @update:model-value="saveVideoHidden"
+        />
+      </div>
+    </div>
+
     <div class="glass rounded-2xl p-5">
       <div v-if="!adminPageLinksForm.length" class="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
         还没有页面入口，可在下方新增

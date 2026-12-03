@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, watchEffect } from 'vue';
-import { useRoute } from 'vue-router';
+import { computed, onMounted, onUnmounted, watchEffect } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import AppNavbar from './components/layout/AppNavbar.vue';
 import AppFooter from './components/layout/AppFooter.vue';
 import AnimatedBackground from './components/ui/AnimatedBackground.vue';
@@ -16,6 +16,7 @@ import { useFontLoader } from './composables/useFontLoader';
 import { setLang } from './composables/useI18n';
 
 const route = useRoute();
+const router = useRouter();
 const { fancyButtons, siteLanguage, loaded } = useSettings();
 const { initMusic } = useMusic();
 
@@ -32,6 +33,17 @@ watchEffect(() => {
     setLang(siteLanguage.value);
   }
 });
+
+// 视频站备用入口：任何页面 Alt+Shift+V 直达（入口隐藏时仍可用）
+function onSecretShortcut(e: KeyboardEvent) {
+  if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;
+  if (e.key?.toLowerCase() !== 'v') return;
+  if (route.path.startsWith('/video')) return;
+  e.preventDefault();
+  void router.push('/video');
+}
+onMounted(() => window.addEventListener('keydown', onSecretShortcut));
+onUnmounted(() => window.removeEventListener('keydown', onSecretShortcut));
 
 // 初始化单例音乐播放器（音频元素与事件监听）
 initMusic();

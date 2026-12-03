@@ -29,7 +29,7 @@ export default defineComponent({
     const core = useAdminCore();
     const router = useRouter();
     const route = useRoute();
-    const { adminPageLinks } = useSettings();
+    const { adminPageLinks, videoHidden } = useSettings();
 
     // 后台侧栏额外的「前台页面」分组：来自后台可配置的页面登记表，
     // 新页面登记并启用后这里自动出现，点击直达前台路由。
@@ -39,7 +39,7 @@ export default defineComponent({
       icon: 'globe',
       desc: 'admin.group.pages',
       items: adminPageLinks.value
-        .filter((link) => link.enabled)
+        .filter((link) => link.enabled && !(videoHidden.value && link.key === 'video'))
         .map((link) => ({
           key: `page-${link.key}`,
           label: link.label,

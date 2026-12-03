@@ -31,6 +31,8 @@ const backgroundType = ref('aurora');
 const fxBackgrounds = ref<FxBackgroundsConfig>({ ...DEFAULT_FX_BACKGROUNDS, enabled: [...DEFAULT_FX_BACKGROUNDS.enabled] });
 // 后台侧栏的前台页面入口（登记表里新增的页面会自动补齐）
 const adminPageLinks = ref<AdminPageLink[]>(resolveAdminPageLinks());
+// 视频站入口隐藏开关：隐藏后各处导航不展示，直链仍可访问（口子）
+const videoHidden = ref(false);
 // 看板娘
 const companionEnabled = ref(true);
 const companionSkin = ref<SiteSettings['companionSkin']>('default');
@@ -71,6 +73,7 @@ async function fetchSettings() {
     backgroundType.value = data.backgroundType || 'aurora';
     fxBackgrounds.value = resolveFxConfig(data.fxBackgrounds);
     adminPageLinks.value = resolveAdminPageLinks(data.adminPageLinks);
+    videoHidden.value = data.videoHidden === true;
     companionEnabled.value = data.companionEnabled !== false;
     companionSkin.value = data.companionSkin || 'default';
     companionIdleAnim.value = data.companionIdleAnim || 'bob';
@@ -118,6 +121,7 @@ async function updateSettings(payload: Partial<SiteSettings>) {
   if (payload.backgroundType) backgroundType.value = payload.backgroundType;
   if (payload.fxBackgrounds) fxBackgrounds.value = resolveFxConfig(payload.fxBackgrounds);
   if (Array.isArray(payload.adminPageLinks)) adminPageLinks.value = resolveAdminPageLinks(payload.adminPageLinks);
+  if (typeof payload.videoHidden === 'boolean') videoHidden.value = payload.videoHidden;
   if (typeof payload.companionEnabled === 'boolean') companionEnabled.value = payload.companionEnabled;
   if (payload.companionSkin) companionSkin.value = payload.companionSkin;
   if (payload.companionIdleAnim) companionIdleAnim.value = payload.companionIdleAnim;
@@ -159,6 +163,7 @@ export function useSettings() {
     backgroundType,
     fxBackgrounds,
     adminPageLinks,
+    videoHidden,
     companionEnabled,
     companionSkin,
     companionIdleAnim,

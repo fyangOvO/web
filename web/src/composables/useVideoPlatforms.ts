@@ -13,7 +13,8 @@ export type VideoPlatformKey =
   | 'hongguo'
   | 'tiktok'
   | 'renren'
-  | 'tvbox';
+  | 'tvbox'
+  | 'direct';
 
 export type VideoPlatformMode = 'native' | 'embed' | 'external';
 
@@ -128,6 +129,18 @@ export const VIDEO_PLATFORMS: VideoPlatform[] = [
     placeholder: '输入片名生成评论房间',
     searchUrl: () => null,
   },
+  {
+    key: 'direct',
+    label: '片源直连',
+    short: 'MP4',
+    icon: 'play',
+    tone: 'from-emerald-500 to-teal-600',
+    mode: 'native',
+    home: '',
+    hint: '粘贴 MP4 / WebM / HLS(m3u8) 地址，直接在本站播放并发弹幕',
+    placeholder: 'https://example.com/video.mp4',
+    searchUrl: () => null,
+  },
 ];
 
 export const DEFAULT_PLATFORM: VideoPlatformKey = 'peertube';
@@ -154,6 +167,16 @@ export interface ParsedExternalVideo {
   embedUrl: string | null;
   sourceUrl: string;
   author: string;
+}
+
+/** 片源直连只接受 http(s) 直链，杜绝 javascript:/data: 等注入型地址。 */
+export function isDirectVideoUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw.trim());
+    return (u.protocol === 'http:' || u.protocol === 'https:') && !!u.hostname;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -206,6 +229,20 @@ export function parseExternalVideo(key: VideoPlatformKey, raw: string): ParsedEx
       };
     }
     return null;
+  }
+
+  // 片源直连：只接受 http(s) 直链，本站不代理、不解析第三方页面
+  if (key === 'direct') {
+    if (!isDirectVideoUrl(input)) return null;
+    let name = '';
+    try { name = decodeURIComponent(new URL(input).pathname.split('/').pop() || ''); } catch { /* 忽略编码异常 */ }
+    return {
+      videoId: `direct:${hashKey(input)}`,
+      title: (name || '自定义片源').slice(0, 60),
+      embedUrl: null,
+      sourceUrl: input,
+      author: '自定义片源',
+    };
   }
 
   // external 模式：链接原样保留给「前往观看」，ID 用散列稳定化

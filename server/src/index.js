@@ -308,6 +308,8 @@ function serializeSettings(s, includeNavItems = false) {
     fxBackgrounds: sanitizeFxBackgrounds(s.fxBackgrounds),
     // 后台侧栏的前台页面入口
     adminPageLinks: sanitizeAdminPageLinks(s.adminPageLinks),
+    // 视频站入口隐藏开关：隐藏后前台导航/页脚不再出现，直链仍可访问
+    videoHidden: !!s.videoHidden,
     // 看板娘
     companionEnabled: s.companionEnabled !== false,
     companionSkin: s.companionSkin || 'default',
@@ -1638,6 +1640,8 @@ app.put('/api/admin/settings', (req, res) => {
   if (Array.isArray(body.adminPageLinks)) {
     db.settings.adminPageLinks = sanitizeAdminPageLinks(body.adminPageLinks);
   }
+  // 视频入口隐藏：只允许布尔值，默认 false（显示）
+  if (typeof body.videoHidden === 'boolean') db.settings.videoHidden = body.videoHidden;
   // 导航栏
   if (Array.isArray(body.navItems)) {
     db.settings.navItems = body.navItems
