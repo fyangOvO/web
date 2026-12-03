@@ -5,6 +5,7 @@
  */
 
 export const GRADIENT_FROM_OPTIONS = [
+  { value: 'from-[var(--accent-1)]', label: '主题主色' },
   { value: 'from-cyan-500', label: '青色 500' }, { value: 'from-cyan-600', label: '青色 600' }, { value: 'from-cyan-700', label: '青色 700' },
   { value: 'from-sky-500', label: '天蓝 500' }, { value: 'from-sky-600', label: '天蓝 600' }, { value: 'from-sky-700', label: '天蓝 700' },
   { value: 'from-blue-500', label: '蓝色 500' }, { value: 'from-blue-600', label: '蓝色 600' }, { value: 'from-blue-700', label: '蓝色 700' },
@@ -22,6 +23,7 @@ export const GRADIENT_FROM_OPTIONS = [
 ];
 
 export const GRADIENT_VIA_OPTIONS = [
+  { value: 'via-[var(--accent-2)]', label: '主题辅色' },
   { value: 'via-cyan-600', label: '青色 600' }, { value: 'via-cyan-700', label: '青色 700' }, { value: 'via-cyan-800', label: '青色 800' },
   { value: 'via-sky-600', label: '天蓝 600' }, { value: 'via-sky-700', label: '天蓝 700' }, { value: 'via-sky-800', label: '天蓝 800' },
   { value: 'via-blue-600', label: '蓝色 600' }, { value: 'via-blue-700', label: '蓝色 700' }, { value: 'via-blue-800', label: '蓝色 800' },
@@ -39,6 +41,8 @@ export const GRADIENT_VIA_OPTIONS = [
 ];
 
 export const GRADIENT_TO_OPTIONS = [
+  { value: 'to-[var(--accent-2)]', label: '主题辅色' },
+  { value: 'to-[var(--accent-1)]', label: '主题主色' },
   { value: 'to-cyan-700', label: '青色 700' }, { value: 'to-cyan-800', label: '青色 800' }, { value: 'to-cyan-900', label: '青色 900' },
   { value: 'to-sky-700', label: '天蓝 700' }, { value: 'to-sky-800', label: '天蓝 800' }, { value: 'to-sky-900', label: '天蓝 900' },
   { value: 'to-blue-700', label: '蓝色 700' }, { value: 'to-blue-800', label: '蓝色 800' }, { value: 'to-blue-900', label: '蓝色 900' },

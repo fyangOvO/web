@@ -56,7 +56,7 @@ defineProps<{ project: Project }>();
         <span
           v-for="t in project.tech"
           :key="t"
-          class="rounded-md bg-cyan-500/10 px-2 py-1 text-xs font-medium text-cyan-700 dark:text-cyan-400"
+          class="rounded-md bg-[rgb(var(--accent-1-rgb)/0.1)] px-2 py-1 text-xs font-medium text-[rgb(var(--accent-1-rgb))]"
         >
           {{ t }}
         </span>
@@ -66,7 +66,7 @@ defineProps<{ project: Project }>();
           :href="project.demo"
           target="_blank"
           rel="noopener"
-          class="link-underline inline-flex items-center gap-1.5 text-sm font-medium text-cyan-600 dark:text-cyan-400"
+          class="link-underline inline-flex items-center gap-1.5 text-sm font-medium text-[rgb(var(--accent-1-rgb))]"
           @click="project.demo === '#' && $event.preventDefault()"
         >
           <AppIcon name="external" class="size-4" />

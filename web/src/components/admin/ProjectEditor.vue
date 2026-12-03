@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import type { Project } from '../../types';
 import AppIcon from '../ui/AppIcon.vue';
 import { GITHUB_URL } from '../../composables/useSocialLinks';
@@ -9,14 +9,13 @@ import { showToast } from '../../composables/admin/adminToast';
 const props = defineProps<{ project: Project | null }>();
 const emit = defineEmits<{ save: [payload: Partial<Project>]; cancel: [] }>();
 
-/** 沒有上傳封面時的預設底色（改用下拉選擇，不再攤一整排色塊） */
+/** 沒有上傳封面時的預設底色：全部由站點主題色變數派生，不寫死_hex */
 const COVER_PRESETS = [
-  { value: 'linear-gradient(135deg,#0ea5e9,#2563eb)', label: '深海蓝' },
-  { value: 'linear-gradient(135deg,#06b6d4,#0ea5e9)', label: '天空蓝' },
-  { value: 'linear-gradient(135deg,#22c55e,#0ea5e9)', label: '青碧绿' },
-  { value: 'linear-gradient(135deg,#f59e0b,#ef4444)', label: '日落橙' },
-  { value: 'linear-gradient(135deg,#14b8a6,#0ea5e9)', label: '薄荷青' },
-  { value: 'linear-gradient(135deg,#8b5cf6,#3b82f6)', label: '星云紫' },
+  { value: 'linear-gradient(135deg, var(--accent-1), var(--accent-2))', label: '主题渐变' },
+  { value: 'linear-gradient(90deg, var(--accent-1), var(--accent-2))', label: '主题 · 横向' },
+  { value: 'linear-gradient(135deg, var(--accent-2), var(--accent-1))', label: '主题 · 反向' },
+  { value: 'linear-gradient(160deg, rgba(var(--accent-1-rgb), 0.55), rgba(var(--accent-2-rgb), 0.95))', label: '主题 · 柔光' },
+  { value: 'linear-gradient(135deg, rgba(var(--accent-1-rgb), 0.9), rgba(var(--accent-2-rgb), 0.55))', label: '主题 · 薄雾' },
 ];
 
 const ICON_OPTIONS = [
@@ -44,9 +43,17 @@ const form = reactive({
   repo: props.project?.repo ?? GITHUB_URL,
   demo: props.project?.demo ?? '#',
   cover: props.project?.cover ?? '',
-  gradient: props.project?.gradient ?? COVER_PRESETS[1].value,
+  gradient: props.project?.gradient ?? COVER_PRESETS[0].value,
   icon: props.project?.icon ?? 'code',
   featured: props.project?.featured ?? false,
+});
+
+/** 舊專案可能存著寫死色值的漸層；保留為「当前值」選項，不被下拉清空 */
+const gradientOptions = computed(() => {
+  if (form.gradient && !COVER_PRESETS.some((g) => g.value === form.gradient)) {
+    return [{ value: form.gradient, label: '当前值（自定义）' }, ...COVER_PRESETS];
+  }
+  return COVER_PRESETS;
 });
 
 const coverUploading = ref(false);
@@ -103,7 +110,7 @@ function save() {
     >
       <div class="flex items-center justify-between border-b border-slate-200/70 pb-4 dark:border-slate-700/60">
         <h2 class="flex items-center gap-2 text-lg font-bold">
-          <AppIcon :name="project ? 'pen' : 'plus'" class="size-5 text-cyan-600 dark:text-cyan-400" />
+          <AppIcon :name="project ? 'pen' : 'plus'" class="size-5 text-[rgb(var(--accent-1-rgb))]" />
           {{ project ? '编辑项目' : '新增项目' }}
         </h2>
         <button
@@ -124,7 +131,7 @@ function save() {
             type="text"
             maxlength="60"
             placeholder="项目名称"
-            class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+            class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-[rgb(var(--accent-1-rgb))] dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
           />
         </div>
 
@@ -135,7 +142,7 @@ function save() {
             rows="3"
             maxlength="300"
             placeholder="一句话介绍项目"
-            class="w-full resize-y rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+            class="w-full resize-y rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-[rgb(var(--accent-1-rgb))] dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
           />
         </div>
 
@@ -146,7 +153,7 @@ function save() {
               v-model="form.techText"
               type="text"
               placeholder="Vue 3, TypeScript"
-              class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+              class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-[rgb(var(--accent-1-rgb))] dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
             />
           </div>
           <div>
@@ -155,7 +162,7 @@ function save() {
               v-model="form.tagsText"
               type="text"
               placeholder="全栈, 开源"
-              class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+              class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-[rgb(var(--accent-1-rgb))] dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
             />
           </div>
         </div>
@@ -166,7 +173,7 @@ function save() {
             <input
               v-model="form.repo"
               type="url"
-              class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+              class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-[rgb(var(--accent-1-rgb))] dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
             />
           </div>
           <div>
@@ -174,7 +181,7 @@ function save() {
             <input
               v-model="form.demo"
               type="url"
-              class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+              class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-[rgb(var(--accent-1-rgb))] dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
             />
           </div>
         </div>
@@ -231,7 +238,7 @@ function save() {
             <div>
               <label class="mb-1.5 block text-xs text-slate-500">无图片时的底色</label>
               <select v-model="form.gradient" class="ui-field">
-                <option v-for="g in COVER_PRESETS" :key="g.value" :value="g.value">{{ g.label }}</option>
+                <option v-for="g in gradientOptions" :key="g.value" :value="g.value">{{ g.label }}</option>
               </select>
             </div>
             <div>
@@ -244,7 +251,7 @@ function save() {
         </div>
 
         <label class="flex cursor-pointer items-center gap-3 text-sm">
-          <input v-model="form.featured" type="checkbox" class="size-4 accent-cyan-500" />
+          <input v-model="form.featured" type="checkbox" class="size-4 accent-[rgb(var(--accent-1-rgb))]" />
           <span>设为精选项目（显示在首页）</span>
         </label>
       </div>

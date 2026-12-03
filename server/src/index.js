@@ -1827,7 +1827,7 @@ function sanitizeProject(input, existing) {
         const raw = String(input.cover !== undefined ? input.cover : base.cover || '').trim().slice(0, 500);
         return /^(https?:\/\/|\/api\/uploads\/|\/uploads\/)/i.test(raw) ? raw : '';
       })(),
-      gradient: String(input.gradient || base.gradient || 'linear-gradient(135deg,#06b6d4,#3b82f6)'),
+      gradient: String(input.gradient || base.gradient || 'linear-gradient(135deg, var(--accent-1), var(--accent-2))'),
       icon: String(input.icon || base.icon || 'code'),
     },
   };
