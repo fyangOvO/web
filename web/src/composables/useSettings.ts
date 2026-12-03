@@ -15,6 +15,8 @@ const fancyButtons = ref(false);
 const showCarousel = ref(true);
 const carouselPaginate = ref(true);
 const carouselInterval = ref(5000);
+/** 輪播左上角分類標籤總開關（後台可統一關閉，單張仍可單獨覆蓋） */
+const carouselShowKind = ref(true);
 const clickEffectEnabled = ref(true);
 const clickEffect = ref<SiteSettings['clickEffect']>('hearts');
 const customClickImage = ref('');
@@ -60,6 +62,7 @@ async function fetchSettings() {
     showCarousel.value = data.showCarousel;
     carouselPaginate.value = data.carouselPaginate ?? true;
     carouselInterval.value = data.carouselInterval ?? 5000;
+    carouselShowKind.value = data.carouselShowKind !== false;
     clickEffectEnabled.value = data.clickEffectEnabled !== false;
     clickEffect.value = data.clickEffect || 'hearts';
     customClickImage.value = data.customClickImage || '';
@@ -106,6 +109,7 @@ async function updateSettings(payload: Partial<SiteSettings>) {
   if (typeof payload.showCarousel === 'boolean') showCarousel.value = payload.showCarousel;
   if (typeof payload.carouselPaginate === 'boolean') carouselPaginate.value = payload.carouselPaginate;
   if (typeof payload.carouselInterval === 'number') carouselInterval.value = payload.carouselInterval;
+  if (typeof payload.carouselShowKind === 'boolean') carouselShowKind.value = payload.carouselShowKind;
   if (typeof payload.clickEffectEnabled === 'boolean') clickEffectEnabled.value = payload.clickEffectEnabled;
   if (payload.clickEffect) clickEffect.value = payload.clickEffect;
   if (typeof payload.customClickImage === 'string') customClickImage.value = payload.customClickImage;
@@ -153,6 +157,7 @@ export function useSettings() {
     showCarousel,
     carouselPaginate,
     carouselInterval,
+    carouselShowKind,
     clickEffectEnabled,
     clickEffect,
     customClickImage,

@@ -150,6 +150,7 @@ export function useAdminSettings() {
     showCarousel,
     carouselPaginate,
     carouselInterval,
+    carouselShowKind,
     clickEffectEnabled,
     clickEffect,
     customClickImage,
@@ -383,12 +384,13 @@ export function useAdminSettings() {
   }
 
   async function toggleSetting(
-    key: 'fancyButtons' | 'showCarousel' | 'carouselPaginate' | 'musicEnabled',
+    key: 'fancyButtons' | 'showCarousel' | 'carouselPaginate' | 'carouselShowKind' | 'musicEnabled',
   ) {
     const map: Record<string, boolean> = {
       fancyButtons: fancyButtons.value,
       showCarousel: showCarousel.value,
       carouselPaginate: carouselPaginate.value,
+      carouselShowKind: carouselShowKind.value,
       musicEnabled: musicEnabled.value,
     };
     const value = !map[key];
@@ -653,6 +655,7 @@ export function useAdminSettings() {
     showCarousel,
     carouselPaginate,
     carouselInterval,
+    carouselShowKind,
     clickEffectEnabled,
     clickEffect,
     customClickImage,

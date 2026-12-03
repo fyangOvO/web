@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07283a"/>
+      <stop offset="0.55" stop-color="#0b1c33"/>
+      <stop offset="1" stop-color="#11132a"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#06b6d4" stop-opacity="0"/>
+      <stop offset="0.45" stop-color="#06b6d4" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ribbon2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3b82f6" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#22d3ee" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#3b82f6" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="80" height="80" patternUnits="userSpaceOnUse">
+      <path d="M80 0H0V80" fill="none" stroke="#ffffff" stroke-opacity="0.045" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+  <circle cx="1180" cy="240" r="420" fill="url(#glow)"/>
+  <circle cx="260" cy="720" r="320" fill="url(#glow)" opacity="0.6"/>
+
+  <path d="M-120 610C220 380 430 690 760 430S1240 250 1740 470" fill="none" stroke="url(#ribbon)" stroke-width="90" stroke-linecap="round" opacity="0.55"/>
+  <path d="M-120 740C260 540 520 820 860 560S1320 400 1740 600" fill="none" stroke="url(#ribbon2)" stroke-width="42" stroke-linecap="round" opacity="0.7"/>
+  <path d="M-120 300C260 120 520 420 860 190S1320 60 1740 240" fill="none" stroke="url(#ribbon2)" stroke-width="24" stroke-linecap="round" opacity="0.35"/>
+
+  <g fill="none" stroke="#a5f3fc" stroke-opacity="0.28" stroke-width="2">
+    <circle cx="1260" cy="300" r="130"/>
+    <circle cx="1260" cy="300" r="190"/>
+    <circle cx="1260" cy="300" r="250"/>
+  </g>
+  <g fill="#e0f2fe" opacity="0.5">
+    <circle cx="1040" cy="180" r="3"/>
+    <circle cx="1420" cy="180" r="2"/>
+    <circle cx="1320" cy="520" r="2.5"/>
+    <circle cx="820" cy="120" r="2"/>
+    <circle cx="560" cy="300" r="2"/>
+  </g>
+
+  <text x="1480" y="820" text-anchor="end" font-family="system-ui, sans-serif" font-size="26" letter-spacing="8" fill="#e0f2fe" opacity="0.28">LIUXU · SUN</text>
+  <text x="1480" y="856" text-anchor="end" font-family="system-ui, sans-serif" font-size="14" letter-spacing="4" fill="#e0f2fe" opacity="0.18">FEATURED</text>
+</svg>

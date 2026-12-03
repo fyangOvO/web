@@ -1,9 +1,18 @@
 <script lang="ts">
-import { defineComponent } from 'vue';
+import { computed, defineComponent, watch } from 'vue';
 import AppIcon from '../../components/ui/AppIcon.vue';
 import ToggleSwitch from '../../components/ui/ToggleSwitch.vue';
 import { useAdminBanners } from '../../composables/admin/useAdminBanners';
 import { useAdminSettings } from '../../composables/admin/useAdminSettings';
+import { useBannerImageFallback } from '../../composables/useBannerImage';
+import { BANNER_KIND_OPTIONS } from '../../composables/useBannerKinds';
+import {
+  GRADIENT_FROM_OPTIONS,
+  GRADIENT_VIA_OPTIONS,
+  GRADIENT_TO_OPTIONS,
+  parseBannerGradient,
+  composeBannerGradient,
+} from '../../composables/useBannerGradients';
 
 /** 后台独立页面：banners，轮播 CRUD + 首页轮播全局配置。 */
 export default defineComponent({
@@ -12,7 +21,56 @@ export default defineComponent({
   setup() {
     const banners = useAdminBanners();
     const settings = useAdminSettings();
+    const imageFallback = useBannerImageFallback();
+    watch(() => banners.bannerForm.value.image, () => imageFallback.reset('form'));
+
+    // 渐层背景：三段下拉选，仍写回原本的 gradient 字段
+    const gradientParts = computed(() =>
+      parseBannerGradient(String(banners.bannerForm.value.gradient || '')),
+    );
+    function optionsWithCurrent(base: { value: string; label: string }[], current: string) {
+      if (current && !base.some((o) => o.value === current)) {
+        return [{ value: current, label: `当前值：${current}` }, ...base];
+      }
+      return base;
+    }
+    const gradientFromOptions = computed(() =>
+      optionsWithCurrent(GRADIENT_FROM_OPTIONS, gradientParts.value.from),
+    );
+    const gradientViaOptions = computed(() =>
+      optionsWithCurrent(GRADIENT_VIA_OPTIONS, gradientParts.value.via),
+    );
+    const gradientToOptions = computed(() =>
+      optionsWithCurrent(GRADIENT_TO_OPTIONS, gradientParts.value.to),
+    );
+    function setGradientPart(part: 'from' | 'via' | 'to', value: string) {
+      banners.bannerForm.value.gradient = composeBannerGradient({
+        ...gradientParts.value,
+        [part]: value,
+      });
+    }
+    const gradientFrom = computed({
+      get: () => gradientParts.value.from,
+      set: (v: string) => setGradientPart('from', v),
+    });
+    const gradientVia = computed({
+      get: () => gradientParts.value.via,
+      set: (v: string) => setGradientPart('via', v),
+    });
+    const gradientTo = computed({
+      get: () => gradientParts.value.to,
+      set: (v: string) => setGradientPart('to', v),
+    });
+
     return {
+      gradientFrom,
+      gradientVia,
+      gradientTo,
+      gradientFromOptions,
+      gradientViaOptions,
+      gradientToOptions,
+      resolveBannerImage: imageFallback.resolve,
+      markBannerFailed: imageFallback.markFailed,
       banners: banners.banners,
       bannerFormOpen: banners.bannerFormOpen,
       bannerEditingId: banners.bannerEditingId,
@@ -31,7 +89,9 @@ export default defineComponent({
       showCarousel: settings.showCarousel,
       carouselPaginate: settings.carouselPaginate,
       carouselInterval: settings.carouselInterval,
+      carouselShowKind: settings.carouselShowKind,
       updateSettings: settings.updateSettings,
+      kindOptions: BANNER_KIND_OPTIONS,
       AppIcon,
       ToggleSwitch,
     };
@@ -71,6 +131,20 @@ export default defineComponent({
                 :model-value="carouselPaginate"
                 :disabled="settingsSaving"
                 @update:model-value="toggleSetting('carouselPaginate')"
+              />
+            </div>
+
+            <div class="border-t border-slate-200 dark:border-slate-700" />
+
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="font-medium text-sm">分类标签显示</p>
+                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">关闭后所有轮播都不显示左上角「博客/小说/…」标签；单张轮播也可在编辑里单独关闭</p>
+              </div>
+              <ToggleSwitch
+                :model-value="carouselShowKind"
+                :disabled="settingsSaving"
+                @update:model-value="toggleSetting('carouselShowKind')"
               />
             </div>
 
@@ -129,15 +203,10 @@ export default defineComponent({
             <!-- 预览图 -->
             <div class="relative h-40 w-full overflow-hidden bg-slate-200 dark:bg-slate-800">
               <img
-                v-if="b.image"
-                :src="b.image"
+                :src="resolveBannerImage(b.id, b.image)"
                 :alt="b.title"
                 class="h-full w-full object-cover"
-              />
-              <div
-                v-else
-                class="h-full w-full"
-                :class="`bg-gradient-to-br ${b.gradient}`"
+                @error="markBannerFailed(b.id)"
               />
               <div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
 
@@ -238,11 +307,13 @@ export default defineComponent({
                       v-model="bannerForm.kind"
                       class="ui-field"
                     >
-                      <option value="blog">博客</option>
-                      <option value="essay">随笔</option>
-                      <option value="note">图文</option>
-                      <option value="project">项目</option>
-                      <option value="custom">推荐</option>
+                      <option
+                        v-for="opt in kindOptions"
+                        :key="opt.value"
+                        :value="opt.value"
+                      >
+                        {{ opt.label }}
+                      </option>
                     </select>
                   </div>
                 </div>
@@ -298,11 +369,11 @@ export default defineComponent({
                   <div class="flex items-center gap-3">
                     <div class="grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-300 bg-slate-50 dark:border-slate-600 dark:bg-slate-800">
                       <img
-                        v-if="bannerForm.image"
-                        :src="bannerForm.image"
+                        :src="resolveBannerImage('form', bannerForm.image)"
                         class="h-full w-full object-cover"
+                        alt="轮播图预览"
+                        @error="markBannerFailed('form')"
                       />
-                      <span v-else class="text-xs text-slate-400">无图</span>
                     </div>
                     <div class="flex-1">
                       <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700">
@@ -360,13 +431,45 @@ export default defineComponent({
 
                 <div>
                   <label class="mb-1 block text-xs text-slate-500">渐变背景（无图片和视频时显示）</label>
-                  <input
-                    v-model="bannerForm.gradient"
-                    type="text"
-                    maxlength="100"
-                    placeholder="from-cyan-700 via-sky-800 to-blue-900"
-                    class="ui-field"
-                  />
+                  <div class="grid gap-3 sm:grid-cols-3">
+                    <div>
+                      <label class="mb-1 block text-[11px] text-slate-400">起始色</label>
+                      <select v-model="gradientFrom" class="ui-field">
+                        <option
+                          v-for="opt in gradientFromOptions"
+                          :key="opt.value"
+                          :value="opt.value"
+                        >
+                          {{ opt.label }}
+                        </option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="mb-1 block text-[11px] text-slate-400">过渡色</label>
+                      <select v-model="gradientVia" class="ui-field">
+                        <option
+                          v-for="opt in gradientViaOptions"
+                          :key="opt.value"
+                          :value="opt.value"
+                        >
+                          {{ opt.label }}
+                        </option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="mb-1 block text-[11px] text-slate-400">结束色</label>
+                      <select v-model="gradientTo" class="ui-field">
+                        <option
+                          v-for="opt in gradientToOptions"
+                          :key="opt.value"
+                          :value="opt.value"
+                        >
+                          {{ opt.label }}
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+                  <p class="mt-1 text-xs text-slate-400">当前：{{ bannerForm.gradient }}</p>
                 </div>
               </div>
 

@@ -310,6 +310,7 @@ function serializeSettings(s, includeNavItems = false) {
     showCarousel: s.showCarousel !== false,
     carouselPaginate: s.carouselPaginate !== false,
     carouselInterval: s.carouselInterval || 5000,
+    carouselShowKind: s.carouselShowKind !== false,
     clickEffectEnabled: s.clickEffectEnabled !== false,
     clickEffect: s.clickEffect || 'hearts',
     customClickImage: s.customClickImage || '',
@@ -1597,6 +1598,7 @@ app.put('/api/admin/settings', (req, res) => {
   if (typeof body.showCarousel === 'boolean') db.settings.showCarousel = body.showCarousel;
   if (typeof body.carouselPaginate === 'boolean') db.settings.carouselPaginate = body.carouselPaginate;
   if (typeof body.carouselInterval === 'number') db.settings.carouselInterval = Math.max(2000, Math.min(15000, body.carouselInterval));
+  if (typeof body.carouselShowKind === 'boolean') db.settings.carouselShowKind = body.carouselShowKind;
   // 点击页面效果总开关
   if (typeof body.clickEffectEnabled === 'boolean') db.settings.clickEffectEnabled = body.clickEffectEnabled;
   if (typeof body.clickEffect === 'string' && ['hearts', 'burst', 'sparkle', 'firework', 'petal', 'confetti', 'ripple', 'custom'].includes(body.clickEffect)) {
@@ -1916,6 +1918,13 @@ app.delete('/api/admin/friend-links/:id', (req, res) => {
 
 /* ---------- 轮播图管理 ---------- */
 
+/** 轮播分类标签白名单，与前端 useBannerKinds.ts 保持一致 */
+const VALID_BANNER_KINDS = new Set([
+  'blog', 'essay', 'note', 'project', 'custom',
+  'novel', 'video', 'music', 'album', 'photo',
+  'tech', 'code', 'life', 'travel', 'food', 'read', 'about', 'link',
+]);
+
 function sanitizeBanner(input, existing) {
   const base = existing || {};
   // 标题允许为空（纯图片/视频轮播不需要文字）。空时降级到 ' '，方便后续 trim/slice。
@@ -1938,7 +1947,7 @@ function sanitizeBanner(input, existing) {
       to: String(input.to !== undefined ? input.to : base.to || '/').slice(0, 200),
       image: String(input.image !== undefined ? input.image : base.image || '').slice(0, 500),
       gradient: String(input.gradient !== undefined ? input.gradient : base.gradient || 'from-cyan-700 via-sky-800 to-blue-900').slice(0, 100),
-      kind: ['blog', 'note', 'project', 'essay', 'custom'].includes(input.kind) ? input.kind : (base.kind || 'custom'),
+      kind: VALID_BANNER_KINDS.has(input.kind) ? input.kind : (VALID_BANNER_KINDS.has(base.kind) ? base.kind : 'custom'),
       sort: num(input.sort !== undefined ? input.sort : base.sort, 0, 0, 999),
       visible: input.visible !== undefined ? Boolean(input.visible) : Boolean(base.visible !== false),
 

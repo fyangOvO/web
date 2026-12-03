@@ -4,6 +4,8 @@ import { Swiper, SwiperSlide } from 'swiper/vue';
 import { Autoplay, EffectFade } from 'swiper/modules';
 import AppIcon from '../ui/AppIcon.vue';
 import { useSettings } from '../../composables/useSettings';
+import { useBannerImageFallback } from '../../composables/useBannerImage';
+import { bannerKindLabel } from '../../composables/useBannerKinds';
 
 import 'swiper/css';
 import 'swiper/css/effect-fade';
@@ -43,7 +45,8 @@ interface Banner {
   textOffsetY: number;
 }
 
-const { carouselPaginate, carouselInterval } = useSettings();
+const { carouselPaginate, carouselInterval, carouselShowKind } = useSettings();
+const { markFailed: markBannerFailed, resolve: resolveBannerImage } = useBannerImageFallback();
 
 const banners = ref<Banner[]>([]);
 const loading = ref(true);
@@ -141,18 +144,6 @@ function scrollDown() {
   window.scrollTo({ top: window.innerHeight, behavior: 'smooth' });
 }
 
-/** 獲取 kind 對應的標籤文字 */
-function kindLabel(kind: string) {
-  const map: Record<string, string> = {
-    blog: '博客',
-    essay: '随笔',
-    note: '图文',
-    project: '项目',
-    custom: '推荐',
-  };
-  return map[kind] || '推荐';
-}
-
 onMounted(async () => {
   try {
     const r = await fetch('/api/banners');
@@ -211,13 +202,14 @@ onUnmounted(() => document.removeEventListener('visibilitychange', onVisibilityC
             preload="metadata"
             class="absolute inset-0 h-full w-full object-cover opacity-70"
           />
-          <!-- 圖片背景：gif/webp anim 透過 img 自動播放 -->
+          <!-- 圖片背景：缺圖或地址失效時自動使用主題 SVG 兜底 -->
           <img
-            v-else-if="b.image"
-            :src="b.image"
+            v-else
+            :src="resolveBannerImage(b.id, b.image)"
             :alt="b.title"
             loading="eager"
             class="absolute inset-0 h-full w-full object-cover opacity-70"
+            @error="markBannerFailed(b.id)"
           />
           <!-- 漸變遮罩 -->
           <div
@@ -239,10 +231,10 @@ onUnmounted(() => document.removeEventListener('visibilitychange', onVisibilityC
               :style="bannerTextStyle(b)"
             >
               <span
-                v-if="b.showTitle && b.showKind !== false && b.kind"
+                v-if="b.showTitle && carouselShowKind && b.showKind !== false && b.kind"
                 class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold backdrop-blur-md"
               >
-                {{ kindLabel(b.kind) }}
+                {{ bannerKindLabel(b.kind) }}
               </span>
               <h2
                 v-if="b.showTitle && b.title"

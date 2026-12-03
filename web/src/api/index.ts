@@ -289,6 +289,8 @@ export interface SiteSettings {
   showCarousel: boolean;
   carouselPaginate: boolean;
   carouselInterval: number;
+  /** 輪播左上角分類標籤總開關（false 時全部輪播都不顯示分類標籤） */
+  carouselShowKind: boolean;
   /** 点击页面效果总开关（false 时前台完全不挂载粒子层） */
   clickEffectEnabled: boolean;
   clickEffect: 'hearts' | 'burst' | 'sparkle' | 'firework' | 'petal' | 'confetti' | 'ripple' | 'custom';
