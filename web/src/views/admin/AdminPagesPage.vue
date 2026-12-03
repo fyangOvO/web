@@ -51,6 +51,50 @@ export default defineComponent({
       的页面登记表里补一条，它会自动出现在这里；勾选启用后点保存即可直达该路由。
     </p>
 
+    <!-- 顶部「常用」概览卡配置 -->
+    <div class="glass mb-4 rounded-2xl p-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">顶部常用入口</h3>
+          <p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            勾选后台首页顶部的概览卡，最多 8 个；全部取消则顶部不显示卡片。
+          </p>
+        </div>
+        <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500 dark:bg-slate-700 dark:text-slate-300">
+          {{ adminQuickLinksForm.length }} / 8
+        </span>
+      </div>
+      <div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <label
+          v-for="item in ADMIN_QUICK_LINKS"
+          :key="item.key"
+          class="flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm transition-colors"
+          :class="adminQuickLinksForm.includes(item.key)
+            ? 'border-cyan-400/70 bg-cyan-500/8 text-slate-800 dark:text-slate-100'
+            : 'border-slate-200 bg-white/60 text-slate-500 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400'"
+        >
+          <input
+            type="checkbox"
+            class="size-3.5 accent-cyan-500"
+            :checked="adminQuickLinksForm.includes(item.key)"
+            @change="toggleAdminQuickLink(item.key)"
+          />
+          <AppIcon :name="item.icon" class="size-4 shrink-0" />
+          <span class="flex-1">{{ item.label }}</span>
+        </label>
+      </div>
+      <div class="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-700">
+        <button type="button" class="btn-ghost ui-btn--sm" @click="resetAdminQuickLinks">
+          <AppIcon name="refresh-cw" class="size-3.5" />
+          还原默认
+        </button>
+        <button type="button" class="btn-primary ui-btn--sm" :disabled="adminQuickLinksSaving" @click="saveAdminQuickLinks">
+          <AppIcon name="check" class="size-3.5" />
+          {{ adminQuickLinksSaving ? '保存中…' : '保存常用入口' }}
+        </button>
+      </div>
+    </div>
+
     <!-- 隐藏口子：视频站入口整体隐藏，但直链 /video 始终可访问 -->
     <div class="glass mb-4 rounded-2xl p-5">
       <div class="flex flex-wrap items-center justify-between gap-3">

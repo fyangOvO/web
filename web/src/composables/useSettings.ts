@@ -2,6 +2,7 @@ import { ref } from 'vue';
 import { getSettings, adminUpdateSettings, type SiteSettings, type AlbumLayout, type AdminPageLink } from '../api';
 import { DEFAULT_FX_BACKGROUNDS, resolveFxConfig, type FxBackgroundsConfig } from './useBackgroundTemplates';
 import { resolveAdminPageLinks } from './useAdminPageLinks';
+import { DEFAULT_ADMIN_QUICK_LINKS, resolveAdminQuickLinks } from './admin/useAdminQuickLinks';
 
 /** 相冊版面配置默認值（與後端 DEFAULT_ALBUM_LAYOUT 保持一致） */
 export const DEFAULT_ALBUM_LAYOUT: AlbumLayout = {
@@ -31,6 +32,8 @@ const backgroundType = ref('aurora');
 const fxBackgrounds = ref<FxBackgroundsConfig>({ ...DEFAULT_FX_BACKGROUNDS, enabled: [...DEFAULT_FX_BACKGROUNDS.enabled] });
 // 后台侧栏的前台页面入口（登记表里新增的页面会自动补齐）
 const adminPageLinks = ref<AdminPageLink[]>(resolveAdminPageLinks());
+// 后台顶部「常用」概览卡（可配置，允许空数组）
+const adminQuickLinks = ref<string[]>(resolveAdminQuickLinks(DEFAULT_ADMIN_QUICK_LINKS));
 // 视频站入口隐藏开关：隐藏后各处导航不展示，直链仍可访问（口子）
 const videoHidden = ref(false);
 // 看板娘
@@ -73,6 +76,7 @@ async function fetchSettings() {
     backgroundType.value = data.backgroundType || 'aurora';
     fxBackgrounds.value = resolveFxConfig(data.fxBackgrounds);
     adminPageLinks.value = resolveAdminPageLinks(data.adminPageLinks);
+    adminQuickLinks.value = resolveAdminQuickLinks(data.adminQuickLinks);
     videoHidden.value = data.videoHidden === true;
     companionEnabled.value = data.companionEnabled !== false;
     companionSkin.value = data.companionSkin || 'default';
@@ -121,6 +125,7 @@ async function updateSettings(payload: Partial<SiteSettings>) {
   if (payload.backgroundType) backgroundType.value = payload.backgroundType;
   if (payload.fxBackgrounds) fxBackgrounds.value = resolveFxConfig(payload.fxBackgrounds);
   if (Array.isArray(payload.adminPageLinks)) adminPageLinks.value = resolveAdminPageLinks(payload.adminPageLinks);
+  if (Array.isArray(payload.adminQuickLinks)) adminQuickLinks.value = resolveAdminQuickLinks(payload.adminQuickLinks);
   if (typeof payload.videoHidden === 'boolean') videoHidden.value = payload.videoHidden;
   if (typeof payload.companionEnabled === 'boolean') companionEnabled.value = payload.companionEnabled;
   if (payload.companionSkin) companionSkin.value = payload.companionSkin;
@@ -163,6 +168,7 @@ export function useSettings() {
     backgroundType,
     fxBackgrounds,
     adminPageLinks,
+    adminQuickLinks,
     videoHidden,
     companionEnabled,
     companionSkin,

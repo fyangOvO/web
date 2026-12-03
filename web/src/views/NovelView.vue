@@ -121,6 +121,16 @@ onMounted(async () => {
           搜索
         </button>
       </form>
+
+      <div class="mt-4 flex justify-center">
+        <RouterLink to="/novel/shelf" class="btn-ghost inline-flex items-center gap-2">
+          <AppIcon name="book" class="size-4" />
+          我的书架
+          <span v-if="shelf.length" class="rounded-full bg-[rgb(var(--accent-1-rgb))] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+            {{ shelf.length }}
+          </span>
+        </RouterLink>
+      </div>
     </section>
 
     <!-- 分类胶囊 -->
@@ -185,9 +195,13 @@ onMounted(async () => {
 
     <!-- 书架入口 -->
     <section v-if="shelf.length" v-reveal class="glass mt-10 rounded-2xl p-5">
-      <h2 class="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
+      <h2 class="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
         <AppIcon name="book" class="size-4 text-[rgb(var(--accent-1-rgb))]" />
         我的书架 <span class="text-xs font-normal text-slate-400">{{ shelf.length }} 本</span>
+        <RouterLink to="/novel/shelf" class="ml-auto inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--accent-1-rgb))] hover:underline">
+          查看全部
+          <AppIcon name="chevron-right" class="size-3.5" />
+        </RouterLink>
       </h2>
       <div class="flex flex-wrap gap-2">
         <button

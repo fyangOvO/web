@@ -283,6 +283,25 @@ function sanitizeAdminPageLinks(raw) {
   }).filter(Boolean);
 }
 
+/** 后台顶部「常用」概览卡。只允许有统计数据的模块 key，最多 8 个，允许空数组表示全部隐藏。 */
+const VALID_ADMIN_QUICK_LINKS = [
+  'posts', 'projects', 'notes', 'messages', 'comments',
+  'friendlinks', 'contacts', 'plans', 'banners', 'album',
+];
+const DEFAULT_ADMIN_QUICK_LINKS = ['posts', 'projects', 'notes', 'messages'];
+function sanitizeAdminQuickLinks(raw) {
+  if (!Array.isArray(raw)) return [...DEFAULT_ADMIN_QUICK_LINKS];
+  const seen = new Set();
+  const out = [];
+  for (const key of raw) {
+    if (typeof key !== 'string' || !VALID_ADMIN_QUICK_LINKS.includes(key) || seen.has(key)) continue;
+    if (out.length >= 8) break;
+    seen.add(key);
+    out.push(key);
+  }
+  return out;
+}
+
 /** 站点设置序列化：公开接口与后台接口共用，避免字段定义漂移。
  * includeNavItems 为 true 时额外输出 navItems（仅公开接口需要）。 */
 function serializeSettings(s, includeNavItems = false) {
@@ -309,6 +328,8 @@ function serializeSettings(s, includeNavItems = false) {
     fxBackgrounds: sanitizeFxBackgrounds(s.fxBackgrounds),
     // 后台侧栏的前台页面入口
     adminPageLinks: sanitizeAdminPageLinks(s.adminPageLinks),
+    // 后台顶部「常用」概览卡
+    adminQuickLinks: sanitizeAdminQuickLinks(s.adminQuickLinks),
     // 视频站入口隐藏开关：隐藏后前台导航/页脚不再出现，直链仍可访问
     videoHidden: !!s.videoHidden,
     // 看板娘
@@ -1672,6 +1693,9 @@ app.put('/api/admin/settings', (req, res) => {
   // 后台侧栏的前台页面入口
   if (Array.isArray(body.adminPageLinks)) {
     db.settings.adminPageLinks = sanitizeAdminPageLinks(body.adminPageLinks);
+  }
+  if (Array.isArray(body.adminQuickLinks)) {
+    db.settings.adminQuickLinks = sanitizeAdminQuickLinks(body.adminQuickLinks);
   }
   // 视频入口隐藏：只允许布尔值，默认 false（显示）
   if (typeof body.videoHidden === 'boolean') db.settings.videoHidden = body.videoHidden;

@@ -31,6 +31,7 @@ const nav = computed(() => {
     { to: "/fx", label: "炫酷首页" },
     { to: "/video", label: "视频研究所" },
     { to: "/novel", label: "小说阅读室" },
+    { to: "/novel/shelf", label: "我的书架" },
   ];
   return videoHidden.value ? items.filter((item) => item.to !== '/video') : items;
 });

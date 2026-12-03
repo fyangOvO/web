@@ -9,6 +9,7 @@ export const ADMIN_PAGE_CATALOG: Omit<AdminPageLink, 'enabled'>[] = [
   { key: 'fx', label: '炫酷首页', icon: 'sparkle', path: '/fx' },
   { key: 'video', label: '视频研究所', icon: 'play', path: '/video' },
   { key: 'novel', label: '小说阅读室', icon: 'book', path: '/novel' },
+  { key: 'novel-shelf', label: '我的书架', icon: 'book', path: '/novel/shelf' },
   { key: 'about', label: '关于我', icon: 'user', path: '/about' },
   { key: 'projects', label: '项目作品', icon: 'layers', path: '/projects' },
   { key: 'blog', label: '博客文章', icon: 'book', path: '/blog' },
@@ -30,7 +31,7 @@ export const ADMIN_LINK_ICONS = [
 ];
 
 /** 首次使用就带新页面入口，老配置里没有的页面会自动补上。 */
-const DEFAULT_ENABLED_KEYS = new Set(['fx', 'video']);
+const DEFAULT_ENABLED_KEYS = new Set(['fx', 'video', 'novel', 'novel-shelf']);
 
 export function isDefaultEnabledPage(key: string): boolean {
   return DEFAULT_ENABLED_KEYS.has(key);

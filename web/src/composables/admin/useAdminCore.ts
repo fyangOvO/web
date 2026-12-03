@@ -2,14 +2,21 @@ import { computed, onMounted, onUnmounted, ref, watch, type WatchStopHandle } fr
 import { adminLogin, adminMe, adminLogout, adminChangePassword, setAdminToken } from '../../api';
 import { router } from '../../router';
 import { showToast } from './adminToast';
+import { useSettings } from '../useSettings';
+import { ADMIN_QUICK_LINKS } from './useAdminQuickLinks';
 import {
+  albumCategories,
+  banners,
+  comments,
   contacts,
   errMsg,
+  friendLinks,
   is401,
   loadAll,
   loadProfile,
   messages,
   notes,
+  planItems,
   posts,
   projects,
 } from './useAdminData';
@@ -115,12 +122,13 @@ const TAB_GROUPS: TabGroup[] = [
 const TABS: TabItem[] = TAB_GROUPS.flatMap((g) => g.items);
 
 /** 展开分组（受控，点击组头折叠/展开） */
+/** 默认全部折叠；只有用户点开分组或点导航项时才展开对应分组 */
 const expandedGroups = ref<Record<string, boolean>>({
-  content: true,
-  interact: true,
-  site: true,
-  visual: true,
-  'frontend-pages': true,
+  content: false,
+  interact: false,
+  site: false,
+  visual: false,
+  'frontend-pages': false,
 });
 
 /** 左栏是否收起（整体折叠，让内容区占满宽度） */
@@ -165,19 +173,33 @@ const currentGroup = computed(
 );
 const currentTabMeta = computed(() => TABS.find((t) => t.key === tab.value) ?? TABS[0]);
 
-/** 顶部概览：一眼看到各模块体量，点击直达对应路由 */
-const overviewCards = computed(() => [
-  { key: 'posts' as Tab, label: '文章', value: posts.value.length, icon: 'book', tone: 'cyan' },
-  { key: 'projects' as Tab, label: '项目', value: projects.value.length, icon: 'layers', tone: 'violet' },
-  { key: 'notes' as Tab, label: '图文', value: notes.value.length, icon: 'camera', tone: 'amber' },
-  {
-    key: 'messages' as Tab,
-    label: '留言',
-    value: messages.value.length + contacts.value.filter((c) => !c.read).length,
-    icon: 'message',
-    tone: 'emerald',
-  },
-]);
+/** 顶部概览：显示在后台「常用入口」里配置的模块，点击直达对应路由 */
+const OVERVIEW_COUNTS: Record<string, () => number> = {
+  posts: () => posts.value.length,
+  projects: () => projects.value.length,
+  notes: () => notes.value.length,
+  messages: () => messages.value.length + contacts.value.filter((c) => !c.read).length,
+  comments: () => comments.value.length,
+  friendlinks: () => friendLinks.value.length,
+  contacts: () => contacts.value.length,
+  plans: () => planItems.value.length,
+  banners: () => banners.value.length,
+  album: () => albumCategories.value.length,
+};
+
+const overviewCards = computed(() => {
+  const { adminQuickLinks } = useSettings();
+  return adminQuickLinks.value
+    .map((key) => ADMIN_QUICK_LINKS.find((item) => item.key === key))
+    .filter((item): item is (typeof ADMIN_QUICK_LINKS)[number] => !!item)
+    .map((item) => ({
+      key: item.key as Tab,
+      label: item.label,
+      value: (OVERVIEW_COUNTS[item.key] || (() => 0))(),
+      icon: item.icon,
+      tone: item.tone,
+    }));
+});
 
 function selectTab(key: Tab) {
   tab.value = key; // setter 会 push 到 /admin/:section，浏览器前进后退可用
@@ -301,7 +323,7 @@ export function initAdminLifecycle(): void {
     } else if (!readSection()) {
       void router.replace('/admin/posts');
     }
-    ensureGroupExpanded(tab.value);
+    // 分组默认全部折叠，不因当前路由自动展开
 
     const tokenAtMount = localStorage.getItem('admin_token') ?? '';
     try {
@@ -324,8 +346,7 @@ export function initAdminLifecycle(): void {
     }
   });
 
-  /** 前进/后退或手动改地址时，自动展开对应分组 */
-  stops.push(watch(tab, (next) => ensureGroupExpanded(next)));
+  // 分组展开完全由用户点击控制；路由变化不再自动展开
 
   /** 左栏收起状态持久化 */
   stops.push(

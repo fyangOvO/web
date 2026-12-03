@@ -7,6 +7,11 @@ import {
   DEFAULT_ADMIN_PAGE_LINKS,
   resolveAdminPageLinks,
 } from '../useAdminPageLinks';
+import {
+  ADMIN_QUICK_LINKS,
+  DEFAULT_ADMIN_QUICK_LINKS,
+  resolveAdminQuickLinks,
+} from './useAdminQuickLinks';
 import { setLang, type SupportedLang } from '../useI18n';
 import { showToast } from './adminToast';
 import { loggedIn } from './useAdminCore';
@@ -130,6 +135,11 @@ const adminPageLinksForm = ref<AdminPageLink[]>(resolveAdminPageLinks());
 const adminPageLinksSaving = ref(false);
 let adminPageLinksWatched = false;
 
+/** 顶部「常用」概览卡：先改表单，点保存才写入站点设置 */
+const adminQuickLinksForm = ref<string[]>(resolveAdminQuickLinks(DEFAULT_ADMIN_QUICK_LINKS));
+const adminQuickLinksSaving = ref(false);
+let adminQuickLinksWatched = false;
+
 /**
  * 站点设置的后台写操作包装。
  * 所有 settings ref 直接透传 useSettings() 的单例，保证前台/后台看到同一份值。
@@ -155,6 +165,7 @@ export function useAdminSettings() {
     backgroundType,
     fxBackgrounds,
     adminPageLinks,
+    adminQuickLinks,
     videoHidden,
     companionEnabled,
     companionSkin,
@@ -283,6 +294,45 @@ export function useAdminSettings() {
       showToast('保存失敗，請重試');
     } finally {
       adminPageLinksSaving.value = false;
+    }
+  }
+
+  /* ---------- 顶部「常用」概览卡 ---------- */
+  if (!adminQuickLinksWatched) {
+    watch(
+      () => adminQuickLinks.value,
+      (v) => { adminQuickLinksForm.value = resolveAdminQuickLinks(v); },
+      { immediate: true },
+    );
+    adminQuickLinksWatched = true;
+  }
+
+  function toggleAdminQuickLink(key: string) {
+    adminQuickLinksForm.value = adminQuickLinksForm.value.includes(key)
+      ? adminQuickLinksForm.value.filter((x) => x !== key)
+      : [...adminQuickLinksForm.value, key].slice(0, 8);
+  }
+
+  function resetAdminQuickLinks() {
+    adminQuickLinksForm.value = resolveAdminQuickLinks(DEFAULT_ADMIN_QUICK_LINKS);
+  }
+
+  async function saveAdminQuickLinks() {
+    if (adminQuickLinksSaving.value) return;
+    adminQuickLinksSaving.value = true;
+    try {
+      const keys = resolveAdminQuickLinks(adminQuickLinksForm.value);
+      adminQuickLinksForm.value = keys;
+      await updateSettings({ adminQuickLinks: keys });
+      showToast('常用入口已保存');
+    } catch (e) {
+      if (is401(e)) {
+        loggedIn.value = false;
+        return;
+      }
+      showToast('保存失敗，請重試');
+    } finally {
+      adminQuickLinksSaving.value = false;
     }
   }
 
@@ -618,6 +668,7 @@ export function useAdminSettings() {
     backgroundType,
     fxBackgrounds,
     adminPageLinks,
+    adminQuickLinks,
     videoHidden,
     companionEnabled,
     companionSkin,
@@ -648,6 +699,13 @@ export function useAdminSettings() {
     updateAdminPageLink,
     addAdminPageLink,
     removeAdminPageLink,
+    /* 顶部常用概览卡 */
+    ADMIN_QUICK_LINKS,
+    adminQuickLinksForm,
+    adminQuickLinksSaving,
+    toggleAdminQuickLink,
+    resetAdminQuickLinks,
+    saveAdminQuickLinks,
     /* 相冊版面配置 */
     albumLayoutForm,
     albumLayoutSaving,

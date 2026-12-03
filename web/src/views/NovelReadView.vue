@@ -39,15 +39,16 @@ const themeStyle = computed(() => {
   return { backgroundColor: t.bg, color: t.text };
 });
 
-/** 正文首行是「第X回 标题」，与页面 h1 重复，渲染时去掉 */
+/** 正文开头常带「第X回」和一行回目名，与页面 h1 重复，渲染时去掉 */
 const bodyText = computed(() => {
   const raw = chapter.value?.content || '';
   const lines = raw.split('\n');
-  if (lines.length && /^\s*第[一二三四五六七八九十百零〇\d]+回/.test(lines[0])) {
-    const rest = lines.slice(1).join('\n').trim();
-    if (rest) return rest;
-  }
-  return raw;
+  const titleKey = (chapter.value?.title || '').replace(/\s/g, '');
+  if (lines.length && /^\s*第[一二三四五六七八九十百零〇\d]+回/.test(lines[0])) lines.shift();
+  while (lines.length && !lines[0].trim()) lines.shift();
+  if (lines.length && titleKey && lines[0].replace(/\s/g, '') === titleKey) lines.shift();
+  const rest = lines.join('\n').trim();
+  return rest || raw;
 });
 
 async function load() {
@@ -92,7 +93,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 </script>
 
 <template>
-  <div class="min-h-screen py-6" :style="themeStyle">
+  <div class="min-h-screen pb-10 pt-24 md:pt-32" :style="themeStyle">
     <div class="mx-auto px-4" :style="{ maxWidth: `${readerSettings.width + 120}px` }">
       <!-- 顶部工具条 -->
       <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -102,6 +103,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
         </button>
         <div class="flex items-center gap-2">
           <span class="text-xs opacity-60">{{ book?.title || '小说' }} · {{ chapter?.title || '' }}</span>
+          <RouterLink to="/novel/shelf" class="btn-ghost ui-btn--xs">
+            <AppIcon name="book" class="size-3.5" />
+            我的书架
+          </RouterLink>
           <button type="button" class="btn-ghost ui-btn--xs" :title="has(bookId) ? '移出书架' : '加入书架'" @click="book && toggle(book)">
             <AppIcon :name="has(bookId) ? 'check' : 'plus'" class="size-3.5" />
             {{ has(bookId) ? '已在书架' : '加书架' }}

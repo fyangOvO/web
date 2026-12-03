@@ -34,6 +34,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '小说阅读室' },
   },
   {
+    path: '/novel/shelf',
+    name: 'novel-shelf',
+    component: () => import('../views/NovelShelfView.vue'),
+    meta: { title: '我的书架' },
+  },
+  {
     path: '/novel/read/:id/:chapterId',
     name: 'novel-read',
     component: () => import('../views/NovelReadView.vue'),
