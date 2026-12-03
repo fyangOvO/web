@@ -629,13 +629,6 @@
   ],
   "messages": [
     {
-      "id": "mmx5jnkelkitg",
-      "name": "阳宝",
-      "content": "測側耳",
-      "date": "2026-12-02",
-      "visible": true
-    },
-    {
       "id": "m-seed-3",
       "name": "Jane",
       "content": "页面很好看，暗色模式很舒服，动效克制不花哨，加油！",
@@ -3676,7 +3669,7 @@
     "carouselInterval": 5000,
     "clickEffect": "sparkle",
     "customClickImage": "",
-    "musicEnabled": true,
+    "musicEnabled": false,
     "musicSkin": "default",
     "musicSkinBg": "",
     "backgroundType": "neural",
@@ -3695,61 +3688,61 @@
         "to": "/about",
         "label": "吾",
         "icon": "",
-        "hidden": false
+        "hidden": true
       },
       {
         "to": "/projects",
         "label": "作",
         "icon": "",
-        "hidden": false
+        "hidden": true
       },
       {
         "to": "/blog",
         "label": "文",
         "icon": "",
-        "hidden": false
+        "hidden": true
       },
       {
         "to": "/essay",
         "label": "思",
         "icon": "",
-        "hidden": false
+        "hidden": true
       },
       {
         "to": "/notes",
         "label": "影",
         "icon": "",
-        "hidden": false
+        "hidden": true
       },
       {
         "to": "/album",
         "label": "忆",
         "icon": "",
-        "hidden": false
+        "hidden": true
       },
       {
         "to": "/nav",
         "label": "趣",
         "icon": "",
-        "hidden": false
+        "hidden": true
       },
       {
         "to": "/guestbook",
         "label": "言",
         "icon": "",
-        "hidden": false
+        "hidden": true
       },
       {
         "to": "/verse",
         "label": "詩",
         "icon": "",
-        "hidden": false
+        "hidden": true
       },
       {
         "to": "/plans",
         "label": "計",
         "icon": "",
-        "hidden": false
+        "hidden": true
       }
     ],
     "musicSkinOpacity": 85,
@@ -3777,7 +3770,31 @@
         "ratio": "original",
         "rounded": true
       }
-    }
+    },
+    "fxBackgrounds": {
+      "enabled": [
+        "aurora",
+        "blackhole",
+        "bubbles",
+        "cosmic-portal",
+        "falling-stars",
+        "flickering-grid",
+        "interactive-grid",
+        "lamp",
+        "neural",
+        "pattern",
+        "ribbon",
+        "silk",
+        "snowfall",
+        "tetris",
+        "video-text",
+        "thunderstorm",
+        "wavy"
+      ],
+      "interval": 9000
+    },
+    "adminPageLinks": [],
+    "videoHidden": false
   },
   "albumCategories": [
     {
