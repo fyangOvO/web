@@ -1822,6 +1822,11 @@ function sanitizeProject(input, existing) {
       repo: String(input.repo !== undefined ? input.repo : base.repo || '#').slice(0, 300),
       demo: String(input.demo !== undefined ? input.demo : base.demo || '#').slice(0, 300),
       featured: input.featured !== undefined ? Boolean(input.featured) : Boolean(base.featured),
+      // 自訂封面圖：只接受本站上傳路徑或 http(s) 網址，避免 javascript: 之類的危險值
+      cover: (() => {
+        const raw = String(input.cover !== undefined ? input.cover : base.cover || '').trim().slice(0, 500);
+        return /^(https?:\/\/|\/api\/uploads\/|\/uploads\/)/i.test(raw) ? raw : '';
+      })(),
       gradient: String(input.gradient || base.gradient || 'linear-gradient(135deg,#06b6d4,#3b82f6)'),
       icon: String(input.icon || base.icon || 'code'),
     },

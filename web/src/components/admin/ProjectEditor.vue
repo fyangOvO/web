@@ -1,24 +1,39 @@
 <script setup lang="ts">
-import { reactive } from 'vue';
+import { reactive, ref } from 'vue';
 import type { Project } from '../../types';
 import AppIcon from '../ui/AppIcon.vue';
 import { GITHUB_URL } from '../../composables/useSocialLinks';
+import { adminUploadImage } from '../../api';
+import { showToast } from '../../composables/admin/adminToast';
 
 const props = defineProps<{ project: Project | null }>();
 const emit = defineEmits<{ save: [payload: Partial<Project>]; cancel: [] }>();
 
-const GRADIENTS = [
-  'linear-gradient(135deg,#0ea5e9,#2563eb)',
-  'linear-gradient(135deg,#06b6d4,#0ea5e9)',
-  'linear-gradient(135deg,#22c55e,#0ea5e9)',
-  'linear-gradient(135deg,#f59e0b,#ef4444)',
-  'linear-gradient(135deg,#14b8a6,#0ea5e9)',
-  'linear-gradient(135deg,#8b5cf6,#3b82f6)',
+/** 沒有上傳封面時的預設底色（改用下拉選擇，不再攤一整排色塊） */
+const COVER_PRESETS = [
+  { value: 'linear-gradient(135deg,#0ea5e9,#2563eb)', label: '深海蓝' },
+  { value: 'linear-gradient(135deg,#06b6d4,#0ea5e9)', label: '天空蓝' },
+  { value: 'linear-gradient(135deg,#22c55e,#0ea5e9)', label: '青碧绿' },
+  { value: 'linear-gradient(135deg,#f59e0b,#ef4444)', label: '日落橙' },
+  { value: 'linear-gradient(135deg,#14b8a6,#0ea5e9)', label: '薄荷青' },
+  { value: 'linear-gradient(135deg,#8b5cf6,#3b82f6)', label: '星云紫' },
 ];
 
-const ICONS = [
-  'code', 'layers', 'server', 'pen', 'book', 'box', 'chart', 'grid',
-  'terminal', 'rocket', 'home', 'camera', 'coffee', 'shield',
+const ICON_OPTIONS = [
+  { value: 'code', label: '代码' },
+  { value: 'layers', label: '层级' },
+  { value: 'server', label: '服务器' },
+  { value: 'pen', label: '写作' },
+  { value: 'book', label: '书籍' },
+  { value: 'box', label: '盒子' },
+  { value: 'chart', label: '图表' },
+  { value: 'grid', label: '网格' },
+  { value: 'terminal', label: '终端' },
+  { value: 'rocket', label: '火箭' },
+  { value: 'home', label: '首页' },
+  { value: 'camera', label: '相机' },
+  { value: 'coffee', label: '咖啡' },
+  { value: 'shield', label: '盾牌' },
 ];
 
 const form = reactive({
@@ -28,10 +43,30 @@ const form = reactive({
   tagsText: (props.project?.tags ?? []).join(', '),
   repo: props.project?.repo ?? GITHUB_URL,
   demo: props.project?.demo ?? '#',
-  gradient: props.project?.gradient ?? GRADIENTS[1],
+  cover: props.project?.cover ?? '',
+  gradient: props.project?.gradient ?? COVER_PRESETS[1].value,
   icon: props.project?.icon ?? 'code',
   featured: props.project?.featured ?? false,
 });
+
+const coverUploading = ref(false);
+
+async function onCoverChange(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  coverUploading.value = true;
+  try {
+    const { url } = await adminUploadImage(file);
+    form.cover = url;
+    showToast('封面上传成功');
+  } catch {
+    showToast('封面上传失败');
+  } finally {
+    coverUploading.value = false;
+    input.value = '';
+  }
+}
 
 function save() {
   if (!form.title.trim()) return;
@@ -51,6 +86,7 @@ function save() {
       .slice(0, 6),
     repo: form.repo.trim(),
     demo: form.demo.trim(),
+    cover: form.cover.trim(),
     gradient: form.gradient,
     icon: form.icon,
     featured: form.featured,
@@ -143,35 +179,66 @@ function save() {
           </div>
         </div>
 
-        <div class="grid gap-5 sm:grid-cols-2">
-          <div>
-            <label class="mb-1.5 block text-sm font-medium">封面渐变</label>
-            <div class="flex flex-wrap gap-2">
+        <div>
+          <div class="mb-1.5 flex items-baseline justify-between gap-3">
+            <label class="text-sm font-medium">项目封面</label>
+            <span class="text-xs text-slate-400">可上传自定义图片，留空则使用下方预设样式</span>
+          </div>
+
+          <div
+            class="relative h-40 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700"
+            :style="form.cover ? undefined : { background: form.gradient }"
+          >
+            <img
+              v-if="form.cover"
+              :src="form.cover"
+              alt="项目封面预览"
+              class="h-full w-full object-cover"
+            />
+            <template v-else>
+              <div class="dot-grid absolute inset-0 opacity-50" />
+              <div class="absolute inset-0 grid place-items-center text-white/95">
+                <AppIcon :name="form.icon" class="size-12 drop-shadow-lg" />
+              </div>
+            </template>
+            <div class="absolute inset-x-0 bottom-0 flex justify-end gap-2 bg-gradient-to-t from-black/45 to-transparent p-3">
+              <label
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/20 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-white/30"
+              >
+                <AppIcon name="upload" class="size-3.5" />
+                {{ coverUploading ? '上传中…' : form.cover ? '更换图片' : '上传图片' }}
+                <input
+                  type="file"
+                  accept="image/*"
+                  class="hidden"
+                  :disabled="coverUploading"
+                  @change="onCoverChange"
+                />
+              </label>
               <button
-                v-for="g in GRADIENTS"
-                :key="g"
+                v-if="form.cover"
                 type="button"
-                class="h-9 w-14 rounded-lg border-2 transition-transform"
-                :style="{ background: g, borderColor: form.gradient === g ? '#0891b2' : 'transparent' }"
-                :aria-label="`封面渐变 ${GRADIENTS.indexOf(g) + 1}`"
-                @click="form.gradient = g"
-              />
+                class="inline-flex items-center gap-1.5 rounded-lg bg-black/40 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-black/60"
+                @click="form.cover = ''"
+              >
+                <AppIcon name="x" class="size-3.5" />
+                移除
+              </button>
             </div>
           </div>
-          <div>
-            <label class="mb-1.5 block text-sm font-medium">图标</label>
-            <div class="flex flex-wrap gap-2">
-              <button
-                v-for="ic in ICONS"
-                :key="ic"
-                type="button"
-                class="grid size-9 place-items-center rounded-lg border transition-colors"
-                :class="form.icon === ic ? 'border-cyan-500 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400' : 'border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400'"
-                :aria-label="`图标 ${ic}`"
-                @click="form.icon = ic"
-              >
-                <AppIcon :name="ic" class="size-4" />
-              </button>
+
+          <div class="mt-3 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label class="mb-1.5 block text-xs text-slate-500">无图片时的底色</label>
+              <select v-model="form.gradient" class="ui-field">
+                <option v-for="g in COVER_PRESETS" :key="g.value" :value="g.value">{{ g.label }}</option>
+              </select>
+            </div>
+            <div>
+              <label class="mb-1.5 block text-xs text-slate-500">无图片时的图标</label>
+              <select v-model="form.icon" class="ui-field">
+                <option v-for="ic in ICON_OPTIONS" :key="ic.value" :value="ic.value">{{ ic.label }}</option>
+              </select>
             </div>
           </div>
         </div>

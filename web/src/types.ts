@@ -92,6 +92,8 @@ export interface Project {
   repo: string;
   demo: string;
   featured: boolean;
+  /** 自訂封面圖片網址；存在時優先於 gradient + icon */
+  cover?: string;
   gradient: string;
   icon: string;
 }

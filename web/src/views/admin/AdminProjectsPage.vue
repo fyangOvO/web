@@ -29,7 +29,10 @@ export default defineComponent({
         </div>
         <div class="space-y-3">
           <div v-for="p in projects" :key="p.id" class="glass flex flex-wrap items-center gap-3 rounded-2xl p-5">
-            <span class="size-10 shrink-0 rounded-xl" :style="{ background: p.gradient }" />
+            <span
+              class="size-10 shrink-0 rounded-xl bg-cover bg-center"
+              :style="p.cover ? { backgroundImage: `url(${p.cover})` } : { background: p.gradient }"
+            />
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="font-semibold">{{ p.title }}</span>
