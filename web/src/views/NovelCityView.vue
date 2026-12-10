@@ -57,7 +57,6 @@ const localBooksApi = useLocalBooks();
 
 const ALL_KEY = '__all__';
 const LOCAL_KEY = '__local__';
-const DEFAULT_QUERY = '斗破苍穹';
 /** 书源是搜索型接口，用热门题材词驱动推荐 */
 const GENRES = ['玄幻', '都市', '言情', '仙侠', '科幻', '历史', '悬疑', '同人', '轻小说', '系统', '穿越', '修真'];
 
@@ -302,6 +301,13 @@ async function runSourceSearch(query: string, key: string): Promise<void> {
   }
 }
 
+function searchAllSources(): void {
+  const q = (externalQuery.value || cityKeyword.value).trim();
+  if (!q) return;
+  activeKey.value = ALL_KEY;
+  void runSourceSearch(q, ALL_KEY);
+}
+
 function submitSearch(): void {
   const q = cityKeyword.value.trim();
   if (!q) return;
@@ -332,24 +338,23 @@ function pickCategory(key: string): void {
 
 function resetView(): void {
   cityKeyword.value = '';
-  if (isLocal.value) {
-    localKeyword.value = '';
-    localCategory.value = 'all';
-    void loadLocal();
-  } else {
-    void runSourceSearch(DEFAULT_QUERY, activeKey.value);
-  }
+  localKeyword.value = '';
+  localCategory.value = 'all';
+  activeKey.value = LOCAL_KEY;
+  void loadLocal();
 }
 
 function switchSource(key: string): void {
   if (key === activeKey.value) return;
   activeKey.value = key;
   if (key === LOCAL_KEY) {
+    cityKeyword.value = '';
     if (!localBooks.value.length) void loadLocal();
     return;
   }
   const st = stateFor(key);
-  if (!st.loaded && !st.loading) void runSourceSearch(st.query || cityKeyword.value || DEFAULT_QUERY, key);
+  // 沒有搜尋過就保持空輸入；有快取才回填當時的關鍵詞
+  cityKeyword.value = st.query || '';
 }
 
 /* ---------------- 书源详情 / 换源 ---------------- */
@@ -513,11 +518,7 @@ onMounted(async () => {
   } finally {
     sourcesLoading.value = false;
   }
-  // 默认在「全网」跑一个热门词，让推荐与榜单有内容；无结果时自动回到内置书库
-  if (sources.value.length) {
-    await runSourceSearch(DEFAULT_QUERY, ALL_KEY);
-    if (!stateFor(ALL_KEY).items.length) activeKey.value = LOCAL_KEY;
-  }
+  // 默認停留在內置書庫：搜索框留空，榜單由本地書庫直接生成
 });
 </script>
 
@@ -590,7 +591,7 @@ onMounted(async () => {
           class="ui-field min-w-0 flex-1 px-4"
           type="search"
           maxlength="60"
-          :placeholder="isLocal ? '搜索内置书名、作者：西游记、罗贯中…' : '搜索书名或作者，例如：斗破苍穹'"
+          :placeholder="isLocal ? '搜索内置书名、作者：西游记、罗贯中…' : '搜索书名或作者'"
           aria-label="搜索小说"
         />
         <button type="submit" class="btn-primary inline-flex shrink-0 items-center gap-1.5">
@@ -678,7 +679,7 @@ onMounted(async () => {
           {{ isLocal && localKeyword ? `“${localKeyword}” 的搜索结果` : currentState.query && !isLocal ? `“${currentState.query}” 的搜索结果` : '推荐书单' }}
         </h2>
         <p class="mt-1 text-xs text-slate-400">
-          {{ isLocal ? (localError || `内置书库 · ${entries.length} 本`) : (currentState.note || currentState.error || '正在搜索…') }}
+          {{ isLocal ? (localError || `内置书库 · ${entries.length} 本`) : (currentState.loading ? '正在搜索…' : (currentState.note || currentState.error || '输入书名或作者开始搜索')) }}
         </p>
       </div>
       <select v-if="isLocal" v-model="localSort" class="ui-field w-auto text-xs" aria-label="排序方式" @change="loadLocal">
@@ -763,7 +764,7 @@ onMounted(async () => {
             <button type="button" class="btn-primary ui-btn--xs inline-flex items-center gap-1" @click="runExternalSearch">
               <AppIcon name="search" class="size-3.5" />查书目
             </button>
-            <button v-if="sources.length" type="button" class="btn-primary ui-btn--xs inline-flex items-center gap-1" :disabled="currentState.loading" @click="activeKey = ALL_KEY; void runSourceSearch(externalQuery.trim() || cityKeyword.trim() || DEFAULT_QUERY, ALL_KEY)">
+            <button v-if="sources.length" type="button" class="btn-primary ui-btn--xs inline-flex items-center gap-1" :disabled="currentState.loading" @click="searchAllSources">
               <AppIcon name="globe" class="size-3.5" />全网搜书
             </button>
           </div>

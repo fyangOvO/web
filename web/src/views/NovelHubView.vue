@@ -19,9 +19,11 @@ import AppIcon from '../components/ui/AppIcon.vue';
 import GeneratedCover from '../components/GeneratedCover.vue';
 import {
   getLegadoSearchSources,
+  getNovels,
   searchLegadoSources,
   type LegadoSearchSource,
   type LegadoSearchResult,
+  type NovelBook,
 } from '../api/novel';
 
 type RawHit = LegadoSearchResult['sources'][number]['results'][number];
@@ -41,7 +43,6 @@ interface SourceState {
 
 const router = useRouter();
 const ALL_KEY = '__all__';
-const DEFAULT_QUERY = '斗破苍穹';
 /** 推荐分类：点了就当关键字去搜（书源是搜索型，所以用热门题材词驱动） */
 const GENRES = ['玄幻', '都市', '言情', '仙侠', '科幻', '历史', '悬疑', '同人', '轻小说', '系统', '穿越', '修真'];
 const sources = ref<LegadoSearchSource[]>([]);
@@ -50,6 +51,10 @@ const states = reactive<Record<string, SourceState>>({});
 const keywordInput = ref('');
 const sourcesLoading = ref(true);
 const sourcesError = ref('');
+/** 默認榜單：直接取內置書庫，不跑任何搜索關鍵詞 */
+const defaultBooks = ref<NovelBook[]>([]);
+const defaultLoading = ref(true);
+const defaultError = ref('');
 
 function blankState(): SourceState {
   return { items: [], query: '', loaded: false, loading: false, error: '', note: '' };
@@ -88,6 +93,10 @@ const topItems = computed(() => {
   }
   return [...map.values()].sort((a, b) => b.count - a.count).slice(0, 5).map((x) => x.hit);
 });
+
+/** 默認榜單：內置書庫按字數 / 評分排序，與搜索關鍵詞無關 */
+const defaultHot = computed(() => [...defaultBooks.value].sort((a, b) => (b.words || 0) - (a.words || 0)).slice(0, 5));
+const defaultTop = computed(() => [...defaultBooks.value].sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 5));
 
 /** 目前的书单（去重后）—— 全网模式同一本只显示一次，但保留来源数量 */
 const visibleItems = computed(() => {
@@ -170,12 +179,20 @@ function switchSource(key: string): void {
   if (key === activeKey.value) return;
   activeKey.value = key;
   const st = stateFor(key);
-  if (!st.loaded && !st.loading) void runSearch(st.query || keywordInput.value || DEFAULT_QUERY, key);
+  // 沒有搜尋過就保持空輸入，回到默認榜單；有快取才回填當時的關鍵詞
+  keywordInput.value = st.query || '';
 }
 
 function resetView(): void {
   keywordInput.value = '';
-  void runSearch(DEFAULT_QUERY);
+  activeKey.value = ALL_KEY;
+  const st = stateFor(ALL_KEY);
+  st.items = [];
+  st.query = '';
+  st.loaded = false;
+  st.loading = false;
+  st.error = '';
+  st.note = '';
 }
 
 /* ---------------- 換源：用書名去所有來源找同一本 ---------------- */
@@ -248,6 +265,20 @@ function readAt(hit: Hit): void {
   });
 }
 
+function formatWords(words?: number): string {
+  if (!words) return '字數未知';
+  return words >= 10000 ? `${(words / 10000).toFixed(0)}萬字` : `${words}字`;
+}
+
+/** 默認榜單點擊：內置書庫直接進閱讀頁；只有資料卡的書回到經典書庫 */
+function openLocalBook(book: NovelBook): void {
+  if (book.externalOnly) {
+    void router.push({ name: 'novel-classic' });
+    return;
+  }
+  void router.push({ name: 'novel-read', params: { id: book.id, chapterId: 'c001' } });
+}
+
 function onKeydown(e: KeyboardEvent): void {
   if (e.key === 'Escape' && detail.value) closeDetail();
 }
@@ -263,8 +294,17 @@ onMounted(async () => {
   } finally {
     sourcesLoading.value = false;
   }
-  // 默认用全网跑一个热门词，让首页有内容可看（榜单/推荐分类都由这份清单派生）
-  if (sources.value.length) await runSearch(DEFAULT_QUERY, ALL_KEY);
+  // 默認榜單直接取內置書庫，不預填、也不自動搜尋任何關鍵詞
+  defaultLoading.value = true;
+  defaultError.value = '';
+  try {
+    defaultBooks.value = await getNovels({ sort: 'words' });
+  } catch {
+    defaultBooks.value = [];
+    defaultError.value = '默認榜單載入失敗，可直接搜尋書名';
+  } finally {
+    defaultLoading.value = false;
+  }
 });
 </script>
 
@@ -315,7 +355,7 @@ onMounted(async () => {
           class="ui-field min-w-0 flex-1 px-4"
           type="search"
           maxlength="60"
-          placeholder="搜索書名或作者，例如：斗破苍穹"
+          placeholder="搜尋書名或作者"
           aria-label="搜索書名或作者"
         />
         <button type="submit" class="btn-primary inline-flex shrink-0 items-center gap-1.5">
@@ -341,7 +381,7 @@ onMounted(async () => {
     </header>
 
     <!-- 排行：和漫畫頁一樣，由目前清單即時派生 -->
-    <section v-if="!current.loading && hotItems.length" class="mb-8 grid gap-4 md:grid-cols-2">
+    <section v-if="hasQuery && !current.loading && hotItems.length" class="mb-8 grid gap-4 md:grid-cols-2">
       <div class="glass rounded-2xl p-5">
         <h2 class="mb-3 flex items-center gap-2 text-sm font-semibold">
           <AppIcon name="zap" class="size-4 ui-icon-accent" />
@@ -390,12 +430,54 @@ onMounted(async () => {
       </div>
     </section>
 
-    <!-- 目前來源 / 搜尋狀態 -->
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h2 class="text-xl font-semibold">
-          {{ hasQuery ? `「${current.query}」的搜尋結果` : '推薦書單' }}
+    <!-- 默認榜單：不依賴搜尋詞，直接取內置書庫 -->
+    <section v-if="!hasQuery" class="mb-8 grid gap-4 md:grid-cols-2">
+      <div class="glass rounded-2xl p-5">
+        <h2 class="mb-3 flex items-center gap-2 text-sm font-semibold">
+          <AppIcon name="zap" class="size-4 ui-icon-accent" />
+          篇幅榜
+          <span class="ml-auto text-[11px] font-normal text-slate-400">內置書庫 · 依字數</span>
         </h2>
+        <p v-if="defaultLoading" class="py-4 text-center text-xs text-slate-400">榜單載入中…</p>
+        <p v-else-if="defaultError" class="py-4 text-center text-xs text-rose-500">{{ defaultError }}</p>
+        <p v-else-if="!defaultHot.length" class="py-4 text-center text-xs text-slate-400">暫無榜單資料，可直接搜尋書名</p>
+        <ol v-else class="space-y-1.5">
+          <li v-for="(book, i) in defaultHot" :key="`default-hot-${book.id}`">
+            <button type="button" class="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-slate-100/70 dark:hover:bg-slate-800/70" @click="openLocalBook(book)">
+              <span class="w-5 shrink-0 text-center text-xs font-bold ui-text-accent">{{ i + 1 }}</span>
+              <span class="min-w-0 flex-1 truncate text-sm">{{ book.title }}</span>
+              <span class="shrink-0 text-[11px] text-slate-400">{{ formatWords(book.words) }}</span>
+              <AppIcon name="chevron-right" class="size-3.5 shrink-0 text-slate-400" />
+            </button>
+          </li>
+        </ol>
+      </div>
+      <div class="glass rounded-2xl p-5">
+        <h2 class="mb-3 flex items-center gap-2 text-sm font-semibold">
+          <AppIcon name="star" class="size-4 ui-icon-accent" />
+          口碑榜
+          <span class="ml-auto text-[11px] font-normal text-slate-400">內置書庫 · 依評分</span>
+        </h2>
+        <p v-if="defaultLoading" class="py-4 text-center text-xs text-slate-400">榜單載入中…</p>
+        <p v-else-if="defaultError" class="py-4 text-center text-xs text-rose-500">{{ defaultError }}</p>
+        <p v-else-if="!defaultTop.length" class="py-4 text-center text-xs text-slate-400">暫無榜單資料，可直接搜尋書名</p>
+        <ol v-else class="space-y-1.5">
+          <li v-for="(book, i) in defaultTop" :key="`default-top-${book.id}`">
+            <button type="button" class="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-slate-100/70 dark:hover:bg-slate-800/70" @click="openLocalBook(book)">
+              <span class="w-5 shrink-0 text-center text-xs font-bold ui-icon-accent">{{ i + 1 }}</span>
+              <span class="min-w-0 flex-1 truncate text-sm">{{ book.title }}</span>
+              <span class="shrink-0 text-[11px] text-slate-400">{{ book.rating ? `${book.rating} 分` : formatWords(book.words) }}</span>
+              <AppIcon name="chevron-right" class="size-3.5 shrink-0 text-slate-400" />
+            </button>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 目前來源 / 搜尋狀態 -->
+    <div v-if="hasQuery" class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-xl font-semibold">「{{ current.query }}」的搜尋結果</h2>
         <p class="mt-1 text-xs text-slate-400">
           {{ current.note || (current.loading ? '正在搜尋…' : '') }}
         </p>
@@ -403,6 +485,7 @@ onMounted(async () => {
       <p class="text-[11px] text-slate-400">點書卡查看詳情並換源 · 本站不托管正文</p>
     </div>
 
+    <template v-if="hasQuery">
     <!-- 載入中骨架 -->
     <div v-if="current.loading && !current.items.length" class="grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
       <div v-for="i in 8" :key="`s-${i}`" class="glass aspect-[2/3] animate-pulse rounded-2xl" />
@@ -456,6 +539,7 @@ onMounted(async () => {
         </div>
       </article>
     </div>
+    </template>
 
     <!-- 詳情 + 換源 -->
     <Teleport to="body">
