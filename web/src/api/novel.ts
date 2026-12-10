@@ -92,7 +92,7 @@ export interface BookSearchResult {
   sourceLabel: string;
 }
 
-export interface LegadoSearchSource { id: string; name: string; url: string; enabled?: boolean; kind?: 'book' | 'subscription'; method?: string; status?: string; reason?: string; canSearch?: boolean }
+export interface LegadoSearchSource { id: string; name: string; url: string; enabled?: boolean; kind?: 'book' | 'subscription'; method?: string; status?: string; reason?: string; canSearch?: boolean; explore?: boolean }
 export interface LegadoSearchResult {
   query: string; page: number; total: number;
   sources: { sourceId: string; sourceName: string; ok: boolean; status?: number; method?: string; elapsedMs: number; count: number; readable?: boolean; readReason?: string; results: { name: string; author: string; coverUrl: string; intro: string; kind: string; lastChapter: string; wordCount: string; bookUrl: string }[]; warnings?: string[]; error?: string }[];
@@ -117,6 +117,19 @@ export async function getLegadoBook(sourceId: string, bookUrl: string): Promise<
 }
 export async function getLegadoChapter(sourceId: string, chapterUrl: string): Promise<{ content: string; url: string }> {
   return (await api.post('/novels/legado-chapter', { sourceId, chapterUrl }, { timeout: 20000 })).data;
+}
+
+export interface LegadoCategory { title: string; url: string }
+export interface LegadoCategoriesResponse { sourceId: string; categories: LegadoCategory[]; reason?: string }
+export interface LegadoExploreBook { name: string; author: string; coverUrl: string; intro: string; kind: string; lastChapter: string; wordCount: string; bookUrl: string }
+export interface LegadoExploreResponse { sourceId: string; categoryUrl: string; page: number; hasMore: boolean; items: LegadoExploreBook[] }
+
+export async function getLegadoCategories(sourceId: string): Promise<LegadoCategoriesResponse> {
+  return (await api.get('/novels/legado-categories', { params: { sourceId }, timeout: 12000 })).data;
+}
+
+export async function exploreLegadoSource(payload: { sourceId: string; categoryUrl: string; page?: number }): Promise<LegadoExploreResponse> {
+  return (await api.post('/novels/legado-explore', payload, { timeout: 20000 })).data;
 }
 
 export async function getBookSearchSources(): Promise<BookSearchSource[]> {

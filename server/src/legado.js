@@ -116,9 +116,17 @@ function minjianSearchAdapter(source) {
     && /java\.getElements\(['"]\.g['"]\)/.test(String(rules.bookList || '')));
 }
 
+/** Legado 的 JSONPath 允许省略开头的 `$`（如 data.list），这里补全成标准写法。 */
+function normalizeJsonPath(path) {
+  const text = String(path || '').trim();
+  if (!text) return '';
+  if (text.startsWith('$')) return text;
+  return text.startsWith('.') ? `$${text}` : `$.${text}`;
+}
+
 function jsonPathValues(root, path) {
-  const expression = String(path || '').trim();
-  if (!expression.startsWith('$')) return [];
+  const expression = normalizeJsonPath(path);
+  if (!expression) return [];
   let current = [root];
   let rest = expression.slice(1);
   const recursive = rest.match(/^\.\.([\w$-]+)/);
@@ -166,8 +174,14 @@ function parseJsonRuleValue(rule, item, baseUrl, vars = {}) {
   if (replacements) text = text.slice(0, replacements.index);
   const hadTemplate = /\{\{\s*[^{}]+?\s*\}\}/.test(text);
   const expression = text.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_, path) => {
-    const key = path.trim().replace(/^\$\./, '');
-    const found = Object.prototype.hasOwnProperty.call(vars, key) ? vars[key] : jsonPathValues(item, path.trim())[0];
+    // 模板里也常写 `{{$.a||$.b}}` 备选，逐个尝试取第一个非空值。
+    const candidates = String(path).split('||').map((part) => part.trim()).filter(Boolean);
+    let found;
+    for (const candidate of candidates) {
+      const key = candidate.replace(/^\$\./, '');
+      found = Object.prototype.hasOwnProperty.call(vars, key) ? vars[key] : jsonPathValues(item, candidate)[0];
+      if (found != null && found !== '') break;
+    }
     return found == null ? '' : String(found);
   });
   if (hadTemplate && !expression.startsWith('$') && !expression.includes('@get:')) {
@@ -236,6 +250,142 @@ function parseJsonSearchResults(source, raw, baseUrl) {
     if (row.name && row.bookUrl) results.push(row);
   }
   return { results, warnings: [] };
+}
+
+/** 解析書源的分類入口：支援 JSON 陣列、@js: push(...)、以及「名稱::網址」逐行格式。 */
+function exploreCategories(source) {
+  const raw = String(source.exploreUrl || '').trim();
+  if (!raw) return [];
+  const output = [];
+  if (raw.startsWith('[')) {
+    try {
+      const rows = JSON.parse(raw);
+      if (Array.isArray(rows)) {
+        for (const row of rows) {
+          const title = String(row?.title || row?.name || '').trim();
+          const url = String(row?.url || '').trim();
+          if (title && url) output.push({ title, url });
+        }
+      }
+    } catch { /* fall through to line parser */ }
+  } else if (/^@js:/i.test(raw)) {
+    const pattern = /push\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]/g;
+    let match;
+    while ((match = pattern.exec(raw))) output.push({ title: match[1].trim(), url: match[2].trim() });
+  } else {
+    for (const line of raw.split(/\r?\n/)) {
+      const index = line.indexOf('::');
+      if (index <= 0) continue;
+      const title = line.slice(0, index).trim();
+      const url = line.slice(index + 2).trim();
+      if (title && url) output.push({ title, url });
+    }
+  }
+  const seen = new Set();
+  return output.filter((item) => {
+    if (!item.title || !item.url || seen.has(item.title)) return false;
+    seen.add(item.title);
+    return true;
+  }).slice(0, 50);
+}
+
+/** 只允许「數字 / page / 四則運算 / Math.random」的模板表達式，避免任意代碼執行。 */
+function evalTemplateExpr(expr, page) {
+  const current = Math.max(1, Number(page) || 1);
+  const source = String(expr || '').trim().slice(0, 200);
+  if (!source) return '';
+  let text = source
+    .replace(/parseInt\s*\(\s*Math\.random\s*\(\s*\)\s*\*\s*(\d+)\s*\)/gi,
+      (_, n) => String(Math.floor(Math.random() * Number(n))))
+    .replace(/Math\.floor\s*\(\s*Math\.random\s*\(\s*\)\s*\*\s*(\d+)\s*\)/gi,
+      (_, n) => String(Math.floor(Math.random() * Number(n))))
+    .replace(/\bpage\b/gi, String(current))
+    .replace(/\s+/g, '');
+  if (!text || !/^[0-9+\-*/().]+$/.test(text)) throw new Error('分類地址包含不支援的模板表達式');
+  // 字符集已限定為數字與四則運算符，不會出現標識符或屬性訪問。
+  const value = Function(`"use strict";return (${text})`)();
+  return Number.isFinite(value) ? String(Math.trunc(value)) : '';
+}
+
+function resolveExploreUrl(raw, page) {
+  const text = String(raw || '').trim();
+  return text.replace(/\{\{([^{}]+)\}\}/g, (whole, expr) => {
+    try { return evalTemplateExpr(expr, page); } catch { return whole; }
+  });
+}
+
+/** parseRuleValue 不认 `||` 备选，分类规则里普遍使用，这里按备选逐个尝试取第一个非空值。 */
+function firstRuleValue($, scope, rule, baseUrl) {
+  const text = String(rule || '').trim();
+  if (!text) return '';
+  if (!text.includes('||') || text.includes('##')) {
+    try { return parseRuleValue($, scope, text, baseUrl); } catch { return ''; }
+  }
+  for (const part of text.split('||').map((item) => item.trim()).filter(Boolean)) {
+    let value = '';
+    try { value = parseRuleValue($, scope, part, baseUrl); } catch { value = ''; }
+    if (value) return value;
+  }
+  return '';
+}
+
+function pushExploreItem(items, row, baseUrl) {
+  if (!row.name || !row.bookUrl) return;
+  try { row.bookUrl = new URL(row.bookUrl, baseUrl).href; } catch { return; }
+  if (row.coverUrl && !/^https?:\/\//i.test(row.coverUrl)) {
+    try { row.coverUrl = new URL(row.coverUrl, baseUrl).href; } catch { row.coverUrl = ''; }
+  }
+  if (items.some((item) => item.bookUrl === row.bookUrl)) return;
+  items.push(row);
+}
+
+/** 按來源的分類入口抓一頁書單；HTML 走 CSS，接口走 JSONPath。 */
+async function exploreList(source, categoryUrl, page = 1) {
+  const rules = source.ruleExplore || {};
+  const listRule = String(rules.bookList || '').trim();
+  if (!listRule) throw new Error('此來源未配置分類列表規則');
+  const target = resolveExploreUrl(categoryUrl, page);
+  if (/\{\{/.test(target)) throw new Error('分類地址包含無法解析的模板');
+  const fetched = await fetchRulePage(source, target);
+  const items = [];
+  const raw = fetched.html.trim();
+  const jsonMode = listRule.startsWith('$') || /^[\[{]/.test(raw);
+  if (jsonMode) {
+    let payload;
+    try { payload = JSON.parse(raw); } catch { throw new Error('分類接口返回 JSON 格式錯誤'); }
+    let rows = [];
+    for (const path of listRule.split('||').map((part) => part.trim()).filter(Boolean)) {
+      rows = jsonPathValues(payload, path).flatMap((value) => Array.isArray(value) ? value : [value])
+        .filter((value) => value && typeof value === 'object');
+      if (rows.length) break;
+    }
+    for (const sourceItem of rows.slice(0, 60)) {
+      const item = sourceItem?.book_info && typeof sourceItem.book_info === 'object'
+        ? { ...sourceItem, ...sourceItem.book_info } : sourceItem;
+      const row = {};
+      for (const key of ['name', 'author', 'coverUrl', 'intro', 'kind', 'lastChapter', 'wordCount', 'bookUrl']) {
+        try { row[key] = parseJsonRuleValue(rules[key], item, fetched.url); } catch { row[key] = ''; }
+      }
+      pushExploreItem(items, row, fetched.url);
+    }
+  } else {
+    const $ = cheerio.load(fetched.html);
+    let nodes = [];
+    for (const selector of listRule.split('||').map((part) => part.trim()).filter(Boolean)) {
+      try { nodes = $(selector).toArray(); } catch { nodes = []; }
+      if (nodes.length) break;
+    }
+    for (const node of nodes.slice(0, 60)) {
+      const row = {};
+      for (const key of ['name', 'author', 'coverUrl', 'intro', 'kind', 'lastChapter', 'wordCount', 'bookUrl']) {
+        row[key] = firstRuleValue($, node, rules[key], fetched.url);
+      }
+      pushExploreItem(items, row, fetched.url);
+    }
+  }
+  // 分類地址沒有 {{page}} 佔位時，翻頁只會拿到同一頁內容，直接視為沒有下一頁。
+  const pageable = /\{\{[^{}]*page/i.test(String(categoryUrl));
+  return { items, page: Math.max(1, Number(page) || 1), hasMore: pageable && items.length >= 10 };
 }
 
 function appendSetCookies(jar, headers) {
@@ -1227,4 +1377,4 @@ function sanitizeStoredSources(raw) {
   return out;
 }
 
-module.exports = { requestConfig, replaceVars, fetchSource, fetchRulePage, assertPublicHost, parseSearchResults, parseBookDetails, parseToc, parseChapterContent, parseSubscriptionFeed, loadBook, loadChapter, compatibility, readerCompatibility, searchOne, runSearch, sanitizeStoredSources };
+module.exports = { requestConfig, replaceVars, fetchSource, fetchRulePage, assertPublicHost, parseSearchResults, parseBookDetails, parseToc, parseChapterContent, parseSubscriptionFeed, loadBook, loadChapter, compatibility, readerCompatibility, searchOne, runSearch, sanitizeStoredSources, exploreCategories, exploreList };

@@ -1551,7 +1551,12 @@ app.get('/api/novels/search-sources', (_req, res) => {
 app.get('/api/novels/legado-sources', (_req, res) => {
   const sources = legadoEngine.sanitizeStoredSources((readDb().settings || {}).legadoSources || []);
   res.json(sources.filter((s) => s.kind === 'book' && s.enabled && legadoEngine.compatibility(s).canSearch)
-    .map((s) => ({ id: s.id, name: s.bookSourceName, url: s.bookSourceUrl })));
+    .map((s) => ({
+      id: s.id,
+      name: s.bookSourceName,
+      url: s.bookSourceUrl,
+      explore: Boolean(legadoEngine.exploreCategories(s).length && (s.ruleExplore || {}).bookList),
+    })));
 });
 
 app.post('/api/novels/legado-search', async (req, res) => {
@@ -1587,6 +1592,29 @@ app.post('/api/novels/legado-chapter', async (req, res) => {
   if (!chapterUrl) return res.status(400).json({ error: '缺少章節網址' });
   try { res.json(await legadoEngine.loadChapter(source, chapterUrl)); }
   catch (error) { res.status(422).json({ error: error.message || '正文規則解析失敗' }); }
+});
+
+app.get('/api/novels/legado-categories', (req, res) => {
+  const source = findEnabledLegadoSource(req.query.sourceId);
+  if (!source) return res.status(404).json({ error: '找不到已啟用的小說來源' });
+  const categories = legadoEngine.exploreCategories(source);
+  if (!categories.length) return res.json({ sourceId: source.id, categories: [], reason: '此來源未提供分類或排行入口' });
+  if (!(source.ruleExplore || {}).bookList) return res.json({ sourceId: source.id, categories: [], reason: '此來源的分類頁缺少列表規則' });
+  res.json({ sourceId: source.id, categories });
+});
+
+app.post('/api/novels/legado-explore', async (req, res) => {
+  const source = findEnabledLegadoSource((req.body || {}).sourceId);
+  if (!source) return res.status(404).json({ error: '找不到已啟用的小說來源' });
+  const categoryUrl = String((req.body || {}).categoryUrl || '').slice(0, 2000);
+  if (!categoryUrl) return res.status(400).json({ error: '缺少分類網址' });
+  const page = Math.max(1, Math.min(50, Number((req.body || {}).page) || 1));
+  try {
+    const result = await legadoEngine.exploreList(source, categoryUrl, page);
+    res.json({ ...result, sourceId: source.id, categoryUrl });
+  } catch (error) {
+    res.status(422).json({ error: error.message || '分類列表解析失敗' });
+  }
 });
 
 app.get('/api/admin/legado-sources', (_req, res) => {

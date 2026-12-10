@@ -3530,17 +3530,8 @@
         "header": "{\"User-Agent\": \"Mozilla/5.0 (Linux; Android 12; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36\", \"Accept-Language\": \"zh-CN,zh;q=0.9\"}",
         "lastUpdateTime": "1795162509686",
         "weight": 0,
-        "exploreUrl": "玄幻::https://m.zjrtqs.com/xuanhuan/{{page}}.html\n修真::https://m.zjrtqs.com/xiuzhen/{{page}}.html\n都市::https://m.zjrtqs.com/dushi/{{page}}.html\n历史::https://m.zjrtqs.com/lishi/{{page}}.html\n网游::https://m.zjrtqs.com/wangyou/{{page}}.html\n科幻::https://m.zjrtqs.com/kehuan/{{page}}.html\n言情::https://m.zjrtqs.com/yanqing/{{page}}.html\n同人::https://m.zjrtqs.com/tongren/{{page}}.html",
-        "ruleExplore": {
-          "bookList": "",
-          "name": "",
-          "author": "",
-          "intro": "",
-          "kind": "",
-          "lastChapter": "",
-          "bookUrl": "",
-          "coverUrl": ""
-        },
+        "exploreUrl": "",
+        "ruleExplore": {},
         "searchUrl": "<js>java.ajax('https://m.zjrtqs.com/');var pu='https://m.zjrtqs.com/user/search.html?q='+encodeURIComponent(key);var html=java.ajax(pu);function gv(h,n){var re=new RegExp('var\\\\s+'+n+'\\\\s*=\\\\s*\"([^\"]*)\"');var m=h.match(re);return m?m[1]:'';}var ns=['vw','abw','ru','jrt','van','fw','cwl','gpr','uyoo','tz','euu','tsn','eju','um','fp','dvm','jpk','deblkx','ht','azy','sna','wqx','fpp','rup','jwj','bgt','qp','yf','cw','wq','sign'];var bd='q='+encodeURIComponent(key);for(var i=0;i<ns.length;i++){var tv=gv(html,ns[i]);if(ns[i]=='bgt'&&tv.length>1&&(typeof document!=='undefined')&&document.cookie!=''){tv=tv.substr(0,tv.length-1);}bd+='&'+ns[i]+'='+encodeURIComponent(tv);}var hs={'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest'};var op={'method':'POST','body':String(bd),'headers':JSON.stringify(hs)};'https://m.zjrtqs.com/api/search'+','+JSON.stringify(op)</js>",
         "ruleSearch": {
           "bookList": "$.data.search[*]",
@@ -3952,7 +3943,17 @@
           "content": ".box_box@html"
         },
         "id": "www.yunxs.la",
-        "kind": "book"
+        "kind": "book",
+        "exploreUrl": "玄幻·奇幻::http://www.yunxs.la/xuanhuan/shuku_1_{{page}}.html\n仙侠·武侠::http://www.yunxs.la/xianxia/shuku_1_{{page}}.html\n都市·言情::http://www.yunxs.la/dushi/shuku_1_{{page}}.html\n穿越·历史::http://www.yunxs.la/chuanyue/shuku_1_{{page}}.html\n科幻·灵异::http://www.yunxs.la/kehuan/shuku_1_{{page}}.html\n同人·网游::http://www.yunxs.la/tongren/shuku_1_{{page}}.html",
+        "ruleExplore": {
+          "bookList": ".ul_m_list li",
+          "name": ".t a@text",
+          "bookUrl": ".t a@href",
+          "author": ".author a@text",
+          "kind": ".c a@text",
+          "wordCount": ".words@text",
+          "lastChapter": ".n a:nth-of-type(2)@text"
+        }
       },
       {
         "bookSourceName": "大帝小说库",
@@ -3986,7 +3987,17 @@
           "content": "#contents@text"
         },
         "id": "www.aikushuge.com",
-        "kind": "book"
+        "kind": "book",
+        "exploreUrl": "玄幻魔法::http://www.aikushuge.com/list/1_{{page}}.html\n武侠修真::http://www.aikushuge.com/list/2_{{page}}.html\n都市言情::http://www.aikushuge.com/list/3_{{page}}.html\n历史军事::http://www.aikushuge.com/list/4_{{page}}.html\n网游竞技::http://www.aikushuge.com/list/5_{{page}}.html\n科幻小说::http://www.aikushuge.com/list/6_{{page}}.html\n恐怖灵异::http://www.aikushuge.com/list/7_{{page}}.html\n女生小说::http://www.aikushuge.com/list/8_{{page}}.html\n其他小说::http://www.aikushuge.com/list/9_{{page}}.html",
+        "ruleExplore": {
+          "bookList": "#content tr",
+          "name": "td:nth-of-type(1) a@text",
+          "bookUrl": "td:nth-of-type(1) a@href",
+          "lastChapter": "td:nth-of-type(2) a@text",
+          "author": "td:nth-of-type(3)@text",
+          "wordCount": "td:nth-of-type(4)@text",
+          "kind": "td:nth-of-type(6)@text"
+        }
       }
     ],
     "companionHiddenStyles": [

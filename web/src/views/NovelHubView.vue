@@ -18,9 +18,12 @@ import { useRouter } from 'vue-router';
 import AppIcon from '../components/ui/AppIcon.vue';
 import GeneratedCover from '../components/GeneratedCover.vue';
 import {
+  exploreLegadoSource,
+  getLegadoCategories,
   getLegadoSearchSources,
   getNovels,
   searchLegadoSources,
+  type LegadoCategory,
   type LegadoSearchSource,
   type LegadoSearchResult,
   type NovelBook,
@@ -39,11 +42,22 @@ interface SourceState {
   loading: boolean;
   error: string;
   note: string;
+  /** 書源自帶的分類 / 排行入口 */
+  categories: LegadoCategory[];
+  catLoaded: boolean;
+  catLoading: boolean;
+  catReason: string;
+  /** 目前選中的分類頁（categoryUrl）；有值代表正在瀏覽該分類 */
+  activeCategory: string;
+  activeCategoryTitle: string;
+  page: number;
+  hasMore: boolean;
+  loadingMore: boolean;
 }
 
 const router = useRouter();
 const ALL_KEY = '__all__';
-/** 推荐分类：点了就当关键字去搜（书源是搜索型，所以用热门题材词驱动） */
+/** 全網模式沒有共同分類，仍用題材詞做跨源搜尋 */
 const GENRES = ['玄幻', '都市', '言情', '仙侠', '科幻', '历史', '悬疑', '同人', '轻小说', '系统', '穿越', '修真'];
 const sources = ref<LegadoSearchSource[]>([]);
 const activeKey = ref<string>(ALL_KEY);
@@ -57,7 +71,11 @@ const defaultLoading = ref(true);
 const defaultError = ref('');
 
 function blankState(): SourceState {
-  return { items: [], query: '', loaded: false, loading: false, error: '', note: '' };
+  return {
+    items: [], query: '', loaded: false, loading: false, error: '', note: '',
+    categories: [], catLoaded: false, catLoading: false, catReason: '',
+    activeCategory: '', activeCategoryTitle: '', page: 1, hasMore: false, loadingMore: false,
+  };
 }
 
 function stateFor(key: string): SourceState {
@@ -68,6 +86,8 @@ function stateFor(key: string): SourceState {
 const current = computed(() => stateFor(activeKey.value));
 const activeSource = computed(() => sources.value.find((s) => s.id === activeKey.value) || null);
 const hasQuery = computed(() => Boolean(current.value.query));
+/** 正在瀏覽某個分類頁（與搜尋互斥） */
+const hasBrowse = computed(() => Boolean(current.value.activeCategory) && !hasQuery.value);
 
 /** 全网模式下，一本书可能被多个来源收录 —— 用出现次数当口碑依据 */
 function titleKey(name: string): string {
@@ -125,6 +145,10 @@ async function runSearch(rawQuery: string, key = activeKey.value): Promise<void>
   st.loading = true;
   st.error = '';
   st.note = '';
+  // 搜尋結果與分類瀏覽互斥，切到搜尋就退出分類頁
+  st.activeCategory = '';
+  st.activeCategoryTitle = '';
+  st.hasMore = false;
   keywordInput.value = q;
   try {
     const payload: { q: string; page: number; sourceIds?: string[] } = { q, page: 1 };
@@ -175,12 +199,101 @@ function pickGenre(genre: string): void {
   void runSearch(genre);
 }
 
+/* ---------------- 書源分類 / 排行 ---------------- */
+
+/** 取某個書源的分類入口（每個來源只抓一次，之後走快取） */
+async function ensureCategories(key: string): Promise<void> {
+  if (key === ALL_KEY) return;
+  const st = stateFor(key);
+  if (st.catLoaded || st.catLoading) return;
+  st.catLoading = true;
+  st.catReason = '';
+  try {
+    const res = await getLegadoCategories(key);
+    st.categories = res.categories || [];
+    st.catReason = res.reason || '';
+  } catch (e) {
+    st.categories = [];
+    st.catReason = e instanceof Error ? e.message : '分類載入失敗';
+  } finally {
+    st.catLoaded = true;
+    st.catLoading = false;
+  }
+  // 有分類就直接打開第一個，切換來源後馬上看到真實內容，而不是空白
+  if (!st.activeCategory && st.categories.length && !st.query) {
+    await openCategory(st.categories[0], key);
+  }
+}
+
+/** 打開某個分類頁的第一頁 */
+async function openCategory(category: LegadoCategory, key = activeKey.value): Promise<void> {
+  if (key === ALL_KEY) return;
+  const st = stateFor(key);
+  st.activeCategory = category.url;
+  st.activeCategoryTitle = category.title;
+  st.query = '';
+  st.page = 1;
+  st.hasMore = false;
+  st.loading = true;
+  st.error = '';
+  st.note = '';
+  st.items = [];
+  keywordInput.value = '';
+  try {
+    const res = await exploreLegadoSource({ sourceId: key, categoryUrl: category.url, page: 1 });
+    st.items = (res.items || [])
+      .filter((r) => r.bookUrl)
+      .map((r) => ({ ...r, sourceId: key, sourceName: stateSourceName(key) }));
+    st.hasMore = res.hasMore;
+    st.loaded = true;
+    st.note = st.items.length
+      ? `${category.title} · 第 1 頁 · ${st.items.length} 本`
+      : `「${category.title}」暫時沒有抓到書，換個分類試試`;
+  } catch (e) {
+    st.error = e instanceof Error ? e.message : '分類列表解析失敗';
+  } finally {
+    st.loading = false;
+  }
+}
+
+/** 分類翻頁：追加到現有清單尾端 */
+async function loadMoreCategory(): Promise<void> {
+  const st = current.value;
+  const key = activeKey.value;
+  if (key === ALL_KEY || !st.activeCategory || st.loadingMore || !st.hasMore) return;
+  const nextPage = st.page + 1;
+  st.loadingMore = true;
+  try {
+    const res = await exploreLegadoSource({ sourceId: key, categoryUrl: st.activeCategory, page: nextPage });
+    const fresh = (res.items || [])
+      .filter((r) => r.bookUrl)
+      .map((r) => ({ ...r, sourceId: key, sourceName: stateSourceName(key) }));
+    const seen = new Set(st.items.map((item) => item.bookUrl));
+    const merged = fresh.filter((item) => !seen.has(item.bookUrl));
+    st.items = [...st.items, ...merged];
+    st.page = nextPage;
+    // 全部重複表示站點忽略頁碼，沒有下一頁
+    st.hasMore = res.hasMore && merged.length > 0;
+    st.note = `${st.activeCategoryTitle} · 第 ${nextPage} 頁 · 累計 ${st.items.length} 本`;
+  } catch (e) {
+    st.hasMore = false;
+    st.note = e instanceof Error ? `載入更多失敗：${e.message}` : '載入更多失敗';
+  } finally {
+    st.loadingMore = false;
+  }
+}
+
+function stateSourceName(key: string): string {
+  return sources.value.find((s) => s.id === key)?.name || '未知來源';
+}
+
 function switchSource(key: string): void {
   if (key === activeKey.value) return;
   activeKey.value = key;
   const st = stateFor(key);
   // 沒有搜尋過就保持空輸入，回到默認榜單；有快取才回填當時的關鍵詞
   keywordInput.value = st.query || '';
+  if (key !== ALL_KEY) void ensureCategories(key);
 }
 
 function resetView(): void {
@@ -193,6 +306,9 @@ function resetView(): void {
   st.loading = false;
   st.error = '';
   st.note = '';
+  st.activeCategory = '';
+  st.activeCategoryTitle = '';
+  st.hasMore = false;
 }
 
 /* ---------------- 換源：用書名去所有來源找同一本 ---------------- */
@@ -317,7 +433,7 @@ onMounted(async () => {
         小說<span class="text-gradient">多源書城</span>
       </h1>
       <p class="mt-3 max-w-3xl text-sm text-slate-500 dark:text-slate-400">
-        沿用「小說閱讀室」已設定的書源，每個來源都能切換。搜尋書名 → 點書 → 一鍵換源，挑好來源直接閱讀。
+        沿用「小說閱讀室」已設定的書源。切到任一來源可直接點它的分類／排行榜瀏覽，也能搜尋書名 → 點書 → 一鍵換源。
       </p>
 
       <!-- 來源 tab：每一個都能切換；點過的來源各自快取，切回不重載 -->
@@ -365,9 +481,30 @@ onMounted(async () => {
         <button type="button" class="btn-ghost shrink-0" @click="resetView">推荐</button>
       </form>
 
-      <!-- 推薦分類：點一下就當關鍵字搜 -->
-      <div class="mt-4 flex flex-wrap items-center gap-2">
-        <span class="mr-1 text-[11px] text-slate-400">推薦分類</span>
+      <!-- 分類 / 排行：單源直接抓該書源自己的分類頁；全網模式改用題材詞跨源搜尋 -->
+      <div v-if="activeKey !== ALL_KEY" class="mt-4 flex flex-wrap items-center gap-2">
+        <span class="mr-1 text-[11px] text-slate-400">分類 / 排行</span>
+        <span v-if="current.catLoading" class="text-[11px] text-slate-400">讀取分類…</span>
+        <template v-else-if="current.categories.length">
+          <button
+            v-for="c in current.categories"
+            :key="c.url"
+            type="button"
+            class="rounded-full border px-3 py-1 text-[11px] transition-colors"
+            :class="current.activeCategory === c.url
+              ? 'border-[rgb(var(--accent-1-rgb))] bg-[rgb(var(--accent-1-rgb))]/10 font-medium text-[rgb(var(--accent-1-rgb))]'
+              : 'border-slate-200 bg-white/70 text-slate-600 hover:border-[rgb(var(--accent-1-rgb))] hover:text-[rgb(var(--accent-1-rgb))] dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300'"
+            @click="openCategory(c)"
+          >
+            {{ c.title }}
+          </button>
+        </template>
+        <span v-else class="text-[11px] text-amber-600 dark:text-amber-400">
+          {{ current.catReason || '此來源沒有分類或排行頁，只能用搜尋' }}
+        </span>
+      </div>
+      <div v-else class="mt-4 flex flex-wrap items-center gap-2">
+        <span class="mr-1 text-[11px] text-slate-400">題材</span>
         <button
           v-for="g in GENRES"
           :key="g"
@@ -431,7 +568,7 @@ onMounted(async () => {
     </section>
 
     <!-- 默認榜單：不依賴搜尋詞，直接取內置書庫 -->
-    <section v-if="!hasQuery" class="mb-8 grid gap-4 md:grid-cols-2">
+    <section v-if="!hasQuery && !hasBrowse" class="mb-8 grid gap-4 md:grid-cols-2">
       <div class="glass rounded-2xl p-5">
         <h2 class="mb-3 flex items-center gap-2 text-sm font-semibold">
           <AppIcon name="zap" class="size-4 ui-icon-accent" />
@@ -474,18 +611,20 @@ onMounted(async () => {
       </div>
     </section>
 
-    <!-- 目前來源 / 搜尋狀態 -->
-    <div v-if="hasQuery" class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <!-- 目前來源 / 搜尋或分類狀態 -->
+    <div v-if="hasQuery || hasBrowse" class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 class="text-xl font-semibold">「{{ current.query }}」的搜尋結果</h2>
+        <h2 class="text-xl font-semibold">
+          {{ hasBrowse ? current.activeCategoryTitle : `「${current.query}」的搜尋結果` }}
+        </h2>
         <p class="mt-1 text-xs text-slate-400">
-          {{ current.note || (current.loading ? '正在搜尋…' : '') }}
+          {{ current.note || (current.loading ? '正在載入…' : '') }}
         </p>
       </div>
       <p class="text-[11px] text-slate-400">點書卡查看詳情並換源 · 本站不托管正文</p>
     </div>
 
-    <template v-if="hasQuery">
+    <template v-if="hasQuery || hasBrowse">
     <!-- 載入中骨架 -->
     <div v-if="current.loading && !current.items.length" class="grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
       <div v-for="i in 8" :key="`s-${i}`" class="glass aspect-[2/3] animate-pulse rounded-2xl" />
@@ -494,12 +633,12 @@ onMounted(async () => {
     <!-- 錯誤 -->
     <div v-else-if="current.error" class="glass rounded-2xl p-8 text-center text-sm text-rose-500">
       {{ current.error }}
-      <button type="button" class="btn-ghost ml-3" @click="resetView">重試推荐</button>
+      <button type="button" class="btn-ghost ml-3" @click="resetView">回到全網</button>
     </div>
 
     <!-- 空態 -->
     <div v-else-if="!visibleItems.length" class="glass rounded-2xl p-12 text-center text-sm text-slate-500">
-      暫時沒有小說可顯示。換個關鍵字，或切到其他書源試試。
+      {{ hasBrowse ? '這個分類目前抓不到書，換個分類或改搜尋書名。' : '暫時沒有小說可顯示。換個關鍵字，或切到其他書源試試。' }}
     </div>
 
     <!-- 書卡 -->
@@ -538,6 +677,19 @@ onMounted(async () => {
           <p class="mt-0.5 truncate text-[11px] text-slate-400">{{ h.author || '未知作者' }}</p>
         </div>
       </article>
+    </div>
+
+    <!-- 分類翻頁：只有分類瀏覽模式且還有下一頁時出現 -->
+    <div v-if="hasBrowse && current.hasMore" class="mt-6 flex justify-center">
+      <button
+        type="button"
+        class="btn-ghost inline-flex items-center gap-2"
+        :disabled="current.loadingMore"
+        @click="loadMoreCategory"
+      >
+        <AppIcon name="chevron-right" class="size-4" />
+        {{ current.loadingMore ? '載入中…' : '載入更多' }}
+      </button>
     </div>
     </template>
 

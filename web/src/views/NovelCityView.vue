@@ -9,12 +9,15 @@ import { useRouter } from 'vue-router';
 import AppIcon from '../components/ui/AppIcon.vue';
 import GeneratedCover from '../components/GeneratedCover.vue';
 import {
+  exploreLegadoSource,
+  getLegadoCategories,
   getLegadoSearchSources,
   getNovelCategories,
   getNovels,
   searchExternalBooks,
   searchLegadoSources,
   type ExternalBook,
+  type LegadoCategory,
   type LegadoSearchResult,
   type LegadoSearchSource,
   type NovelBook,
@@ -37,6 +40,16 @@ interface SourceState {
   loading: boolean;
   error: string;
   note: string;
+  /** 书源自带分类 / 排行入口 */
+  categories: LegadoCategory[];
+  catLoaded: boolean;
+  catLoading: boolean;
+  catReason: string;
+  activeCategory: string;
+  activeCategoryTitle: string;
+  page: number;
+  hasMore: boolean;
+  loadingMore: boolean;
 }
 
 interface CardEntry {
@@ -83,7 +96,11 @@ const SORTS = [
 ];
 
 function blankState(): SourceState {
-  return { items: [], query: '', loaded: false, loading: false, error: '', note: '' };
+  return {
+    items: [], query: '', loaded: false, loading: false, error: '', note: '',
+    categories: [], catLoaded: false, catLoading: false, catReason: '',
+    activeCategory: '', activeCategoryTitle: '', page: 1, hasMore: false, loadingMore: false,
+  };
 }
 
 function stateFor(key: string): SourceState {
@@ -93,6 +110,8 @@ function stateFor(key: string): SourceState {
 
 const currentState = computed(() => stateFor(activeKey.value));
 const isLocal = computed(() => activeKey.value === LOCAL_KEY);
+/** 正在浏览某个分类页（与搜索互斥） */
+const hasBrowse = computed(() => !isLocal.value && Boolean(currentState.value.activeCategory) && !currentState.value.query);
 const activeSource = computed(() => sources.value.find((s) => s.id === activeKey.value) || null);
 
 function titleKey(name: string): string {
@@ -274,6 +293,10 @@ async function runSourceSearch(query: string, key: string): Promise<void> {
   st.loading = true;
   st.error = '';
   st.note = '';
+  // 搜索结果与分类浏览互斥
+  st.activeCategory = '';
+  st.activeCategoryTitle = '';
+  st.hasMore = false;
   cityKeyword.value = q;
   try {
     const payload: { q: string; page: number; sourceIds?: string[] } = { q, page: 1 };
@@ -344,6 +367,93 @@ function resetView(): void {
   void loadLocal();
 }
 
+/* ---------------- 书源分类 / 排行 ---------------- */
+
+/** 取某个书源自己的分类入口，每个来源只抓一次 */
+async function ensureCategories(key: string): Promise<void> {
+  if (key === ALL_KEY || key === LOCAL_KEY) return;
+  const st = stateFor(key);
+  if (st.catLoaded || st.catLoading) return;
+  st.catLoading = true;
+  st.catReason = '';
+  try {
+    const res = await getLegadoCategories(key);
+    st.categories = res.categories || [];
+    st.catReason = res.reason || '';
+  } catch (e) {
+    st.categories = [];
+    st.catReason = e instanceof Error ? e.message : '分类加载失败';
+  } finally {
+    st.catLoaded = true;
+    st.catLoading = false;
+  }
+  // 有分类就直接打开第一个，切源后马上看到真实书单
+  if (!st.activeCategory && st.categories.length && !st.query) {
+    await openCategory(st.categories[0], key);
+  }
+}
+
+/** 打开某个分类页第一页 */
+async function openCategory(category: LegadoCategory, key = activeKey.value): Promise<void> {
+  if (key === ALL_KEY || key === LOCAL_KEY) return;
+  const st = stateFor(key);
+  st.activeCategory = category.url;
+  st.activeCategoryTitle = category.title;
+  st.query = '';
+  st.page = 1;
+  st.hasMore = false;
+  st.loading = true;
+  st.error = '';
+  st.note = '';
+  st.items = [];
+  cityKeyword.value = '';
+  try {
+    const res = await exploreLegadoSource({ sourceId: key, categoryUrl: category.url, page: 1 });
+    st.items = (res.items || [])
+      .filter((r) => r.bookUrl)
+      .map((r) => ({ ...r, sourceId: key, sourceName: sourceNameOf(key) }));
+    st.hasMore = res.hasMore;
+    st.loaded = true;
+    st.note = st.items.length
+      ? `${category.title} · 第 1 页 · ${st.items.length} 本`
+      : `「${category.title}」暂时没有抓到书，换个分类试试`;
+  } catch (e) {
+    st.error = e instanceof Error ? e.message : '分类列表解析失败';
+  } finally {
+    st.loading = false;
+  }
+}
+
+/** 分类翻页：追加到现有列表尾部 */
+async function loadMoreCategory(): Promise<void> {
+  const st = currentState.value;
+  const key = activeKey.value;
+  if (key === ALL_KEY || key === LOCAL_KEY || !st.activeCategory || st.loadingMore || !st.hasMore) return;
+  const nextPage = st.page + 1;
+  st.loadingMore = true;
+  try {
+    const res = await exploreLegadoSource({ sourceId: key, categoryUrl: st.activeCategory, page: nextPage });
+    const fresh = (res.items || [])
+      .filter((r) => r.bookUrl)
+      .map((r) => ({ ...r, sourceId: key, sourceName: sourceNameOf(key) }));
+    const seen = new Set(st.items.map((item) => item.bookUrl));
+    const merged = fresh.filter((item) => !seen.has(item.bookUrl));
+    st.items = [...st.items, ...merged];
+    st.page = nextPage;
+    st.hasMore = res.hasMore && merged.length > 0;
+    st.note = `${st.activeCategoryTitle} · 第 ${nextPage} 页 · 累计 ${st.items.length} 本`;
+  } catch (e) {
+    st.hasMore = false;
+    st.note = e instanceof Error ? `加载更多失败：${e.message}` : '加载更多失败';
+  } finally {
+    st.loadingMore = false;
+  }
+}
+
+function sourceNameOf(key: string): string {
+  return sources.value.find((s) => s.id === key)?.name || '未知来源';
+}
+
 function switchSource(key: string): void {
   if (key === activeKey.value) return;
   activeKey.value = key;
@@ -355,6 +465,7 @@ function switchSource(key: string): void {
   const st = stateFor(key);
   // 沒有搜尋過就保持空輸入；有快取才回填當時的關鍵詞
   cityKeyword.value = st.query || '';
+  if (key !== ALL_KEY) void ensureCategories(key);
 }
 
 /* ---------------- 书源详情 / 换源 ---------------- */
@@ -601,9 +712,11 @@ onMounted(async () => {
         <button type="button" class="btn-ghost shrink-0" @click="resetView">推荐</button>
       </form>
 
-      <!-- 分类 -->
+      <!-- 分类：内置书库用真实分类；书源用该来源自己的分类页；全网用题材词跨源搜索 -->
       <div class="mt-4 flex flex-wrap items-center gap-2">
-        <span class="mr-1 text-[11px] text-slate-400">{{ isLocal ? '书籍分类' : '推荐分类' }}</span>
+        <span class="mr-1 text-[11px] text-slate-400">
+          {{ isLocal ? '书籍分类' : activeKey === ALL_KEY ? '题材' : '分类 / 排行' }}
+        </span>
         <template v-if="isLocal">
           <button
             v-for="c in localCategories"
@@ -618,7 +731,7 @@ onMounted(async () => {
             {{ c.label }} <span class="opacity-60">{{ c.count }}</span>
           </button>
         </template>
-        <template v-else>
+        <template v-else-if="activeKey === ALL_KEY">
           <button
             v-for="g in GENRES"
             :key="g"
@@ -629,11 +742,31 @@ onMounted(async () => {
             {{ g }}
           </button>
         </template>
+        <template v-else>
+          <span v-if="currentState.catLoading" class="text-[11px] text-slate-400">读取分类…</span>
+          <template v-else-if="currentState.categories.length">
+            <button
+              v-for="c in currentState.categories"
+              :key="c.url"
+              type="button"
+              class="rounded-full border px-3 py-1 text-[11px] transition-colors"
+              :class="currentState.activeCategory === c.url
+                ? 'border-transparent bg-[rgb(var(--accent-1-rgb))] text-white'
+                : 'border-slate-200 bg-white/70 text-slate-600 hover:border-[rgb(var(--accent-1-rgb))] dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300'"
+              @click="openCategory(c)"
+            >
+              {{ c.title }}
+            </button>
+          </template>
+          <span v-else class="text-[11px] text-amber-600 dark:text-amber-400">
+            {{ currentState.catReason || '该来源没有分类或排行页，只能用搜索' }}
+          </span>
+        </template>
       </div>
     </header>
 
     <!-- 双榜 -->
-    <section v-if="!currentState.loading && hotEntries.length" class="mb-8 grid gap-4 md:grid-cols-2">
+    <section v-if="!hasBrowse && !currentState.loading && hotEntries.length" class="mb-8 grid gap-4 md:grid-cols-2">
       <div class="glass rounded-2xl p-5">
         <h2 class="mb-3 flex items-center gap-2 text-sm font-semibold">
           <AppIcon name="zap" class="size-4 ui-icon-accent" />
@@ -676,7 +809,10 @@ onMounted(async () => {
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="text-xl font-semibold">
-          {{ isLocal && localKeyword ? `“${localKeyword}” 的搜索结果` : currentState.query && !isLocal ? `“${currentState.query}” 的搜索结果` : '推荐书单' }}
+          <template v-if="isLocal && localKeyword">“{{ localKeyword }}” 的搜索结果</template>
+          <template v-else-if="hasBrowse">{{ currentState.activeCategoryTitle }}</template>
+          <template v-else-if="currentState.query && !isLocal">“{{ currentState.query }}” 的搜索结果</template>
+          <template v-else>推荐书单</template>
         </h2>
         <p class="mt-1 text-xs text-slate-400">
           {{ isLocal ? (localError || `内置书库 · ${entries.length} 本`) : (currentState.loading ? '正在搜索…' : (currentState.note || currentState.error || '输入书名或作者开始搜索')) }}
@@ -744,6 +880,19 @@ onMounted(async () => {
           </div>
         </div>
       </article>
+    </div>
+
+    <!-- 分类翻页：只有分类浏览且还有下一页时出现 -->
+    <div v-if="hasBrowse && currentState.hasMore" class="mt-6 flex justify-center">
+      <button
+        type="button"
+        class="btn-ghost inline-flex items-center gap-2"
+        :disabled="currentState.loadingMore"
+        @click="loadMoreCategory"
+      >
+        <AppIcon name="chevron-right" class="size-4" />
+        {{ currentState.loadingMore ? '加载中…' : '加载更多' }}
+      </button>
     </div>
 
     <!-- 工具箱：正版找书 / 本地导入（折叠，不影响主流程） -->
