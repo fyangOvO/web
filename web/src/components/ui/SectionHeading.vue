@@ -6,7 +6,7 @@ defineProps<{ kicker?: string; title?: string; desc?: string }>();
   <div v-reveal class="mx-auto mb-12 max-w-2xl text-center">
     <span
       v-if="kicker"
-      class="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400"
+      class="text-sm font-semibold uppercase tracking-[0.2em] ui-text-accent"
     >
       {{ kicker }}
     </span>

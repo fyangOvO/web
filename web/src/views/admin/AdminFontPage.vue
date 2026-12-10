@@ -38,7 +38,7 @@ export default defineComponent({
               :class="
                 siteFont === f.key
                   ? 'border-transparent text-white shadow-md'
-                  : 'border-slate-200 bg-white text-slate-700 hover:border-cyan-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200'
+                  : 'border-slate-200 bg-white text-slate-700 ui-border-accent-hover dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200'
               "
               :style="
                 siteFont === f.key

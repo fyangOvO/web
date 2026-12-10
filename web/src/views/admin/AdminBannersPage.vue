@@ -104,7 +104,7 @@ export default defineComponent({
         <!-- 全局配置 -->
         <div class="glass mb-5 rounded-2xl p-5">
           <h3 class="mb-3 flex items-center gap-2 text-sm font-semibold">
-            <AppIcon name="settings" class="size-4 text-cyan-500" />
+            <AppIcon name="settings" class="size-4 ui-text-accent" />
             全局配置
           </h3>
           <div class="space-y-4">
@@ -160,7 +160,7 @@ export default defineComponent({
                   max="15000"
                   step="500"
                   :disabled="settingsSaving"
-                  class="flex-1 accent-cyan-500"
+                  class="flex-1 ui-accent-control"
                   @input="(e) => { const v = Number((e.target as HTMLInputElement).value); updateSettings({ carouselInterval: v }); }"
                 />
                 <span class="w-16 text-right font-mono text-xs text-slate-500 dark:text-slate-400">
@@ -257,7 +257,7 @@ export default defineComponent({
               </span>
               <button
                 type="button"
-                class="text-cyan-600 transition hover:text-cyan-700 dark:text-cyan-400"
+                class="ui-text-accent ui-hover-accent transition"
                 @click="toggleBannerVisible(b)"
               >
                 {{ b.visible ? '隐藏' : '显示' }}
@@ -275,7 +275,7 @@ export default defineComponent({
           <div class="modal-surface max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl p-6 shadow-2xl">
             <div class="flex items-center justify-between">
               <h4 class="flex items-center gap-2 text-base font-bold">
-                <AppIcon :name="bannerEditingId ? 'pen' : 'plus'" class="size-4 text-cyan-600 dark:text-cyan-400" />
+                <AppIcon :name="bannerEditingId ? 'pen' : 'plus'" class="size-4 ui-text-accent" />
                 {{ bannerEditingId ? '编辑轮播项' : '新增轮播项' }}
               </h4>
               <button
@@ -336,7 +336,7 @@ export default defineComponent({
                     rows="2"
                     maxlength="300"
                     placeholder="描述文字（可选）"
-                    class="w-full resize-none rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                    class="w-full resize-none rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none ui-focus-accent dark:border-slate-600 dark:bg-slate-800"
                   />
                 </div>
 
@@ -475,26 +475,26 @@ export default defineComponent({
 
               <!-- 文字显示开关 -->
               <div class="mt-5 border-t border-slate-200 pt-5 dark:border-slate-700">
-                <h4 class="mb-3 flex items-center gap-2 text-sm font-bold"><AppIcon name="sliders" class="size-4 text-cyan-600 dark:text-cyan-400" />文字显示开关</h4>
+                <h4 class="mb-3 flex items-center gap-2 text-sm font-bold"><AppIcon name="sliders" class="size-4 ui-text-accent" />文字显示开关</h4>
                 <div class="flex flex-wrap gap-4">
                   <label class="inline-flex items-center gap-2 text-sm">
-                    <input type="checkbox" v-model="bannerForm.showKind" class="accent-cyan-500" />
+                    <input type="checkbox" v-model="bannerForm.showKind" class="ui-accent-control" />
                     显示分类标签（博客/随笔/...）
                   </label>
                   <label class="inline-flex items-center gap-2 text-sm">
-                    <input type="checkbox" v-model="bannerForm.showTitle" class="accent-cyan-500" />
+                    <input type="checkbox" v-model="bannerForm.showTitle" class="ui-accent-control" />
                     显示主标题
                   </label>
                   <label class="inline-flex items-center gap-2 text-sm">
-                    <input type="checkbox" v-model="bannerForm.showSubtitle" class="accent-cyan-500" />
+                    <input type="checkbox" v-model="bannerForm.showSubtitle" class="ui-accent-control" />
                     显示副标题
                   </label>
                   <label class="inline-flex items-center gap-2 text-sm">
-                    <input type="checkbox" v-model="bannerForm.showDesc" class="accent-cyan-500" />
+                    <input type="checkbox" v-model="bannerForm.showDesc" class="ui-accent-control" />
                     显示描述文字
                   </label>
                   <label class="inline-flex items-center gap-2 text-sm">
-                    <input type="checkbox" v-model="bannerForm.visible" class="accent-cyan-500" />
+                    <input type="checkbox" v-model="bannerForm.visible" class="ui-accent-control" />
                     前台显示
                   </label>
                 </div>
@@ -502,7 +502,7 @@ export default defineComponent({
 
               <!-- 主标题样式 -->
               <div class="mt-5 border-t border-slate-200 pt-5 dark:border-slate-700">
-                <h4 class="mb-3 flex items-center gap-2 text-sm font-bold"><AppIcon name="type" class="size-4 text-cyan-600 dark:text-cyan-400" />主标题样式</h4>
+                <h4 class="mb-3 flex items-center gap-2 text-sm font-bold"><AppIcon name="type" class="size-4 ui-text-accent" />主标题样式</h4>
                 <div class="grid gap-4 sm:grid-cols-3">
                   <div>
                     <label class="mb-1 block text-xs text-slate-500">字号 ({{ bannerForm.titleSize }}px)</label>
@@ -511,7 +511,7 @@ export default defineComponent({
                       type="range"
                       min="14"
                       max="120"
-                      class="w-full accent-cyan-500"
+                      class="w-full ui-accent-control"
                     />
                   </div>
                   <div>
@@ -538,7 +538,7 @@ export default defineComponent({
                       <input
                         v-model="bannerForm.titleColor"
                         type="text"
-                        class="flex-1 rounded-lg border border-slate-300 bg-slate-50/80 px-2 py-1.5 text-xs outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                        class="flex-1 rounded-lg border border-slate-300 bg-slate-50/80 px-2 py-1.5 text-xs outline-none ui-focus-accent dark:border-slate-600 dark:bg-slate-800"
                       />
                     </div>
                   </div>
@@ -547,7 +547,7 @@ export default defineComponent({
 
               <!-- 副标题样式 -->
               <div class="mt-5 border-t border-slate-200 pt-5 dark:border-slate-700">
-                <h4 class="mb-3 flex items-center gap-2 text-sm font-bold"><AppIcon name="type" class="size-4 text-cyan-600 dark:text-cyan-400" />副标题样式</h4>
+                <h4 class="mb-3 flex items-center gap-2 text-sm font-bold"><AppIcon name="type" class="size-4 ui-text-accent" />副标题样式</h4>
                 <div class="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label class="mb-1 block text-xs text-slate-500">字号 ({{ bannerForm.subtitleSize }}px)</label>
@@ -556,7 +556,7 @@ export default defineComponent({
                       type="range"
                       min="12"
                       max="48"
-                      class="w-full accent-cyan-500"
+                      class="w-full ui-accent-control"
                     />
                   </div>
                   <div>
@@ -571,7 +571,7 @@ export default defineComponent({
                       <input
                         v-model="bannerForm.subtitleColor"
                         type="text"
-                        class="flex-1 rounded-lg border border-slate-300 bg-slate-50/80 px-2 py-1.5 text-xs outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                        class="flex-1 rounded-lg border border-slate-300 bg-slate-50/80 px-2 py-1.5 text-xs outline-none ui-focus-accent dark:border-slate-600 dark:bg-slate-800"
                       />
                     </div>
                   </div>
@@ -580,7 +580,7 @@ export default defineComponent({
 
               <!-- 描述文字样式 -->
               <div class="mt-5 border-t border-slate-200 pt-5 dark:border-slate-700">
-                <h4 class="mb-3 flex items-center gap-2 text-sm font-bold"><AppIcon name="align-left" class="size-4 text-cyan-600 dark:text-cyan-400" />描述文字样式</h4>
+                <h4 class="mb-3 flex items-center gap-2 text-sm font-bold"><AppIcon name="align-left" class="size-4 ui-text-accent" />描述文字样式</h4>
                 <div class="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label class="mb-1 block text-xs text-slate-500">字号 ({{ bannerForm.descSize }}px)</label>
@@ -589,7 +589,7 @@ export default defineComponent({
                       type="range"
                       min="10"
                       max="36"
-                      class="w-full accent-cyan-500"
+                      class="w-full ui-accent-control"
                     />
                   </div>
                   <div>
@@ -604,7 +604,7 @@ export default defineComponent({
                       <input
                         v-model="bannerForm.descColor"
                         type="text"
-                        class="flex-1 rounded-lg border border-slate-300 bg-slate-50/80 px-2 py-1.5 text-xs outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                        class="flex-1 rounded-lg border border-slate-300 bg-slate-50/80 px-2 py-1.5 text-xs outline-none ui-focus-accent dark:border-slate-600 dark:bg-slate-800"
                       />
                     </div>
                   </div>
@@ -613,7 +613,7 @@ export default defineComponent({
 
               <!-- 位置控制 -->
               <div class="mt-5 border-t border-slate-200 pt-5 dark:border-slate-700">
-                <h4 class="mb-3 flex items-center gap-2 text-sm font-bold"><AppIcon name="move" class="size-4 text-cyan-600 dark:text-cyan-400" />位置控制</h4>
+                <h4 class="mb-3 flex items-center gap-2 text-sm font-bold"><AppIcon name="move" class="size-4 ui-text-accent" />位置控制</h4>
                 <div class="grid gap-4 sm:grid-cols-3">
                   <div>
                     <label class="mb-1 block text-xs text-slate-500">水平位置</label>
@@ -644,7 +644,7 @@ export default defineComponent({
                       type="range"
                       min="-30"
                       max="30"
-                      class="w-full accent-cyan-500"
+                      class="w-full ui-accent-control"
                     />
                   </div>
                 </div>

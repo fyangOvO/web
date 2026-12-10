@@ -66,7 +66,7 @@ onMounted(() => load($t('common.all')));
 <template>
   <div class="shell pb-10 pt-28 md:pt-36">
     <div class="mb-10 text-center">
-      <span class="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
+      <span class="text-sm font-semibold uppercase tracking-[0.2em] ui-text-accent">
         Blog
       </span>
       <h1 class="mt-2 text-3xl font-bold tracking-tight md:text-5xl">{{ $t('blog.title') }}</h1>
@@ -111,7 +111,7 @@ onMounted(() => load($t('common.all')));
       <div v-if="totalPages > 1" class="mt-14 flex items-center justify-center gap-3">
         <button
           type="button"
-          class="grid size-10 place-items-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-cyan-400 hover:text-cyan-500 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
+          class="grid size-10 place-items-center rounded-full border border-slate-200 text-slate-600 transition-colors ui-border-accent-hover ui-hover-accent disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
           :disabled="page <= 1"
           :aria-label="$t('common.prev')"
           @click="goPage(page - 1)"
@@ -123,7 +123,7 @@ onMounted(() => load($t('common.all')));
         </span>
         <button
           type="button"
-          class="grid size-10 place-items-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-cyan-400 hover:text-cyan-500 disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
+          class="grid size-10 place-items-center rounded-full border border-slate-200 text-slate-600 transition-colors ui-border-accent-hover ui-hover-accent disabled:opacity-40 dark:border-slate-700 dark:text-slate-300"
           :disabled="page >= totalPages"
           :aria-label="$t('common.next')"
           @click="goPage(page + 1)"

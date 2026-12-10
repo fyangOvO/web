@@ -13,12 +13,22 @@
 import { onBeforeUnmount, onMounted, nextTick, ref, computed } from 'vue';
 import { useSettings } from '../../composables/useSettings';
 import { buildCompanionVars, getCompanionSkin } from '../../composables/useCompanionSkin';
-import { isCompanionStyle, resolveCompanionStyleUrl } from '../../composables/useCompanionStyles';
+import {
+  getCompanionStyle,
+  isCompanionStyle,
+  resolveCompanionActions,
+  resolveCompanionStillUrl,
+  resolveCompanionStyleUrl,
+  type CompanionAction,
+} from '../../composables/useCompanionStyles';
 import AppIcon from './AppIcon.vue';
 import { getProfile, type Profile } from '../../api';
 import { useI18n } from '../../composables/useI18n';
 
 type PetMood = 'idle' | 'happy' | 'think' | 'wave' | 'sleep';
+
+/** 当前角色的状态，驱动图片型造型的动作组切换 */
+const mood = ref<PetMood>('idle');
 
 const {
   companionEnabled,
@@ -27,6 +37,7 @@ const {
   companionIdleAnimImage,
   companionCustomImage,
   companionSays,
+  companionActionConfigs,
 } = useSettings();
 
 const { $t } = useI18n();
@@ -67,6 +78,8 @@ const useAvatarImage = computed(
 );
 /** 是否為美術風格造型（图片型，优先级低于 idle 動圖 / 自定義圖） */
 const useStyleImage = computed(() => isCompanionStyle(companionSkin.value));
+/** 当前图片造型是否为逐帧动图：动图自带动作，前台不再叠 CSS 位移 */
+const animatedStyle = computed(() => getCompanionStyle(companionSkin.value)?.animated === true);
 /**
  * 是否走內置矢量繪製。
  * 注意：avatar 造型在頭像尚未載入時也要 fallback 到矢量角色，
@@ -75,14 +88,39 @@ const useStyleImage = computed(() => isCompanionStyle(companionSkin.value));
 const useDrawnSkin = computed(
   () => !useIdleAnimImage.value && !useCustomImage.value && !useAvatarImage.value && !useStyleImage.value,
 );
-/** 最終顯示的圖片（idle 動圖 > 自定義造型 > 個人頭像 > 風格造型） */
+/* ---- 動作組：默认待机循环，点选项才切动作 ---- */
+/** 当前角色实际生效的动作列表（后台配置优先） */
+const companionActions = computed<CompanionAction[]>(() =>
+  resolveCompanionActions(companionSkin.value, companionActionConfigs.value),
+);
+/** 待机图（常驻循环） */
+const idleImage = computed(() => {
+  const idle = companionActions.value.find((a) => a.isIdle || a.key === 'idle');
+  return idle?.image || resolveCompanionStyleUrl(companionSkin.value);
+});
+/** 当前显示的动作图：默认是待机，点选项后临时切换 */
+const activeActionImage = ref('');
+/** 最终展示的风格造型图（动作触发 > 待机） */
+const styleImage = computed(() => activeActionImage.value || idleImage.value);
+/** 点开动作菜单显示与否 */
+const actionMenuVisible = ref(false);
+/** 当前正在播放的动作 key（用于高亮） */
+const activeActionKey = ref('');
+
+/**
+ * 最終顯示的圖片（idle 動圖 > 自定義造型 > 個人頭像 > 風格造型）。
+ */
 const finalImage = computed(
   () =>
     (useIdleAnimImage.value && companionIdleAnimImage.value) ||
     (useCustomImage.value && companionCustomImage.value) ||
     (useAvatarImage.value && profileAvatar.value) ||
-    (useStyleImage.value && resolveCompanionStyleUrl(companionSkin.value)) ||
+    (useStyleImage.value && styleImage.value) ||
     '',
+);
+/** 摺疊膠囊用靜態立繪，避免小尺寸裡播整段動圖 */
+const collapsedImage = computed(() =>
+  useStyleImage.value ? resolveCompanionStillUrl(companionSkin.value) : finalImage.value,
 );
 
 /** 內置語氣泡 */
@@ -119,7 +157,6 @@ const BUBBLE_GAP = 8;
 
 // ---- 響應式狀態 ----
 const collapsed = ref(false);
-const mood = ref<PetMood>('idle');
 const bubble = ref('');
 const bubbleVisible = ref(false);
 const dragging = ref(false);
@@ -149,6 +186,8 @@ let idleSleepTimer: ReturnType<typeof setTimeout> | null = null;
 let monologueTimer: ReturnType<typeof setTimeout> | null = null;
 /** 工具列自動隱藏 */
 let toolsTimer: ReturnType<typeof setTimeout> | null = null;
+/** 动作播放计时：到点回待机图 */
+let actionTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** 無互動多久進入睡眠 */
 const SLEEP_AFTER_MS = 75_000;
@@ -187,6 +226,7 @@ onBeforeUnmount(() => {
   monologueTimer = clearTimer(monologueTimer);
   idleSleepTimer = clearTimer(idleSleepTimer);
   toolsTimer = clearTimer(toolsTimer);
+  actionTimer = clearTimer(actionTimer);
   window.removeEventListener('mousemove', onUserActivity);
   window.removeEventListener('touchstart', onUserActivity);
   window.removeEventListener('keydown', onUserActivity);
@@ -272,6 +312,43 @@ function showBubble(m: PetMood, text?: string) {
     bubbleVisible.value = false;
     if (mood.value !== 'sleep') mood.value = 'idle';
   }, bubbleDuration(bubble.value));
+}
+
+/* ---- 動作組觸發：点选项才播，播完回待机 ---- */
+/** 播放指定动作：切图 + 显示该动作气泡文字（有才显示），到点回待机 */
+function playAction(act: CompanionAction) {
+  if (!act.enabled) return;
+  actionMenuVisible.value = false;
+  actionTimer = clearTimer(actionTimer);
+  if (act.image) {
+    activeActionImage.value = act.image;
+    activeActionKey.value = act.key;
+  }
+  // 用对应情绪的气泡；动作自带文字优先
+  const moodForBubble: PetMood =
+    act.key === 'happy' || act.key === 'wave' || act.key === 'think' || act.key === 'sleep'
+      ? act.key
+      : 'idle';
+  showBubble(moodForBubble, act.bubble || undefined);
+  const duration = act.bubble ? bubbleDuration(act.bubble) : 4200;
+  actionTimer = setTimeout(() => {
+    activeActionImage.value = '';
+    activeActionKey.value = '';
+  }, duration);
+}
+
+/** 点击身体：图片型带动作时弹动作菜单，否则走原点击逻辑 */
+function onClickPetWithActions(e: MouseEvent) {
+  if (dragging.value) return;
+  if (useStyleImage.value && companionActions.value.some((a) => a.enabled && !a.isIdle && a.key !== 'idle')) {
+    actionMenuVisible.value = !actionMenuVisible.value;
+    if (actionMenuVisible.value) {
+      bubbleVisible.value = false;
+      flashTools();
+    }
+    return;
+  }
+  onClickPet(e);
 }
 
 /**
@@ -374,6 +451,15 @@ function toggleCollapse() {
   if (!collapsed.value) showBubble('happy', $t('companion.returnMsg'));
 }
 function doWave() { showBubble('wave'); spawnHearts(); }
+/** 工具列按钮：动作组角色打开动作菜单，其余挥手 */
+function openActionsOrWave() {
+  if (useStyleImage.value && companionActions.value.some((a) => a.enabled && !a.isIdle && a.key !== 'idle')) {
+    actionMenuVisible.value = !actionMenuVisible.value;
+    bubbleVisible.value = false;
+  } else {
+    doWave();
+  }
+}
 </script>
 
 <template>
@@ -411,6 +497,28 @@ function doWave() { showBubble('wave'); spawnHearts(); }
       </div>
     </Transition>
 
+    <!-- 動作選擇菜單：点击看板娘弹出，点选项才播动作 -->
+    <Transition name="bubble">
+      <div
+        v-if="actionMenuVisible && !collapsed"
+        class="action-menu"
+        :class="bubblePosition"
+        :style="bubbleStyle"
+      >
+        <button
+          v-for="act in companionActions.filter((a) => a.enabled && !a.isIdle && a.key !== 'idle')"
+          :key="act.key"
+          type="button"
+          class="action-menu-item"
+          :class="{ active: activeActionKey === act.key }"
+          @click.stop="playAction(act)"
+        >
+          <img v-if="act.image" :src="act.image" :alt="act.label" class="size-5 rounded object-contain" />
+          <span>{{ act.label }}</span>
+        </button>
+      </div>
+    </Transition>
+
     <!-- 點擊愛心特效 -->
     <div class="heart-layer" aria-hidden="true">
       <AppIcon
@@ -426,7 +534,7 @@ function doWave() { showBubble('wave'); spawnHearts(); }
     <div
       class="pet-body"
       :class="{ 'is-img': !useDrawnSkin }"
-      @click="onClickPet"
+      @click="onClickPetWithActions"
       @dblclick="onDoubleClickPet"
     >
 
@@ -443,8 +551,9 @@ function doWave() { showBubble('wave'); spawnHearts(); }
       <!-- 自定義造型圖 / 個人頭像 / 美術風格造型 -->
       <img
         v-else-if="useCustomImage || useAvatarImage || useStyleImage"
+        :key="finalImage"
         class="pet-custom-img"
-        :class="[`idle-${companionIdleAnim}`, { 'pet-style-img': useStyleImage }]"
+        :class="[`idle-${animatedStyle ? 'none' : companionIdleAnim}`, { 'pet-style-img': useStyleImage }]"
         :src="finalImage"
         :alt="$t('companion.alt')"
         draggable="false"
@@ -710,7 +819,7 @@ function doWave() { showBubble('wave'); spawnHearts(); }
 
       <!-- 摺疊狀態：變成一顆可拖動的頭像膠囊 -->
       <button v-if="collapsed" class="pet-collapsed" :title="$t('companion.expandBtn')" @click.stop="toggleCollapse">
-        <img v-if="useStyleImage" :src="finalImage" :alt="$t('companion.alt')" class="size-full object-contain" draggable="false" />
+        <img v-if="useStyleImage" :src="collapsedImage" :alt="$t('companion.alt')" class="size-full object-contain" draggable="false" />
         <svg v-else viewBox="0 0 40 40" class="size-8" aria-hidden="true">
           <ellipse cx="20" cy="36" rx="11" ry="2.4" fill="#0f172a" opacity="0.14" />
           <!-- 後髮 -->
@@ -736,7 +845,7 @@ function doWave() { showBubble('wave'); spawnHearts(); }
 
     <!-- 工具列 -->
     <div v-if="!collapsed" class="toolbar">
-      <button class="tool-btn" :title="$t('companion.greet')" @click.stop="doWave">
+      <button class="tool-btn" :title="$t('companion.greet')" @click.stop="openActionsOrWave">
         <AppIcon name="sparkle" class="size-3" />
       </button>
       <button class="tool-btn" :title="$t('companion.rest')" @click.stop="enterSleep()">
@@ -800,6 +909,45 @@ function doWave() { showBubble('wave'); spawnHearts(); }
 }
 .bubble.left  .bubble-tail { right: -4px; transform: rotate(45deg); }
 .bubble.right .bubble-tail { left:  -4px; transform: rotate(45deg); }
+
+/* 動作選擇菜單：与气泡同样贴着角色，纵向排列 */
+.action-menu {
+  position: absolute;
+  top: -8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 104px;
+  max-height: 232px;
+  overflow-y: auto;
+  padding: 6px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 14px;
+  box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.22);
+}
+.action-menu.left  { left: var(--bubble-offset, -162px); transform-origin: bottom right; }
+.action-menu.right { right: var(--bubble-offset, -162px); transform-origin: bottom left; }
+.action-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.action-menu-item:hover { background: rgba(var(--accent-1-rgb), 0.12); color: var(--accent-1); }
+.action-menu-item.active { background: rgba(var(--accent-1-rgb), 0.18); color: var(--accent-1); }
 
 @keyframes bubble-pop {
   0%   { transform: scale(0.55) translateY(12px); opacity: 0; }
@@ -1092,11 +1240,30 @@ function doWave() { showBubble('wave'); spawnHearts(); }
   color: #e2e8f0;
 }
 :global(html.dark) .bubble-tail { background: rgba(30, 41, 59, 0.94); }
+:global(html.dark) .action-menu {
+  background: rgba(30, 41, 59, 0.96);
+  border-color: rgba(148, 163, 184, 0.25);
+}
+:global(html.dark) .action-menu-item { color: #e2e8f0; }
 :global(html.dark) .pet-collapsed,
 :global(html.dark) .tool-btn {
   background: rgba(30, 41, 59, 0.9);
   border-color: rgba(148, 163, 184, 0.28);
   color: #cbd5e1;
+}
+
+/* ====== 移動端：本體縮小，減少對內容的遮擋 ====== */
+@media (max-width: 640px) {
+  .pet-body {
+    width: 76px;
+    height: 96px;
+    transform-origin: bottom right;
+  }
+  .bubble {
+    max-width: min(200px, calc(100vw - 96px));
+    font-size: 12px;
+  }
+  .action-menu { max-height: 190px; }
 }
 
 /* ====== 無障礙：尊重系統的減少動效偏好 ====== */

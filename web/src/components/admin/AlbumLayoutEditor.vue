@@ -53,9 +53,9 @@ function update<K extends keyof AlbumPhotoSettings>(key: K, value: AlbumPhotoSet
     <div v-else class="mb-3" />
 
     <!-- 快速預設：一鍵填入整套參數 -->
-    <div class="mb-4 rounded-lg border border-cyan-200/70 bg-cyan-50/50 p-3 dark:border-cyan-800/50 dark:bg-cyan-950/20">
+    <div class="mb-4 rounded-lg border ui-border-accent ui-bg-accent-soft p-3">
       <label class="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
-        <AppIcon name="sparkles" class="size-3.5 text-cyan-500" />
+        <AppIcon name="sparkles" class="size-3.5 ui-text-accent" />
         快速預設（點一下套用，之後仍可微調）
       </label>
       <UiSegmented

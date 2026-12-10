@@ -80,7 +80,7 @@ async function copyCode(content: string) {
             <span
               v-for="t in post.tags"
               :key="t"
-              class="rounded-full bg-cyan-500/10 px-3 py-1 text-xs font-medium text-cyan-700 dark:text-cyan-400"
+              class="rounded-full ui-bg-accent-soft px-3 py-1 text-xs font-medium ui-text-accent"
             >
               {{ t }}
             </span>

@@ -1,0 +1,23 @@
+{
+  "id": "rulinwaishi",
+  "title": "儒林外史",
+  "author": "吴敬梓",
+  "category": "讽刺",
+  "desc": "以冷峻幽默的笔触描摹科举制度下的读书人群像，中国古典讽刺小说的高峰。",
+  "words": 350000,
+  "chapterCount": 0,
+  "cover": "",
+  "rating": 9.4,
+  "tags": [
+    "经典",
+    "公版",
+    "讽刺"
+  ],
+  "externalOnly": true,
+  "platforms": [
+    "weread",
+    "qidian",
+    "douban"
+  ],
+  "chapters": []
+}

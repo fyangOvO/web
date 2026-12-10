@@ -250,7 +250,7 @@ onMounted(() => {
         @click.self="closeCategoryPwd"
       >
         <div class="modal-surface w-full max-w-xs rounded-2xl p-6 text-center shadow-2xl">
-          <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-lg">
+          <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full ui-icon-accent">
             <AppIcon name="lock" class="size-6" />
           </div>
           <h2 class="mb-1 text-base font-semibold text-slate-900 dark:text-white">{{ $t('album.categoryNeedsPassword') }}</h2>
@@ -260,13 +260,13 @@ onMounted(() => {
               v-model="categoryPwd"
               type="password"
               :placeholder="$t('album.categoryPasswordPlaceholder')"
-              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200"
+              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none ui-focus-accent dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200"
               autocomplete="off"
               autofocus
             />
             <button
               type="submit"
-              class="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 py-2 text-sm font-medium text-white transition-all hover:shadow-lg disabled:opacity-60"
+              class="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg ui-active-gradient py-2 text-sm font-medium text-white transition-all hover:shadow-lg disabled:opacity-60"
               :disabled="categoryPwdLoading"
             >
               <AppIcon :name="categoryPwdLoading ? 'refresh-cw' : 'check'" class="size-4" />

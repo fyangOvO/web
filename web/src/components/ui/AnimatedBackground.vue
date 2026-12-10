@@ -32,6 +32,11 @@ const bgMap: Record<string, ReturnType<typeof defineAsyncComponent>> = {
   'video-text': defineAsyncComponent(() => import('../backgrounds/VideoTextBackground.vue')),
   thunderstorm: defineAsyncComponent(() => import('../backgrounds/ThunderstormBackground.vue')),
   wavy: defineAsyncComponent(() => import('../backgrounds/WavyBackground.vue')),
+  'soap-bubbles': defineAsyncComponent(() => import('../backgrounds/SoapBubblesBackground.vue')),
+  'dandelion-field': defineAsyncComponent(() => import('../backgrounds/DandelionFieldBackground.vue')),
+  'lava-bubble': defineAsyncComponent(() => import('../backgrounds/LavaBubbleBackground.vue')),
+  'ink-bloom': defineAsyncComponent(() => import('../backgrounds/InkBloomBackground.vue')),
+  'aurora-veil': defineAsyncComponent(() => import('../backgrounds/AuroraVeilBackground.vue')),
 };
 
 const ActiveBg = computed(() => bgMap[backgroundType.value] || bgMap.aurora);

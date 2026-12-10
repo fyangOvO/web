@@ -267,7 +267,9 @@ onUnmounted(() => {
 /* 面板位置：贴着球垂直居中 */
 const panelTop = computed(() => {
   const t = ballTop.value ?? window.innerHeight / 2;
-  return Math.max(8, Math.min(window.innerHeight - 420, t - 140));
+  // 面板高度随视口收缩，避免矮屏上 innerHeight-420 为负导致面板被推出屏幕
+  const maxTop = Math.max(8, window.innerHeight - Math.min(420, window.innerHeight - 16));
+  return Math.max(8, Math.min(maxTop, t - 140));
 });
 const panelRight = computed(() => {
   const l = ballLeft.value ?? window.innerWidth - BALL - MARGIN;
@@ -329,12 +331,12 @@ const panelRight = computed(() => {
   <Transition name="slide-fade">
     <section
       v-if="playerOpen"
-      class="fixed z-40 w-[340px] max-w-[80vw] overflow-hidden rounded-2xl border shadow-2xl"
+      class="fixed z-40 flex max-h-[calc(100dvh-2rem)] w-[min(340px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border shadow-2xl"
       :style="panelStyle"
     >
       <!-- 标题栏 -->
       <header
-        class="flex items-center justify-between px-4 py-3"
+        class="flex shrink-0 items-center justify-between px-4 py-3"
         :style="headerStyle"
       >
         <div class="flex items-center gap-2 text-sm font-semibold">
@@ -352,7 +354,7 @@ const panelRight = computed(() => {
         </button>
       </header>
 
-      <div class="space-y-3 p-4 text-sm">
+      <div class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 text-sm">
         <!-- 搜索框：输入即搜的引导 + 清除 + 加载态 -->
         <div class="flex gap-2">
           <div class="relative min-w-0 flex-1">

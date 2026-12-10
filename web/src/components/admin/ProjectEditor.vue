@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue';
 import type { Project } from '../../types';
 import AppIcon from '../ui/AppIcon.vue';
 import { GITHUB_URL } from '../../composables/useSocialLinks';
-import { adminUploadImage } from '../../api';
+import { adminUploadImage, adminUploadNoteImages } from '../../api';
 import { showToast } from '../../composables/admin/adminToast';
 
 const props = defineProps<{ project: Project | null }>();
@@ -38,6 +38,8 @@ const ICON_OPTIONS = [
 const form = reactive({
   title: props.project?.title ?? '',
   desc: props.project?.desc ?? '',
+  detailsText: (props.project?.details ?? []).join('\n'),
+  galleryText: (props.project?.gallery ?? []).join('\n'),
   techText: (props.project?.tech ?? []).join(', '),
   tagsText: (props.project?.tags ?? []).join(', '),
   repo: props.project?.repo ?? GITHUB_URL,
@@ -57,6 +59,25 @@ const gradientOptions = computed(() => {
 });
 
 const coverUploading = ref(false);
+const galleryUploading = ref(false);
+
+async function onGalleryChange(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const files = Array.from(input.files ?? []);
+  if (!files.length) return;
+  galleryUploading.value = true;
+  try {
+    const { urls } = await adminUploadNoteImages(files);
+    const current = form.galleryText.trim() ? form.galleryText.split('\n').filter(Boolean) : [];
+    form.galleryText = [...current, ...urls].slice(0, 9).join('\n');
+    showToast(`已上传 ${urls.length} 张截图`);
+  } catch {
+    showToast('截图上传失败');
+  } finally {
+    galleryUploading.value = false;
+    input.value = '';
+  }
+}
 
 async function onCoverChange(e: Event) {
   const input = e.target as HTMLInputElement;
@@ -81,6 +102,16 @@ function save() {
     id: props.project?.id,
     title: form.title.trim(),
     desc: form.desc.trim(),
+    details: form.detailsText
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 12),
+    gallery: form.galleryText
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 9),
     tech: form.techText
       .split(/[,，]/)
       .map((s) => s.trim())
@@ -142,6 +173,42 @@ function save() {
             rows="3"
             maxlength="300"
             placeholder="一句话介绍项目"
+            class="w-full resize-y rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-[rgb(var(--accent-1-rgb))] dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+          />
+        </div>
+
+        <div>
+          <label class="mb-1.5 block text-sm font-medium">图文详情要点（每行一条）</label>
+          <textarea
+            v-model="form.detailsText"
+            rows="6"
+            placeholder="核心玩法、实现规模、验证结果…"
+            class="w-full resize-y rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-[rgb(var(--accent-1-rgb))] dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+          />
+        </div>
+
+        <div>
+          <div class="mb-1.5 flex items-center justify-between gap-3">
+            <label class="text-sm font-medium">项目截图（每行一个图片地址）</label>
+            <label
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg ui-bg-accent-soft ui-text-accent px-3 py-1.5 text-xs font-medium"
+            >
+              <AppIcon name="upload" class="size-3.5" />
+              {{ galleryUploading ? '上传中…' : '上传截图' }}
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                class="hidden"
+                :disabled="galleryUploading"
+                @change="onGalleryChange"
+              />
+            </label>
+          </div>
+          <textarea
+            v-model="form.galleryText"
+            rows="3"
+            placeholder="/uploads/example.png"
             class="w-full resize-y rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-[rgb(var(--accent-1-rgb))] dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
           />
         </div>

@@ -58,7 +58,7 @@ onMounted(async () => {
 <template>
   <section class="glass rounded-3xl p-6">
     <h3 class="flex items-center gap-2 text-sm font-bold">
-      <span class="grid size-7 place-items-center rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/25">
+      <span class="ui-icon-accent grid size-7 place-items-center rounded-lg">
         <AppIcon name="server" class="size-3.5" />
       </span>
       {{ $t('stats.title') }}
@@ -68,13 +68,13 @@ onMounted(async () => {
     <div class="mt-4 space-y-2.5">
       <div v-for="p in timeProgress" :key="p.label" class="flex items-center gap-3">
         <span class="w-8 shrink-0 text-xs text-slate-500 dark:text-slate-400">{{ p.label }}</span>
-        <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-violet-500/10">
+        <div class="ui-progress-track h-1.5 flex-1 overflow-hidden rounded-full">
           <div
-            class="h-full rounded-full bg-gradient-to-r from-violet-500 to-purple-500 transition-all duration-500"
+            class="ui-progress-fill h-full rounded-full transition-all duration-500"
             :style="{ width: `${p.pct}%` }"
           />
         </div>
-        <span class="w-12 shrink-0 text-right text-xs font-semibold tabular-nums text-violet-600 dark:text-violet-400">
+        <span class="ui-text-accent-2 w-12 shrink-0 text-right text-xs font-semibold tabular-nums">
           {{ p.pct.toFixed(2) }}%
         </span>
       </div>

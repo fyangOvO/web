@@ -71,7 +71,7 @@ async function submit() {
 <template>
   <div class="shell pb-10 pt-28 md:pt-36">
     <div class="mb-10 text-center">
-      <span class="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
+      <span class="text-sm font-semibold uppercase tracking-[0.2em] ui-text-accent">
         Contact
       </span>
       <h1 class="mt-2 text-3xl font-bold tracking-tight md:text-5xl">{{ $t('contact.title') }}</h1>
@@ -87,7 +87,7 @@ async function submit() {
           <h2 class="text-lg font-semibold">{{ $t('contact.infoTitle') }}</h2>
           <ul class="mt-6 space-y-5 text-sm">
             <li class="flex items-center gap-4">
-              <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
+              <span class="grid size-11 shrink-0 place-items-center rounded-xl ui-bg-accent-soft ui-text-accent">
                 <AppIcon name="mail" class="size-5" />
               </span>
               <div>
@@ -101,26 +101,26 @@ async function submit() {
               </div>
             </li>
             <li class="flex items-center gap-4">
-              <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
+              <span class="grid size-11 shrink-0 place-items-center rounded-xl ui-bg-accent-soft ui-text-accent">
                 <AppIcon name="map-pin" class="size-5" />
               </span>
               <div>
                 <div class="text-slate-400">{{ $t('contact.locationLabel') }}</div>
                 <button
                   type="button"
-                  class="group flex items-center gap-1.5 font-medium transition-colors hover:text-cyan-600 dark:hover:text-cyan-400"
+                  class="group flex items-center gap-1.5 font-medium transition-colors ui-hover-accent"
                   @click="openMap"
                 >
                   {{ profile?.location ?? 'Jiangsu · Nanjing' }}
                   <AppIcon
                     name="external"
-                    class="size-3.5 text-slate-300 transition-all group-hover:translate-x-0.5 group-hover:text-cyan-500 dark:text-slate-600"
+                    class="size-3.5 text-slate-300 transition-all group-hover:translate-x-0.5 ui-group-hover-accent dark:text-slate-600"
                   />
                 </button>
               </div>
             </li>
             <li class="flex items-center gap-4">
-              <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
+              <span class="grid size-11 shrink-0 place-items-center rounded-xl ui-bg-accent-soft ui-text-accent">
                 <AppIcon name="github" class="size-5" />
               </span>
               <div>
@@ -142,7 +142,7 @@ async function submit() {
           <p class="font-semibold text-slate-800 dark:text-slate-200">{{ $t('contact.responseSpeed') }}</p>
           <p class="mt-2">
             {{ $tFmt('contact.responseDesc', { hours: '24h' }) }}
-            <RouterLink to="/privacy" class="link-underline text-cyan-600 dark:text-cyan-400">
+            <RouterLink to="/privacy" class="link-underline ui-text-accent">
               {{ $t('contact.privacyPolicy') }}
             </RouterLink>。
           </p>
@@ -163,7 +163,7 @@ async function submit() {
                 type="text"
                 maxlength="30"
                 :placeholder="$t('contact.formNamePlaceholder')"
-                class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-slate-400 focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+                class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-slate-400 ui-focus-accent dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
               />
             </div>
             <div>
@@ -174,7 +174,7 @@ async function submit() {
                 type="email"
                 maxlength="100"
                 :placeholder="$t('contact.formEmailPlaceholder')"
-                class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-slate-400 focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+                class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-slate-400 ui-focus-accent dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
               />
             </div>
           </div>
@@ -186,7 +186,7 @@ async function submit() {
               rows="6"
               maxlength="1000"
               :placeholder="$t('contact.formMessagePlaceholder')"
-              class="w-full resize-none rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-slate-400 focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+              class="w-full resize-none rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-slate-400 ui-focus-accent dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
             />
           </div>
 

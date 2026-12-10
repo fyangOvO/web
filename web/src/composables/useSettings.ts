@@ -1,5 +1,6 @@
 import { ref } from 'vue';
-import { getSettings, adminUpdateSettings, type SiteSettings, type AlbumLayout, type AdminPageLink } from '../api';
+import { getSettings, adminUpdateSettings, type SiteSettings, type AlbumLayout, type NotesLayout, type AdminPageLink, type CustomSource, type ThemesConfig } from '../api';
+import { DEFAULT_THEMES_CONFIG, normalizeThemesConfig } from './siteThemesConfig';
 import { DEFAULT_FX_BACKGROUNDS, resolveFxConfig, type FxBackgroundsConfig } from './useBackgroundTemplates';
 import { resolveAdminPageLinks } from './useAdminPageLinks';
 import { DEFAULT_ADMIN_QUICK_LINKS, resolveAdminQuickLinks } from './admin/useAdminQuickLinks';
@@ -10,7 +11,20 @@ export const DEFAULT_ALBUM_LAYOUT: AlbumLayout = {
   photos: { layout: 'masonry', columns: 'auto', gap: 'md', ratio: 'original', rounded: true },
 };
 
+/** 图文版面默认值（与后端 DEFAULT_NOTES_LAYOUT 保持一致） */
+export const DEFAULT_NOTES_LAYOUT: NotesLayout = {
+  layout: 'masonry',
+  columns: 'auto',
+  gap: 'md',
+  ratio: 'original',
+  showAuthor: true,
+  showLikes: true,
+  showDate: false,
+};
+
 // 模块级单例状态（所有组件共享同一份）
+/** 自定义来源（正版平台搜索地址模板） */
+const customSources = ref<CustomSource[]>([]);
 const fancyButtons = ref(false);
 const showCarousel = ref(true);
 const carouselPaginate = ref(true);
@@ -45,6 +59,8 @@ const companionIdleAnim = ref<SiteSettings['companionIdleAnim']>('bob');
 const companionIdleAnimImage = ref('');
 const companionCustomImage = ref('');
 const companionSays = ref<string[]>([]);
+const companionActionConfigs = ref<Record<string, import('../api').CompanionAction[]>>({});
+const companionHiddenStyles = ref<string[]>([]);
 const siteFont = ref('default');
 const siteLanguage = ref<'zh-Hant' | 'zh-Hans' | 'en'>('zh-Hant');
 const navItems = ref<{ to: string; label: string; icon?: string; hidden?: boolean }[]>([]);
@@ -53,11 +69,17 @@ const albumLayout = ref<AlbumLayout>({
   wall: { ...DEFAULT_ALBUM_LAYOUT.wall },
   photos: { ...DEFAULT_ALBUM_LAYOUT.photos },
 });
+const notesLayout = ref<NotesLayout>({ ...DEFAULT_NOTES_LAYOUT });
+// 双站点主题配置（个人网站 / 娱乐中心）
+const themeConfig = ref<ThemesConfig>(normalizeThemesConfig(DEFAULT_THEMES_CONFIG));
 const loaded = ref(false);
+/** 首次加载期间的并发调用复用同一个请求，避免守卫与 App 各拉一次设置 */
+let settingsInFlight: Promise<void> | null = null;
 
-async function fetchSettings() {
+async function doFetchSettings() {
   try {
     const data = await getSettings();
+    customSources.value = Array.isArray(data.customSources) ? data.customSources : [];
     fancyButtons.value = data.fancyButtons;
     showCarousel.value = data.showCarousel;
     carouselPaginate.value = data.carouselPaginate ?? true;
@@ -87,6 +109,8 @@ async function fetchSettings() {
     companionIdleAnimImage.value = data.companionIdleAnimImage || '';
     companionCustomImage.value = data.companionCustomImage || '';
     companionSays.value = Array.isArray(data.companionSays) ? data.companionSays : [];
+    companionActionConfigs.value = data.companionActionConfigs || {};
+    companionHiddenStyles.value = Array.isArray(data.companionHiddenStyles) ? data.companionHiddenStyles : [];
     siteFont.value = data.siteFont || 'default';
     siteLanguage.value = ['zh-Hant', 'zh-Hans', 'en'].includes(data.siteLanguage) ? data.siteLanguage : 'zh-Hant';
     navItems.value = Array.isArray(data.navItems) ? data.navItems : [];
@@ -96,6 +120,8 @@ async function fetchSettings() {
         photos: { ...DEFAULT_ALBUM_LAYOUT.photos, ...data.albumLayout.photos },
       };
     }
+    notesLayout.value = { ...DEFAULT_NOTES_LAYOUT, ...(data.notesLayout || {}) };
+    themeConfig.value = normalizeThemesConfig(data.themeConfig);
   } catch {
     /* 默认值 */
   } finally {
@@ -103,8 +129,17 @@ async function fetchSettings() {
   }
 }
 
+function fetchSettings(): Promise<void> {
+  if (loaded.value) return Promise.resolve();
+  if (!settingsInFlight) {
+    settingsInFlight = doFetchSettings().finally(() => { settingsInFlight = null; });
+  }
+  return settingsInFlight;
+}
+
 async function updateSettings(payload: Partial<SiteSettings>) {
   await adminUpdateSettings(payload);
+  if (Array.isArray(payload.customSources)) customSources.value = payload.customSources;
   if (typeof payload.fancyButtons === 'boolean') fancyButtons.value = payload.fancyButtons;
   if (typeof payload.showCarousel === 'boolean') showCarousel.value = payload.showCarousel;
   if (typeof payload.carouselPaginate === 'boolean') carouselPaginate.value = payload.carouselPaginate;
@@ -137,6 +172,10 @@ async function updateSettings(payload: Partial<SiteSettings>) {
   if (typeof payload.companionIdleAnimImage === 'string') companionIdleAnimImage.value = payload.companionIdleAnimImage;
   if (typeof payload.companionCustomImage === 'string') companionCustomImage.value = payload.companionCustomImage;
   if (Array.isArray(payload.companionSays)) companionSays.value = payload.companionSays;
+  if (payload.companionActionConfigs && typeof payload.companionActionConfigs === 'object') {
+    companionActionConfigs.value = payload.companionActionConfigs;
+  }
+  if (Array.isArray(payload.companionHiddenStyles)) companionHiddenStyles.value = payload.companionHiddenStyles;
   if (typeof payload.siteFont === 'string') siteFont.value = payload.siteFont;
   if (payload.siteLanguage === 'zh-Hant' || payload.siteLanguage === 'zh-Hans' || payload.siteLanguage === 'en') {
     siteLanguage.value = payload.siteLanguage;
@@ -148,11 +187,23 @@ async function updateSettings(payload: Partial<SiteSettings>) {
       photos: { ...DEFAULT_ALBUM_LAYOUT.photos, ...payload.albumLayout.photos },
     };
   }
+  if (payload.notesLayout) {
+    notesLayout.value = { ...DEFAULT_NOTES_LAYOUT, ...payload.notesLayout };
+  }
+  if (payload.themeConfig) themeConfig.value = normalizeThemesConfig(payload.themeConfig);
+}
+
+/** 后台保存双主题配置 */
+async function saveThemeConfig(next: ThemesConfig) {
+  const normalized = normalizeThemesConfig(next);
+  await updateSettings({ themeConfig: normalized });
+  themeConfig.value = normalized;
 }
 
 export function useSettings() {
   if (!loaded.value) fetchSettings();
   return {
+    customSources,
     fancyButtons,
     showCarousel,
     carouselPaginate,
@@ -181,12 +232,17 @@ export function useSettings() {
     companionIdleAnimImage,
     companionCustomImage,
     companionSays,
+    companionActionConfigs,
+    companionHiddenStyles,
     siteFont,
     siteLanguage,
     navItems,
     albumLayout,
+    notesLayout,
+    themeConfig,
     loaded,
     fetchSettings,
     updateSettings,
+    saveThemeConfig,
   };
 }

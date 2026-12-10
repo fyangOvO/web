@@ -73,7 +73,7 @@ export default defineComponent({
                   :href="l.url"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="link-underline max-w-[45%] truncate text-xs text-cyan-600 dark:text-cyan-400"
+                  class="link-underline max-w-[45%] truncate text-xs ui-text-accent"
                 >
                   {{ l.url }}
                 </a>

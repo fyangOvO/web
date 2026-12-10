@@ -20,7 +20,7 @@ export default defineComponent({
           <!-- 头像上传 -->
           <div class="mb-6 flex flex-wrap items-center gap-5 rounded-2xl border border-slate-200 bg-slate-50/60 p-5 dark:border-slate-700 dark:bg-slate-800/40">
             <div
-              class="grid size-24 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 text-2xl font-bold text-white shadow-lg shadow-cyan-500/30"
+              class="grid size-24 shrink-0 place-items-center overflow-hidden rounded-full ui-icon-accent text-2xl font-bold shadow-lg "
             >
               <img
                 v-if="pf.avatar"
@@ -36,7 +36,7 @@ export default defineComponent({
                 建议 200×200 方形图片，≤2MB。上传后保存资料才会生效。
               </p>
               <div class="mt-3 flex flex-wrap items-center gap-2">
-                <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-600 transition-colors hover:border-cyan-400 hover:text-cyan-600 dark:border-slate-600 dark:text-slate-300 dark:hover:text-cyan-400">
+                <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-600 transition-colors ui-border-accent-hover ui-hover-accent dark:border-slate-600 dark:text-slate-300 ">
                   <input
                     type="file"
                     accept="image/*"
@@ -80,12 +80,12 @@ export default defineComponent({
 
           <div class="mt-5">
             <label class="mb-1.5 block text-sm font-medium">个人简介（每行一段）</label>
-            <textarea v-model="pf.bio" rows="4" class="w-full resize-y rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200" />
+            <textarea v-model="pf.bio" rows="4" class="w-full resize-y rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none ui-focus-accent dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200" />
           </div>
 
           <div class="mt-5">
             <label class="mb-1.5 block text-sm font-medium">打字机标语（每行一句）</label>
-            <textarea v-model="pf.tagline" rows="3" class="w-full resize-y rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200" />
+            <textarea v-model="pf.tagline" rows="3" class="w-full resize-y rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none ui-focus-accent dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200" />
           </div>
 
           <div class="mt-5">

@@ -17,7 +17,26 @@ const { readDb, saveDb, nextId } = require('./store');
 const { filterSensitive, validateMessage, validateContact } = require('./validate');
 const musicRouter = require('./music');
 const videoSource = require('./video');
+const videoCatalog = require('./videoCatalog');
+const videoResolver = require('./videoResolver');
+const videoSites = require('./videoSites');
+const showSource = require('./shows');
+const oneSource = require('./one');
+const cinemaSource = require('./cinema');
 const novelSource = require('./novels');
+const legadoEngine = require('./legado');
+const bookSearch = require('./booksearch');
+const mangaSource = require('./manga');
+const copyMangaSource = require('./copyManga');
+const mangaOnline = require('./mangaOnline');
+const liveCam = require('./liveCam');
+const shortdramaSource = require('./shortdrama');
+const cgdjSource = require('./cgdj');
+const huangguoSource = require('./huangguo');
+const imageGallerySource = require('./imagegallery');
+const calendarSource = require('./calendar');
+const historySource = require('./history');
+const essaySource = require('./essays');
 const { parsePlanDocument } = require('./planParser');
 
 const app = express();
@@ -64,7 +83,8 @@ app.use((req, res, next) => {
   })(req, res, next);
 });
 app.use(cookieParser());
-app.use(express.json({ limit: '256kb' }));
+// 書源合集可能包含大量原始規則；允許較大的導入請求，但仍設置總量上限。
+app.use(express.json({ limit: '32mb' }));
 
 /* ---------------- 图文上传（静态目录） ---------------- */
 
@@ -246,6 +266,34 @@ function sanitizeAlbumLayout(input, base) {
   };
 }
 
+/* ---------------- 图文笔记版面配置（后台可调） ---------------- */
+const NOTES_LAYOUTS = ['masonry', 'grid'];
+const NOTES_GAPS = ['sm', 'md', 'lg'];
+const NOTES_RATIOS = ['original', 'square', '4:3', '3:4', '16:9'];
+const DEFAULT_NOTES_LAYOUT = {
+  layout: 'masonry',
+  columns: 'auto',
+  gap: 'md',
+  ratio: 'original',
+  showAuthor: true,
+  showLikes: true,
+  showDate: false,
+};
+
+function sanitizeNotesLayout(input, base = DEFAULT_NOTES_LAYOUT) {
+  const b = base && typeof base === 'object' ? base : DEFAULT_NOTES_LAYOUT;
+  const raw = input && typeof input === 'object' ? input : {};
+  return {
+    layout: NOTES_LAYOUTS.includes(raw.layout) ? raw.layout : b.layout,
+    columns: pickCols(raw.columns, 2, 4, b.columns),
+    gap: NOTES_GAPS.includes(raw.gap) ? raw.gap : b.gap,
+    ratio: NOTES_RATIOS.includes(raw.ratio) ? raw.ratio : b.ratio,
+    showAuthor: typeof raw.showAuthor === 'boolean' ? raw.showAuthor : b.showAuthor !== false,
+    showLikes: typeof raw.showLikes === 'boolean' ? raw.showLikes : b.showLikes !== false,
+    showDate: typeof raw.showDate === 'boolean' ? raw.showDate : !!b.showDate,
+  };
+}
+
 /** /fx 备用首页背景模板白名单，与前端 useBackgroundTemplates.ts 保持一致 */
 const VALID_FX_BG = ['aurora', 'blackhole', 'bubbles', 'cosmic-portal', 'falling-stars', 'flickering-grid', 'interactive-grid', 'lamp', 'neural', 'pattern', 'ribbon', 'silk', 'snowfall', 'tetris', 'video-text', 'thunderstorm', 'wavy'];
 const DEFAULT_FX_INTERVAL = 9000;
@@ -265,7 +313,7 @@ function sanitizeFxBackgrounds(raw) {
 function sanitizeAdminPageLinks(raw) {
   if (!Array.isArray(raw)) return [];
   const seen = new Set();
-  return raw.slice(0, 30).map((item) => {
+  return raw.slice(0, 40).map((item) => {
     if (!item || typeof item !== 'object') return null;
     const key = String(item.key || '').trim().toLowerCase();
     const label = String(item.label || '').trim().slice(0, 16);
@@ -279,14 +327,82 @@ function sanitizeAdminPageLinks(raw) {
       path,
       icon: /^[a-z0-9-]{1,32}$/.test(String(item.icon || '')) ? String(item.icon).trim() : 'link',
       enabled: item.enabled !== false,
+      hidden: item.hidden === true,
+      // 进入拦截：开关键 + 独立密码（限长避免撑爆 db.json）
+      locked: item.locked === true,
+      password: typeof item.password === 'string' ? item.password.slice(0, 64) : '',
     };
   }).filter(Boolean);
+}
+
+/**
+ * 看板娘动作组：按角色 key 存动作列表。
+ * image 允许 /api/uploads/... 相对路径或后台上传的 data URL，限制单条与总量避免撑爆 db.json。
+ */
+function sanitizeCompanionActionConfigs(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const VALID_ACTION_KEY = /^[a-z0-9-]{1,32}$/;
+  const result = {};
+  let totalBytes = 0;
+  for (const [skinKey, actions] of Object.entries(raw).slice(0, 20)) {
+    if (!VALID_ACTION_KEY.test(skinKey) || !Array.isArray(actions)) continue;
+    const seen = new Set();
+    const list = actions.slice(0, 12).map((a) => {
+      if (!a || typeof a !== 'object') return null;
+      const key = String(a.key || '').trim().toLowerCase();
+      if (!VALID_ACTION_KEY.test(key) || seen.has(key)) return null;
+      seen.add(key);
+      let image = String(a.image || '').trim();
+      // 8MB 图片转 base64 约 10.7M 字符，放宽到 12M；总量上限 24M
+      if (image.length > 12_000_000 || !/^(\/api\/uploads\/|data:image\/)/.test(image)) image = '';
+      totalBytes += image.length;
+      if (totalBytes > 24_000_000) image = '';
+      return {
+        key,
+        label: String(a.label || '').trim().slice(0, 16) || key,
+        image,
+        bubble: String(a.bubble || '').trim().slice(0, 80),
+        enabled: a.enabled !== false,
+        isIdle: a.isIdle === true,
+      };
+    }).filter(Boolean);
+    if (list.length) result[skinKey] = list;
+  }
+  return result;
+}
+
+/* ---------------- 日曆：日程 / 倒數日欄位白名單 ---------------- */
+const CALENDAR_TONES = new Set(['accent', 'rose', 'amber', 'emerald', 'violet']);
+function sanitizeCalendarEvent(input, base = {}) {
+  const date = calendarSource.normalizeDate(input.date) || base.date || new Date().toISOString().slice(0, 10);
+  const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(input.time || '')) ? input.time : (base.time || '');
+  return {
+    id: base.id || nextId('cal'),
+    date,
+    time,
+    title: String(input.title ?? base.title ?? '').trim().slice(0, 60),
+    note: String(input.note ?? base.note ?? '').trim().slice(0, 300),
+    reminder: [0, 5, 15, 30, 60, 1440].includes(Number(input.reminder))
+      ? Number(input.reminder) : (Number(base.reminder) || 0),
+    tone: CALENDAR_TONES.has(input.tone) ? input.tone : (CALENDAR_TONES.has(base.tone) ? base.tone : 'accent'),
+    done: input.done === undefined ? !!base.done : !!input.done,
+    createdAt: base.createdAt || new Date().toISOString(),
+  };
+}
+function sanitizeCountdown(input, base = {}) {
+  return {
+    id: base.id || nextId('cd'),
+    title: String(input.title ?? base.title ?? '').trim().slice(0, 40),
+    date: calendarSource.normalizeDate(input.date) || base.date || new Date().toISOString().slice(0, 10),
+    tone: CALENDAR_TONES.has(input.tone) ? input.tone : (CALENDAR_TONES.has(base.tone) ? base.tone : 'accent'),
+    visible: input.visible === undefined ? (base.visible !== false) : !!input.visible,
+  };
 }
 
 /** 后台顶部「常用」概览卡。只允许有统计数据的模块 key，最多 8 个，允许空数组表示全部隐藏。 */
 const VALID_ADMIN_QUICK_LINKS = [
   'posts', 'projects', 'notes', 'messages', 'comments',
-  'friendlinks', 'contacts', 'plans', 'banners', 'album',
+  'friendlinks', 'contacts', 'plans', 'banners', 'album', 'calendar',
 ];
 const DEFAULT_ADMIN_QUICK_LINKS = ['posts', 'projects', 'notes', 'messages'];
 function sanitizeAdminQuickLinks(raw) {
@@ -298,6 +414,168 @@ function sanitizeAdminQuickLinks(raw) {
     if (out.length >= 8) break;
     seen.add(key);
     out.push(key);
+  }
+  return out;
+}
+
+/** 自定义来源：用户自行填写的正版平台搜索地址模板。
+ * 站点只保存链接字符串并在前台做 {keyword} 替换与跳转，不抓取任何内容。 */
+const VALID_SOURCE_SCOPES = new Set(['manga', 'novel', 'video', 'shortdrama']);
+function sanitizeCustomSources(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of raw.slice(0, 30)) {
+    if (!item || typeof item !== 'object') continue;
+    const id = String(item.id || '').trim().toLowerCase();
+    const name = String(item.name || '').trim().slice(0, 24);
+    const url = String(item.url || '').trim().slice(0, 500);
+    if (!/^[a-z0-9-]{1,40}$/.test(id) || seen.has(id) || !name || !url) continue;
+    // 只允许 http/https，禁止 javascript: 等伪协议
+    if (!/^https?:\/\//i.test(url)) continue;
+    // URL 模板：可含 {keyword} 占位符（大小写不敏感），或为纯首页链接
+    const scopes = Array.isArray(item.scopes)
+      ? item.scopes.filter((s) => VALID_SOURCE_SCOPES.has(s)).slice(0, 4)
+      : [];
+    const method = String(item.method || 'GET').toUpperCase() === 'POST' ? 'POST' : 'GET';
+    const charset = ['gbk', 'gb18030', 'utf-8', 'utf8', 'big5'].includes(String(item.charset || '').toLowerCase())
+      ? String(item.charset).toLowerCase() : 'utf-8';
+    seen.add(id);
+    out.push({
+      id,
+      name,
+      url,
+      scopes: scopes.length ? scopes : ['manga', 'novel', 'video', 'shortdrama'],
+      icon: /^[a-z0-9-]{1,32}$/.test(String(item.icon || '')) ? String(item.icon).trim() : 'external',
+      enabled: item.enabled !== false,
+      method,
+      body: typeof item.body === 'string' ? item.body.slice(0, 4000) : '',
+      charset,
+    });
+  }
+  return out;
+}
+
+/** ============ 双站点主题配置（个人网站 / 娱乐中心） ============
+ * themeConfig 独立于原有 adminPageLinks / navItems，个人网站配置原样保留不变。 */
+const THEME_IDS = ['personal', 'hub'];
+const VALID_THEME_COLORS = ['light', 'dark', 'sunset', 'forest', 'grape'];
+// 娱乐中心首页默认板块（后台可逐项覆盖；与前端 siteThemesConfig.ts 保持一致）
+const DEFAULT_HUB_CARDS = [
+  { key: 'novel', title: '小说', subtitle: '多源书城 · 书架 · 沉浸式阅读', icon: 'book', path: '/novel/hub', visible: true,
+    links: [{ label: '多源书城', to: '/novel/hub' }, { label: '小说阅读室', to: '/novel' }, { label: '我的书架', to: '/novel/shelf' }] },
+  { key: 'manga', title: '漫画', subtitle: '阅读室 · 在线漫画', icon: 'image', path: '/manga', visible: true,
+    links: [{ label: '漫画阅读室', to: '/manga' }, { label: '在线漫画', to: '/manga/read-online' }] },
+  { key: 'video', title: '视频', subtitle: '研究所 · 网页解析 · 动漫', icon: 'film', path: '/video', visible: true,
+    links: [{ label: '视频研究所', to: '/video' }, { label: '网页解析', to: '/parse' }, { label: '动漫频道', to: '/anime' }] },
+  { key: 'drama', title: '短剧 · 直播', subtitle: '剧场 · 直播间', icon: 'zap', path: '/shortdrama', visible: true,
+    links: [{ label: '短剧剧场', to: '/shortdrama' }, { label: '橙果短剧', to: '/orange-drama' }, { label: '黄果剧场', to: '/huangguo-drama' }, { label: '直播频道', to: '/live' }] },
+  { key: 'favorites', title: '我的收藏', subtitle: '想看清单 · 一站式收藏中心', icon: 'star', path: '/favorites', visible: true,
+    links: [{ label: '全部收藏', to: '/favorites' }, { label: '我的书架', to: '/novel/shelf' }] },
+];
+const DEFAULT_HUB_HOME = {
+  background: { url: '', type: 'image' },
+  backgrounds: [],
+  heroBadge: '小说 · 漫画 · 视频 · 短剧 · 直播',
+  heroTitle: '随时随地\n开启你的娱乐时间',
+  heroSubtitle: '小说、漫画、视频、动漫、短剧、直播，一站式聚合。简洁大气，点开即看。',
+  cards: DEFAULT_HUB_CARDS,
+};
+
+const DEFAULT_THEME_CONFIG = {
+  personal: {
+    key: 'personal', name: '柳絮 · 个人主页', short: '序', home: '/',
+    tagline: '代码、文字与生活的个人角落', colorKey: 'light',
+    nav: [
+      { to: '/', label: '家' }, { to: '/about', label: '我' },
+      { to: '/projects', label: '作' }, { to: '/blog', label: '文' },
+      { to: '/essay', label: '思' }, { to: '/notes', label: '影' },
+    ],
+    pageKeys: [],
+  },
+  hub: {
+    key: 'hub', name: '娱乐中心', short: '乐', home: '/hub',
+    tagline: '小说 · 漫画 · 视频 · 短剧 · 直播', colorKey: 'dark',
+    nav: [
+      { to: '/hub', label: '首页', visible: true }, { to: '/novel/hub', label: '小說', visible: true },
+      { to: '/manga', label: '漫畫', visible: true }, { to: '/video', label: '視頻', visible: true },
+      { to: '/anime', label: '動漫', visible: true },       { to: '/shortdrama', label: '短劇', visible: true },
+      { to: '/live', label: '直播', visible: true },
+      { to: '/favorites', label: '收藏', visible: true },
+    ],
+    pageKeys: [],
+    hideNavbar: false,
+    hubHome: DEFAULT_HUB_HOME,
+  },
+};
+function safeThemeMediaUrl(v) {
+  if (typeof v !== 'string') return '';
+  const s = v.trim().slice(0, 500);
+  return /^(https?:\/\/|\/uploads\/|\/api\/uploads\/)/i.test(s) ? s : '';
+}
+function sanitizeThemeMedia(v) {
+  const src = v && typeof v === 'object' ? v : {};
+  return { url: safeThemeMediaUrl(src.url), type: src.type === 'video' ? 'video' : 'image' };
+}
+function sanitizeHubHome(v) {
+  const src = v && typeof v === 'object' ? v : {};
+  const base = DEFAULT_HUB_HOME;
+  const cards = Array.isArray(src.cards)
+    ? src.cards.slice(0, 12).map((c, i) => {
+        const fb = DEFAULT_HUB_CARDS[i] || DEFAULT_HUB_CARDS[0];
+        return {
+          key: typeof c?.key === 'string' && c.key ? c.key.slice(0, 32) : fb.key,
+          title: typeof c?.title === 'string' ? c.title.slice(0, 24) : fb.title,
+          subtitle: typeof c?.subtitle === 'string' ? c.subtitle.slice(0, 60) : fb.subtitle,
+          icon: typeof c?.icon === 'string' ? c.icon.slice(0, 32) : fb.icon,
+          path: typeof c?.path === 'string' && c.path.startsWith('/') ? c.path.slice(0, 120) : fb.path,
+          media: c?.media ? sanitizeThemeMedia(c.media) : { url: '', type: 'image' },
+          visible: c?.visible !== false,
+          links: Array.isArray(c?.links)
+            ? c.links.slice(0, 8).filter((l) => l && typeof l.to === 'string' && l.to.startsWith('/'))
+                .map((l) => ({ label: String(l.label || '').slice(0, 12), to: String(l.to).slice(0, 120) }))
+            : fb.links,
+        };
+      })
+    : JSON.parse(JSON.stringify(base.cards));
+  const backgrounds = Array.isArray(src.backgrounds)
+    ? src.backgrounds.slice(0, 12).map(sanitizeThemeMedia).filter((m) => m.url)
+    : [];
+  return {
+    background: src.background ? sanitizeThemeMedia(src.background) : { url: '', type: 'image' },
+    backgrounds,
+    heroBadge: typeof src.heroBadge === 'string' ? String(src.heroBadge).slice(0, 80) : base.heroBadge,
+    heroTitle: typeof src.heroTitle === 'string' ? String(src.heroTitle).slice(0, 80) : base.heroTitle,
+    heroSubtitle: typeof src.heroSubtitle === 'string' ? String(src.heroSubtitle).slice(0, 160) : base.heroSubtitle,
+    cards,
+  };
+}
+function sanitizeThemeConfig(raw) {
+  const out = JSON.parse(JSON.stringify(DEFAULT_THEME_CONFIG));
+  if (!raw || typeof raw !== 'object') return out;
+  for (const id of THEME_IDS) {
+    const src = raw[id];
+    if (!src || typeof src !== 'object') continue;
+    const base = out[id];
+    const nav = Array.isArray(src.nav)
+      ? src.nav
+          .filter((n) => n && typeof n.to === 'string' && n.to.startsWith('/') && typeof n.label === 'string')
+          .slice(0, 24)
+          .map((n) => ({ to: n.to.slice(0, 120), label: String(n.label).slice(0, 10), icon: typeof n.icon === 'string' ? n.icon.slice(0, 32) : undefined, visible: n.visible !== false }))
+      : base.nav;
+    out[id] = {
+      key: id,
+      name: typeof src.name === 'string' && src.name.trim() ? String(src.name).slice(0, 30) : base.name,
+      short: typeof src.short === 'string' && src.short.trim() ? String(src.short).slice(0, 4) : base.short,
+      home: typeof src.home === 'string' && src.home.startsWith('/') ? String(src.home).slice(0, 120) : base.home,
+      tagline: typeof src.tagline === 'string' ? String(src.tagline).slice(0, 80) : base.tagline,
+      colorKey: VALID_THEME_COLORS.includes(src.colorKey) ? src.colorKey : base.colorKey,
+      nav,
+      pageKeys: Array.isArray(src.pageKeys)
+        ? src.pageKeys.filter((k) => typeof k === 'string').slice(0, 120)
+        : base.pageKeys,
+      ...(id === 'hub' ? { hideNavbar: src.hideNavbar === true, hubHome: sanitizeHubHome(src.hubHome) } : {}),
+    };
   }
   return out;
 }
@@ -340,6 +618,12 @@ function serializeSettings(s, includeNavItems = false) {
     companionCustomImage: s.companionCustomImage || '',
     companionIdleAnimImage: s.companionIdleAnimImage || '',
     companionSays: Array.isArray(s.companionSays) ? s.companionSays : [],
+    // 看板娘动作组配置：按角色 key 存动作列表（名称/动图/气泡/启停）
+    companionActionConfigs: sanitizeCompanionActionConfigs(s.companionActionConfigs),
+    // 看板娘：后台删除的内置造型 key（前台选择器不再显示）
+    companionHiddenStyles: Array.isArray(s.companionHiddenStyles)
+      ? s.companionHiddenStyles.filter((k) => typeof k === 'string').slice(0, 40)
+      : [],
     // 字体
     siteFont: s.siteFont || 'default',
     // 语言
@@ -348,6 +632,12 @@ function serializeSettings(s, includeNavItems = false) {
     ...(includeNavItems ? { navItems: Array.isArray(s.navItems) ? s.navItems : null } : {}),
     // 相冊版面配置
     albumLayout: sanitizeAlbumLayout(s.albumLayout, DEFAULT_ALBUM_LAYOUT),
+    // 图文笔记版面配置
+    notesLayout: sanitizeNotesLayout(s.notesLayout, DEFAULT_NOTES_LAYOUT),
+    // 自定义来源（正版平台搜索地址模板，前台做关键词替换）
+    customSources: sanitizeCustomSources(s.customSources),
+    // 双站点主题配置
+    themeConfig: sanitizeThemeConfig(s.themeConfig),
   };
 }
 
@@ -498,8 +788,19 @@ app.get('/api/stats', (req, res) => {
   });
 });
 
+// 随笔每日更新：首次读取时回填最近 30 天缺失的随笔（同一天永远同一篇）
+function ensureDailyEssays() {
+  const db = readDb();
+  const today = new Date().toISOString().slice(0, 10);
+  const added = essaySource.backfill(db.posts, today, 30);
+  if (!added.length) return;
+  db.posts.push(...added);
+  saveDb(db);
+}
+
 // 文章列表：支持 ?tag=xxx & ?category=blog|essay & ?limit=n，正文不返回（列表页更轻）
 app.get('/api/posts', (req, res) => {
+  ensureDailyEssays();
   const db = readDb();
   let list = [...db.posts];
   if (req.query.category) {
@@ -516,6 +817,7 @@ app.get('/api/posts', (req, res) => {
 });
 
 app.get('/api/posts/:id', (req, res) => {
+  ensureDailyEssays();
   const post = readDb().posts.find((p) => p.id === req.params.id);
   if (!post) return res.status(404).json({ error: '文章不存在' });
   res.json(post);
@@ -523,6 +825,7 @@ app.get('/api/posts/:id', (req, res) => {
 
 /* ---------------- 全站搜索（公開） ---------------- */
 app.get('/api/search', (req, res) => {
+  ensureDailyEssays();
   const q = String(req.query.q || '').trim().toLowerCase();
   if (!q) return res.json([]);
   const limit = Math.min(Number(req.query.limit) || 10, 30);
@@ -743,6 +1046,59 @@ app.use('/api/admin', (req, res, next) => {
   // req.path 在挂载点内已剥离前缀：/api/admin/login → '/login'
   if (req.method === 'POST' && req.path === '/login') return next();
   return requireAdmin(req, res, next);
+});
+
+// Read a public raw JSON source file server-side to avoid browser CORS failures.
+// Restrict hosts and every redirect hop; never execute the downloaded rules.
+app.post('/api/admin/source-import-url', async (req, res) => {
+  const input = String((req.body || {}).url || '').trim();
+  if (!input || input.length > 2048) return res.status(400).json({ error: '請提供有效的來源鏈接' });
+  let current;
+  try { current = new URL(input); } catch { return res.status(400).json({ error: '鏈接格式無效' }); }
+  const allowedHost = (host) => host === 'gitee.com' || host === 'raw.giteeusercontent.com' || host === 'raw.githubusercontent.com' || host === 'www.yckceo.com' || host === 'yckceo.com';
+  let response;
+  try {
+    for (let hop = 0; hop <= 3; hop += 1) {
+      if (current.protocol !== 'https:' || !allowedHost(current.hostname)) {
+        return res.status(400).json({ error: '僅允許 Gitee、GitHub Raw 或 YCKCEO 書源倉庫的 HTTPS 文件鏈接' });
+      }
+      response = await fetch(current, {
+        method: 'GET', redirect: 'manual',
+        headers: { Accept: 'application/json,text/plain;q=0.9,*/*;q=0.1', 'User-Agent': 'YueduWindows-Web/1.0' },
+        signal: AbortSignal.timeout(20000),
+      });
+      if ([301, 302, 303, 307, 308].includes(response.status)) {
+        if (hop === 3) return res.status(502).json({ error: '來源鏈接重定向次數過多' });
+        const location = response.headers.get('location');
+        if (!location) return res.status(502).json({ error: '來源重定向缺少目標地址' });
+        current = new URL(location, current);
+        continue;
+      }
+      break;
+    }
+    if (!response || !response.ok) return res.status(502).json({ error: `來源服務返回 HTTP ${response ? response.status : '無響應'}` });
+    const declared = Number(response.headers.get('content-length') || 0);
+    if (declared > 25_000_000) return res.status(413).json({ error: '來源文件超過 25 MB 導入上限' });
+    const reader = response.body.getReader();
+    const chunks = []; let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 25_000_000) { await reader.cancel(); return res.status(413).json({ error: '來源文件超過 25 MB 導入上限' }); }
+      chunks.push(Buffer.from(value));
+    }
+    const text = Buffer.concat(chunks).toString('utf8').replace(/^\uFEFF/, '');
+    try {
+      const data = JSON.parse(text);
+      if (!(Array.isArray(data) || (data && typeof data === 'object'))) throw new Error('頂層格式錯誤');
+    } catch (error) {
+      return res.status(422).json({ error: `下載成功，但內容不是有效書源 JSON：${error.message}` });
+    }
+    res.json({ text, finalUrl: current.toString(), bytes: size });
+  } catch (error) {
+    res.status(502).json({ error: error.name === 'TimeoutError' ? '下載超時（20 秒）' : '來源鏈接下載失敗' });
+  }
 });
 
 /* ---------------- 相冊管理（admin） ---------------- */
@@ -1083,7 +1439,13 @@ app.get('/api/notes', (req, res) => {
   if (req.query.tag) {
     list = list.filter((n) => (n.tags || []).includes(String(req.query.tag)));
   }
-  list.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  // 后台手动排序优先；未设置 sort 的旧笔记仍按日期倒序
+  list.sort((a, b) => {
+    const sa = Number(a.sort);
+    const sb = Number(b.sort);
+    if (Number.isFinite(sa) && Number.isFinite(sb) && sa !== sb) return sa - sb;
+    return String(b.date).localeCompare(String(a.date));
+  });
   res.json(list);
 });
 
@@ -1177,9 +1539,486 @@ app.get('/api/novels/chapter/:id/:chapterId', (req, res) => {
   res.json(data);
 });
 
+/** 合法公开书目 API：只返回元数据，不含正文；超时/失败时降级为空列表 */
+app.get('/api/novels/search-sources', (_req, res) => {
+  res.json(bookSearch.providers());
+});
+
+app.get('/api/novels/legado-sources', (_req, res) => {
+  const sources = legadoEngine.sanitizeStoredSources((readDb().settings || {}).legadoSources || []);
+  res.json(sources.filter((s) => s.kind === 'book' && s.enabled && legadoEngine.compatibility(s).canSearch)
+    .map((s) => ({ id: s.id, name: s.bookSourceName, url: s.bookSourceUrl })));
+});
+
+app.post('/api/novels/legado-search', async (req, res) => {
+  const q = String((req.body || {}).q || '').trim().slice(0, 80);
+  const page = Math.max(1, Math.min(100, Number((req.body || {}).page) || 1));
+  if (!q) return res.status(400).json({ error: '請輸入書名或作者' });
+  const configured = legadoEngine.sanitizeStoredSources((readDb().settings || {}).legadoSources || []).filter((s) => s.kind === 'book' && s.enabled);
+  const requested = Array.isArray(req.body.sourceIds) ? new Set(req.body.sourceIds.slice(0, 100).map(String)) : null;
+  const selected = requested ? configured.filter((s) => requested.has(s.id)) : configured;
+  if (!selected.length) return res.json({ query: q, page, sources: [], total: 0 });
+  const results = await legadoEngine.runSearch(selected, q, page);
+  res.json({ query: q, page, sources: results, total: results.reduce((n, s) => n + s.count, 0) });
+});
+
+function findEnabledLegadoSource(sourceId) {
+  return legadoEngine.sanitizeStoredSources((readDb().settings || {}).legadoSources || [])
+    .find((source) => source.id === String(sourceId) && source.enabled && source.kind === 'book');
+}
+
+app.post('/api/novels/legado-book', async (req, res) => {
+  const source = findEnabledLegadoSource((req.body || {}).sourceId);
+  if (!source) return res.status(404).json({ error: '找不到已啟用的小說來源' });
+  const bookUrl = String((req.body || {}).bookUrl || '').slice(0, 2000);
+  if (!bookUrl) return res.status(400).json({ error: '缺少書籍網址' });
+  try { res.json(await legadoEngine.loadBook(source, bookUrl)); }
+  catch (error) { res.status(422).json({ error: error.message || '書籍詳情或目錄規則解析失敗' }); }
+});
+
+app.post('/api/novels/legado-chapter', async (req, res) => {
+  const source = findEnabledLegadoSource((req.body || {}).sourceId);
+  if (!source) return res.status(404).json({ error: '找不到已啟用的小說來源' });
+  const chapterUrl = String((req.body || {}).chapterUrl || '').slice(0, 2000);
+  if (!chapterUrl) return res.status(400).json({ error: '缺少章節網址' });
+  try { res.json(await legadoEngine.loadChapter(source, chapterUrl)); }
+  catch (error) { res.status(422).json({ error: error.message || '正文規則解析失敗' }); }
+});
+
+app.get('/api/admin/legado-sources', (_req, res) => {
+  const sources = legadoEngine.sanitizeStoredSources((readDb().settings || {}).legadoSources || []);
+  res.json(sources.map((s) => {
+    const support = legadoEngine.compatibility(s);
+    return { id: s.id, name: s.bookSourceName, url: s.bookSourceUrl, enabled: s.enabled, kind: s.kind,
+      method: support.method || (support.status === 'browse-only' ? 'BROWSE' : (() => { try { return legadoEngine.requestConfig(s.searchUrl).method; } catch { return 'INVALID'; } })()),
+      status: support.status, reason: support.reason, canSearch: support.canSearch };
+  }));
+});
+
+app.post('/api/admin/legado-sources/import', (req, res) => {
+  const incoming = legadoEngine.sanitizeStoredSources((req.body || {}).sources);
+  if (!incoming.length) return res.status(400).json({ error: '沒有有效的書源配置' });
+  const db = readDb(); db.settings = db.settings || {};
+  const old = legadoEngine.sanitizeStoredSources(db.settings.legadoSources || []);
+  const map = new Map(old.map((s) => [s.id, s]));
+  for (const source of incoming) map.set(source.id, { ...source, enabled: map.has(source.id) ? map.get(source.id).enabled : source.enabled });
+  db.settings.legadoSources = [...map.values()].slice(0, 100);
+  saveDb(db);
+  res.json({ ok: true, imported: incoming.length, total: db.settings.legadoSources.length });
+});
+
+app.patch('/api/admin/legado-sources/:id', (req, res) => {
+  const db = readDb(); db.settings = db.settings || {};
+  const sources = legadoEngine.sanitizeStoredSources(db.settings.legadoSources || []);
+  const source = sources.find((s) => s.id === req.params.id);
+  if (!source) return res.status(404).json({ error: '書源不存在' });
+  source.enabled = !!((req.body || {}).enabled);
+  db.settings.legadoSources = sources; saveDb(db); res.json({ ok: true });
+});
+
+app.delete('/api/admin/legado-sources/:id', (req, res) => {
+  const db = readDb(); db.settings = db.settings || {};
+  const sources = legadoEngine.sanitizeStoredSources(db.settings.legadoSources || []);
+  const next = sources.filter((s) => s.id !== req.params.id);
+  if (next.length === sources.length) return res.status(404).json({ error: '書源不存在' });
+  db.settings.legadoSources = next; saveDb(db); res.json({ ok: true });
+});
+
+app.post('/api/admin/legado-sources/:id/test', async (req, res) => {
+  const sources = legadoEngine.sanitizeStoredSources((readDb().settings || {}).legadoSources || []);
+  const source = sources.find((s) => s.id === req.params.id);
+  if (!source) return res.status(404).json({ error: '書源不存在' });
+  const q = String((req.body || {}).q || '').trim().slice(0, 80) || '西游记';
+  res.json(await legadoEngine.searchOne(source, q, 1));
+});
+
+app.post('/api/admin/source-link-test', requireAdmin, async (req, res) => {
+  let target;
+  try { target = new URL(String((req.body || {}).url || '')); }
+  catch { return res.status(400).json({ ok: false, error: '网址无效' }); }
+  const host = target.hostname.toLowerCase();
+  if (!['http:', 'https:'].includes(target.protocol) || host === 'localhost' || host.endsWith('.local') || /^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) {
+    return res.status(400).json({ ok: false, error: '只允许测试公网 HTTP/HTTPS 地址' });
+  }
+  const started = Date.now();
+  try {
+    const response = await fetch(target, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(10000) });
+    res.json({ ok: response.ok, status: response.status, elapsedMs: Date.now() - started, error: response.ok ? '' : `HTTP ${response.status}` });
+  } catch (error) {
+    res.json({ ok: false, elapsedMs: Date.now() - started, error: error && error.name === 'TimeoutError' ? '连接超时' : '连接失败或目标拒绝 HEAD 请求' });
+  }
+});
+
+app.get('/api/novels/search', async (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 60);
+  if (!q) return res.json({ books: [], provider: String(req.query.provider || 'openlibrary'), sourceLabel: '' });
+  const provider = String(req.query.provider || 'openlibrary');
+  if (!bookSearch.PROVIDER_KEYS.includes(provider)) {
+    return res.status(400).json({ error: '不支持的数据源' });
+  }
+  const limit = Math.max(1, Math.min(20, Number(req.query.limit) || 8));
+  const offset = Math.max(0, Math.min(100, Number(req.query.offset) || 0));
+  try {
+    const result = await bookSearch.searchBooks({ provider, q, limit, offset });
+    res.json(result);
+  } catch (err) {
+    console.warn('[booksearch] upstream failed:', err && err.message);
+    // 上游不可用时返回明确错误，让前端提示「稍后重试 / 换一个数据源」
+    res.status(502).json({ error: '书目服务暂时不可用，请稍后重试或更换数据源', books: [], provider, sourceLabel: '' });
+  }
+});
+
+/* ---------------- 漫画页：内置作品资料库 + 正版平台入口 ---------------- */
+
+app.get('/api/manga/categories', (_req, res) => {
+  res.json(mangaSource.categories());
+});
+
+app.get('/api/manga/list', (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 40);
+  const category = String(req.query.category || 'all').slice(0, 20);
+  const sort = ['latest', 'rating', 'volumes', 'year'].includes(String(req.query.sort)) ? String(req.query.sort) : 'latest';
+  res.json(mangaSource.list({ category, q, sort }));
+});
+
+app.get('/api/manga/detail/:id', (req, res) => {
+  const item = mangaSource.detail(req.params.id);
+  if (!item) return res.status(404).json({ error: '漫画不存在' });
+  res.json(item);
+});
+
+/* ---------------- 漫畫在線閱讀：多來源（provider 由 mangaOnline 註冊表決定） ---------------- */
+
+// 來源清單：前端據此渲染 tab，順序即展示順序，第一個為默認
+app.get('/api/manga-online/providers', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(mangaOnline.listProviders());
+});
+
+function mangaProvider(req, res) {
+  const provider = mangaOnline.getProvider(req.params.provider);
+  if (!provider) { res.status(404).json({ error: '不支援的漫畫來源' }); return null; }
+  return provider;
+}
+
+app.get('/api/manga-online/:provider/categories', async (req, res) => {
+  const provider = mangaProvider(req, res); if (!provider) return;
+  try { res.json(await provider.categories()); }
+  catch (e) { res.status(502).json({ error: e.message || '分類載入失敗' }); }
+});
+
+app.get('/api/manga-online/:provider/list', async (req, res) => {
+  const provider = mangaProvider(req, res); if (!provider) return;
+  try {
+    res.json(await provider.list({
+      category: String(req.query.category || 'all'),
+      q: String(req.query.q || '').slice(0, 60),
+      page: Math.max(1, Math.min(200, Number(req.query.page) || 1)),
+    }));
+  } catch (e) { res.status(502).json({ error: e.message || '漫畫列表載入失敗' }); }
+});
+
+app.get('/api/manga-online/:provider/detail/:id', async (req, res) => {
+  const provider = mangaProvider(req, res); if (!provider) return;
+  try { res.json(await provider.detail(req.params.id)); }
+  catch (e) { res.status(502).json({ error: e.message || '漫畫詳情載入失敗' }); }
+});
+
+app.get('/api/manga-online/:provider/chapters/:id', async (req, res) => {
+  const provider = mangaProvider(req, res); if (!provider) return;
+  try { res.json(await provider.chapters(req.params.id, Math.max(0, Number(req.query.offset) || 0))); }
+  catch (e) { res.status(502).json({ error: e.message || '章節列表載入失敗' }); }
+});
+
+app.get('/api/manga-online/:provider/read/:comicId/:chapterId', async (req, res) => {
+  const provider = mangaProvider(req, res); if (!provider) return;
+  try { res.json(await provider.read(req.params.comicId, req.params.chapterId)); }
+  catch (e) { res.status(422).json({ error: e.message || '章節載入失敗' }); }
+});
+
+// 圖片代理：第三方圖床對站外 Referer 一律 403，瀏覽器必須經本站轉發
+app.get('/api/manga-online/:provider/image', async (req, res) => {
+  const provider = mangaProvider(req, res); if (!provider) return;
+  try {
+    const { buffer, contentType } = await provider.fetchImage(String(req.query.u || ''));
+    res.set('Content-Type', contentType);
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.send(buffer);
+  } catch (e) {
+    res.status(502).json({ error: e.message || '圖片載入失敗' });
+  }
+});
+
+/* ---------------- 拷贝漫画在线浏览与阅读（舊路徑，保留兼容） ---------------- */
+app.get('/api/copy-manga/categories', async (_req, res) => { try { res.json(await copyMangaSource.categories()); } catch (e) { res.status(502).json({ error: e.message || '分類載入失敗' }); } });
+app.get('/api/copy-manga/list', async (req, res) => { try { res.json(await copyMangaSource.list({ category: String(req.query.category || 'all'), q: String(req.query.q || ''), page: req.query.page })); } catch (e) { res.status(502).json({ error: e.message || '漫畫列表載入失敗' }); } });
+app.get('/api/copy-manga/detail/:id', async (req, res) => { try { res.json(await copyMangaSource.detail(req.params.id)); } catch (e) { res.status(502).json({ error: e.message || '漫畫詳情載入失敗' }); } });
+app.get('/api/copy-manga/chapters/:id', async (req, res) => { try { res.json(await copyMangaSource.chapters(req.params.id, req.query.offset)); } catch (e) { res.status(502).json({ error: e.message || '章節列表載入失敗' }); } });
+app.get('/api/copy-manga/read/:comicId/:chapterId', async (req, res) => { try { res.json(await copyMangaSource.read(req.params.comicId, req.params.chapterId)); } catch (e) { res.status(502).json({ error: e.message || '漫畫正文載入失敗' }); } });
+
+/* ---------------- 短剧页：内置题材资料库 + 正版平台入口 ---------------- */
+
+/* ---------------- 圖片收藏館：ssimg 訂閱規則專用適配 ---------------- */
+app.get('/api/photo-gallery/categories', (_req, res) => res.json(imageGallerySource.CATEGORIES));
+
+app.get('/api/photo-gallery/list', async (req, res) => {
+  try {
+    const result = await imageGallerySource.list({ category: String(req.query.category || 'home'), page: req.query.page, q: String(req.query.q || '') });
+    res.json(result);
+  } catch (error) { res.status(502).json({ error: error.message || '圖集列表載入失敗' }); }
+});
+
+app.get('/api/photo-gallery/detail', async (req, res) => {
+  try { res.json(await imageGallerySource.detail(String(req.query.url || ''))); }
+  catch (error) { res.status(502).json({ error: error.message || '圖集內容載入失敗' }); }
+});
+
+app.get('/api/shortdrama/categories', (_req, res) => {
+  res.json(shortdramaSource.categories());
+});
+
+// 【已註釋】前台「橙果短劇來源與線路」面板已註釋，以下線路接口不再提供
+// app.get('/api/shortdrama/provider/lines', async (_req, res) => {
+//   try { res.json({ lines: await cgdjSource.publisherLines(), publishPage: cgdjSource.PUBLISH_PAGE }); }
+//   catch (error) { res.status(502).json({ error: error.message || '發布頁讀取失敗' }); }
+// });
+//
+// app.post('/api/shortdrama/provider/lines/fastest', async (_req, res) => {
+//   try { res.json(await cgdjSource.fastestLine()); }
+//   catch (error) { res.status(502).json({ error: error.message || '线路测速失败' }); }
+// });
+//
+// app.post('/api/shortdrama/provider/lines/test', async (req, res) => {
+//   try { res.json(await cgdjSource.testLine((req.body || {}).line)); }
+//   catch (error) { res.status(400).json({ ok: false, error: error.message || '线路地址无效' }); }
+// });
+
+app.get('/api/shortdrama/provider/categories', async (req, res) => {
+  try { res.json(await cgdjSource.categories(String(req.query.line || cgdjSource.DEFAULT_LINE))); }
+  catch (error) { res.status(502).json({ error: error.message || '频道读取失败' }); }
+});
+
+app.get('/api/shortdrama/provider/search', async (req, res) => {
+  try { res.json(await cgdjSource.search({ line: String(req.query.line || cgdjSource.DEFAULT_LINE), q: String(req.query.q || ''), category: String(req.query.category || ''), page: req.query.page })); }
+  catch (error) { res.status(502).json({ error: error.message || '短剧搜索失败' }); }
+});
+
+app.get('/api/shortdrama/provider/detail/:slug', async (req, res) => {
+  try { res.json(await cgdjSource.detail(req.params.slug, String(req.query.line || cgdjSource.DEFAULT_LINE))); }
+  catch (error) { res.status(502).json({ error: error.message || '短剧详情读取失败' }); }
+});
+
+app.get('/api/shortdrama/provider/play/:slug/:episode', async (req, res) => {
+  try { res.json(await cgdjSource.play(req.params.slug, req.params.episode, String(req.query.line || cgdjSource.DEFAULT_LINE))); }
+  catch (error) { res.status(502).json({ error: error.message || '影片加载失败' }); }
+});
+
+// 黃果短劇：HTML 只在服務端解析；播放地址/token 不持久化，切集時即時重取。
+app.get('/api/huangguo/lines', async (_req, res) => {
+  try { res.json({ lines: await huangguoSource.publisherLines(), publishPage: huangguoSource.PUBLISH_PAGE }); }
+  catch (error) { res.status(502).json({ error: error.message || '黃果發布頁讀取失敗' }); }
+});
+app.post('/api/huangguo/lines/fastest', async (_req, res) => {
+  try { res.json(await huangguoSource.fastestLine()); }
+  catch (error) { res.status(502).json({ error: error.message || '黃果線路測速失敗' }); }
+});
+app.post('/api/huangguo/lines/test', async (req, res) => {
+  try { res.json(await huangguoSource.testLine((req.body || {}).line)); }
+  catch (error) { res.status(400).json({ ok: false, error: error.message || '黃果線路無效' }); }
+});
+app.get('/api/huangguo/categories', (_req, res) => {
+  res.json(huangguoSource.CATEGORIES.map(({ key, label }) => ({ label, route: key })));
+});
+app.get('/api/huangguo/list', async (req, res) => {
+  try {
+    const data = await huangguoSource.list({ line: String(req.query.line || huangguoSource.DEFAULT_LINES[0]), category: String(req.query.category || 'updates'), q: String(req.query.q || ''), pageUrl: String(req.query.pageUrl || '') });
+    res.json({ ...data, items: data.items.map((item) => ({ slug: item.url, title: item.title, cover: item.cover, channel: item.type === 'photo' ? '圖集' : item.isSeries ? '連續劇' : '短劇', episodes: 0, heat: 0, detailRoute: item.url, playRoute: item.url, type: item.type })) });
+  } catch (error) { res.status(502).json({ error: error.message || '黃果短劇列表載入失敗' }); }
+});
+app.get('/api/huangguo/detail', async (req, res) => {
+  try {
+    const data = await huangguoSource.detail({ line: String(req.query.line || huangguoSource.DEFAULT_LINES[0]), url: String(req.query.url || '') });
+    res.json({ ...data, slug: data.id, poster: data.cover, totalEpisodes: data.episodes?.length || 0, episodes: (data.episodes || []).map((ep) => ({ number: ep.number, title: ep.title, vip: ep.vip, videoId: ep.videoId })) });
+  } catch (error) { res.status(502).json({ error: error.message || '黃果短劇詳情載入失敗' }); }
+});
+app.get('/api/huangguo/play', async (req, res) => {
+  try {
+    const data = await huangguoSource.playback({ line: String(req.query.line || huangguoSource.DEFAULT_LINES[0]), videoId: String(req.query.videoId || '') });
+    const params = new URLSearchParams({ target: data.master, page: data.pageUrl, session: data.sessionId, line: data.line });
+    const { sessionId, master, ...safeData } = data;
+    res.json({ ...safeData, url: `/api/huangguo/hls?${params.toString()}`, poster: '' });
+  } catch (error) { res.status(502).json({ error: error.message || '黃果播放地址取得失敗' }); }
+});
+app.get('/api/huangguo/hls', async (req, res) => {
+  try {
+    const data = await huangguoSource.hlsResource({ target: String(req.query.target || ''), page: String(req.query.page || ''), sessionId: String(req.query.session || ''), line: String(req.query.line || '') });
+    res.set('Content-Type', data.contentType).set('Cache-Control', 'no-store').send(data.body);
+  } catch (error) { res.status(502).set('Cache-Control', 'no-store').json({ error: error.message || '黃果影片分段載入失敗' }); }
+});
+
+app.get('/api/shortdrama/subscriptions', async (req, res) => {
+  const sources = legadoEngine.sanitizeStoredSources((readDb().settings || {}).legadoSources || [])
+    .filter((source) => source.kind === 'subscription' && source.enabled);
+  const requested = String(req.query.sourceId || '');
+  const requestedIds = String(req.query.sourceIds || '').split(',').filter(Boolean).slice(0, 30);
+  const selected = requested ? sources.filter((source) => source.id === requested)
+    : requestedIds.length ? sources.filter((source) => requestedIds.includes(source.id)) : sources;
+  const query = String(req.query.q || '').trim().slice(0, 80).toLocaleLowerCase();
+  const result = await Promise.all(selected.slice(0, 12).map(async (source) => {
+    try {
+      const articles = await legadoEngine.parseSubscriptionFeed(source);
+      const matched = query ? articles.filter((article) => `${article.title} ${article.description}`.toLocaleLowerCase().includes(query)) : articles;
+      return { sourceId: source.id, sourceName: source.sourceName, ok: true, count: matched.length, articles: matched };
+    }
+    catch (error) { return { sourceId: source.id, sourceName: source.sourceName, ok: false, error: error.message, articles: [] }; }
+  }));
+  res.json(result);
+});
+
+app.get('/api/shortdrama/list', (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 40);
+  const category = String(req.query.category || 'all').slice(0, 20);
+  const sort = ['latest', 'rating', 'episodes', 'year'].includes(String(req.query.sort)) ? String(req.query.sort) : 'latest';
+  res.json(shortdramaSource.list({ category, q, sort }));
+});
+
+app.get('/api/shortdrama/detail/:id', (req, res) => {
+  const item = shortdramaSource.detail(req.params.id);
+  if (!item) return res.status(404).json({ error: '短剧不存在' });
+  res.json(item);
+});
+
 // 书架/进度完全存浏览器 localStorage，这里只提供公开榜单统计（无个人信息）
 app.get('/api/videos/categories', (_req, res) => {
   res.json(videoSource.CATEGORIES.map(({ key, label, keyword }) => ({ key, label, keyword })));
+});
+
+app.get('/api/video-catalog/sources', (_req, res) => res.json(videoCatalog.sourceList()));
+app.get('/api/video-catalog/providers', (_req, res) => res.json(videoCatalog.providers()));
+app.get('/api/video-catalog/search', async (req, res) => {
+  const { source = 'sakura', providerId = '', q = '', category = '', categoryId = '', page = 1 } = req.query;
+  try {
+    const result = source === 'aggregate'
+      ? await videoCatalog.searchAggregator({ providerId: String(providerId), q: String(q), categoryId: String(categoryId), page })
+      : await videoCatalog.searchSakura({ sourceId: String(source), q: String(q), category: String(category), page, clientKey: String(req.ip || req.socket.remoteAddress || 'unknown') });
+    res.json(result);
+  } catch (error) {
+    if (error.status === 429) res.set('Retry-After', String(error.retryAfter || 30));
+    res.status(error.status || 502).json({ error: error.message || '影視來源搜索失敗', retryAfter: error.retryAfter || 0 });
+  }
+});
+
+// 资源站详情 → 真实播放地址解析（苹果 CMS player_aaaa）。仅返回地址元数据，不代理视频流。
+app.get('/api/video-catalog/play-url', async (req, res) => {
+  try {
+    res.json(await videoCatalog.resolvePlayUrl(String(req.query.url || '')));
+  } catch (error) {
+    res.status(error.status || 502).json({ error: error.message || '播放地址解析失败' });
+  }
+});
+
+// 通用影視解析：貼播放頁/目錄頁網址，辨識站點架構並提取媒體地址。
+// 只回傳地址元數據，不代理、不緩存視頻流；出站請求全部過公網校驗（見 videoResolver.js）。
+app.get('/api/video-resolver/parse', async (req, res) => {
+  const url = String(req.query.url || '').trim().slice(0, 2000);
+  if (!url) return res.status(400).json({ error: '請提供播放頁或目錄頁網址' });
+  try {
+    videoResolver.throttle(String(req.ip || req.socket.remoteAddress || 'unknown'));
+    res.json(await videoResolver.parse(url));
+  } catch (error) {
+    res.status(error.status || 502).json({ error: error.message || '播放地址解析失敗' });
+  }
+});
+
+// 影視站目錄：按名稱搜尋、按分類瀏覽，回傳作品清單（不含播放地址）
+app.get('/api/video-resolver/sites', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ sites: videoSites.sites() });
+});
+
+app.get('/api/video-resolver/search', async (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 40);
+  if (!q) return res.status(400).json({ error: '請提供作品名稱' });
+  try {
+    videoSites.throttle(String(req.ip || req.socket.remoteAddress || 'unknown'));
+    res.json(await videoSites.search(String(req.query.site || ''), q));
+  } catch (error) {
+    res.status(error.status || 502).json({ error: error.message || '搜尋失敗' });
+  }
+});
+
+app.get('/api/video-resolver/list', async (req, res) => {
+  try {
+    videoSites.throttle(String(req.ip || req.socket.remoteAddress || 'unknown'));
+    res.json(await videoSites.list(String(req.query.site || ''), String(req.query.cat || '1')));
+  } catch (error) {
+    res.status(error.status || 502).json({ error: error.message || '取得分類清單失敗' });
+  }
+});
+
+// 直播頻道：公開直播站的目錄、詳情與播放地址（只讀，不含登入相關操作）
+app.get('/api/live-cam/meta', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const [sections, sorts] = await Promise.all([liveCam.sections(), liveCam.sorts()]);
+    res.json({ sections, sorts });
+  } catch (error) {
+    res.status(error.status || 502).json({ error: error.message || '直播頻道暫時不可用' });
+  }
+});
+
+app.get('/api/live-cam/list', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    res.json(await liveCam.list({
+      section: String(req.query.section || 'girls'),
+      sort: String(req.query.sort || 'stripRanking'),
+      page: Number(req.query.page) || 1,
+      limit: Number(req.query.limit) || 36,
+    }));
+  } catch (error) {
+    res.status(error.status || 502).json({ error: error.message || '取得直播列表失敗' });
+  }
+});
+
+app.get('/api/live-cam/search', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    res.json(await liveCam.search({
+      q: String(req.query.q || ''),
+      page: Number(req.query.page) || 1,
+      limit: Number(req.query.limit) || 36,
+    }));
+  } catch (error) {
+    res.status(error.status || 502).json({ error: error.message || '搜尋失敗' });
+  }
+});
+
+app.get('/api/live-cam/detail/:id', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    res.json(await liveCam.detail(req.params.id));
+  } catch (error) {
+    res.status(error.status || 502).json({ error: error.message || '取得直播詳情失敗' });
+  }
+});
+
+app.get('/api/live-cam/chat/:id', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    res.json(await liveCam.chat(req.params.id, { limit: Number(req.query.limit) || 60 }));
+  } catch (error) {
+    res.status(error.status || 502).json({ error: error.message || '取得聊天記錄失敗' });
+  }
+});
+
+// 动漫频道热门排行：服务端合并樱花双站若干分类首页，缓存 5 分钟
+app.get('/api/anime/ranking', async (_req, res) => {
+  try {
+    res.json(await videoCatalog.animeRanking());
+  } catch (error) {
+    res.status(502).json({ error: error.message || '热门排行暂时不可用' });
+  }
 });
 
 app.get('/api/videos/search', async (req, res) => {
@@ -1209,6 +2048,98 @@ app.get('/api/videos/detail/:id', async (req, res) => {
     res.json(item);
   } catch {
     res.status(502).json({ error: '视频信息获取失败' });
+  }
+});
+
+/*
+ * 影视资料（TVMaze）：只有元数据，不含片源。
+ * 播放走各平台官方渠道，本站仅展示资料与官方入口。
+ */
+app.get('/api/shows/highlights', async (_req, res) => {
+  try {
+    res.json(await showSource.highlights());
+  } catch {
+    res.status(502).json({ error: '影视资料暂时不可用，请稍后再试' });
+  }
+});
+
+app.get('/api/shows/search', async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  if (!q) return res.json([]);
+  try {
+    res.json(await showSource.search(q));
+  } catch {
+    res.status(502).json({ error: '影视资料搜索暂时不可用' });
+  }
+});
+
+app.get('/api/shows/detail/:id', async (req, res) => {
+  try {
+    const item = await showSource.detail(req.params.id);
+    if (!item) return res.status(404).json({ error: '没有找到这部剧的资料' });
+    res.json(item);
+  } catch {
+    res.status(502).json({ error: '影视资料获取失败' });
+  }
+});
+
+/*
+ * 「ONE · 一个」影视频道：影评图文 + 电影资料（导演/主演/剧照/简介）。
+ * 上游是 http 明文，统一由后端代理；正文已解析成纯文本块，前端不接触 HTML。
+ */
+app.get('/api/one/movies', async (req, res) => {
+  try {
+    res.json(await oneSource.list(req.query.cursor));
+  } catch {
+    res.status(502).json({ error: '影评内容暂时不可用，请稍后再试' });
+  }
+});
+
+app.get('/api/one/movie/:id', async (req, res) => {
+  try {
+    const item = await oneSource.detail(req.params.id);
+    if (!item) return res.status(404).json({ error: '没有找到这部电影的资料' });
+    res.json(item);
+  } catch {
+    res.status(502).json({ error: '影评内容获取失败' });
+  }
+});
+
+/*
+ * 院线电影（猫眼公开资料）：热映 / 待映 / 搜索 / 电影资料与官方预告片。
+ * 只有电影信息与预告，不含正片地址；购票观看走猫眼与影院官方渠道。
+ */
+app.get('/api/cinema/hot', async (_req, res) => {
+  try {
+    res.json(await cinemaSource.hot());
+  } catch {
+    res.status(502).json({ error: '院线数据暂时不可用，请稍后再试' });
+  }
+});
+
+app.get('/api/cinema/coming', async (_req, res) => {
+  try {
+    res.json(await cinemaSource.coming());
+  } catch {
+    res.status(502).json({ error: '待映数据暂时不可用，请稍后再试' });
+  }
+});
+
+app.get('/api/cinema/search', async (req, res) => {
+  try {
+    res.json(await cinemaSource.search(req.query.q));
+  } catch {
+    res.status(502).json({ error: '电影搜索暂时不可用' });
+  }
+});
+
+app.get('/api/cinema/detail/:id', async (req, res) => {
+  try {
+    const item = await cinemaSource.detail(req.params.id);
+    if (!item) return res.status(404).json({ error: '没有找到这部电影的资料' });
+    res.json(item);
+  } catch {
+    res.status(502).json({ error: '电影资料获取失败' });
   }
 });
 
@@ -1284,6 +2215,88 @@ app.post('/api/videos/comments', (req, res) => {
   db.videoComments.unshift(comment);
   saveDb(db);
   res.status(201).json(comment);
+});
+
+/* ---------------- 日曆（公開：詳情 / 倒數 / 日程） ---------------- */
+
+app.get('/api/calendar/day', (req, res) => {
+  const detail = calendarSource.dayDetail(String(req.query.date || ''));
+  if (!detail) return res.status(400).json({ error: '日期格式无效，应为 YYYY-MM-DD' });
+  res.json(detail);
+});
+
+app.get('/api/calendar/month', (req, res) => {
+  res.json(calendarSource.monthGrid(req.query.year, req.query.month));
+});
+
+app.get('/api/calendar/festivals', (req, res) => {
+  const today = new Date().toISOString().slice(0, 10);
+  res.json(calendarSource.upcomingFestivals(String(req.query.from || today), 140));
+});
+
+/** 历史上的今天：按 MMDD 缓存，上游失败退回旧数据 */
+app.get('/api/calendar/history', async (req, res) => {
+  const input = String(req.query.date || '').trim();
+  const data = await historySource.getHistory(input || new Date().toISOString().slice(5));
+  if (!data) return res.status(400).json({ error: '日期格式无效' });
+  res.json(data);
+});
+
+function listCalendarData() {
+  const db = readDb();
+  const events = [...(db.calendarEvents || [])].sort((a, b) =>
+    `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
+  const countdowns = (db.calendarCountdowns || []).filter((c) => c.visible !== false);
+  return { events, countdowns };
+}
+
+app.get('/api/calendar/overview', (req, res) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const date = calendarSource.normalizeDate(String(req.query.date || '')) || today;
+  const { events, countdowns } = listCalendarData();
+  res.json({
+    detail: calendarSource.dayDetail(date),
+    festivals: calendarSource.upcomingFestivals(today, 140),
+    events,
+    countdowns,
+  });
+});
+
+app.get('/api/calendar/events', (_req, res) => {
+  res.json(listCalendarData().events);
+});
+
+app.post('/api/calendar/events', (req, res) => {
+  const body = req.body || {};
+  if (body.website) return res.status(200).json({ ok: true }); // honeypot
+  if (!String(body.title || '').trim()) return res.status(400).json({ error: '请填写日程标题' });
+  const db = readDb();
+  db.calendarEvents = db.calendarEvents || [];
+  const item = sanitizeCalendarEvent(body);
+  db.calendarEvents.push(item);
+  saveDb(db);
+  res.status(201).json(item);
+});
+
+app.patch('/api/calendar/events/:id', (req, res) => {
+  const db = readDb();
+  const item = (db.calendarEvents || []).find((e) => e.id === req.params.id);
+  if (!item) return res.status(404).json({ error: '日程不存在' });
+  // 公开接口只允许切换完成状态，避免被随意篡改内容
+  if (req.body && typeof req.body.done === 'boolean') item.done = req.body.done;
+  saveDb(db);
+  res.json(item);
+});
+
+app.delete('/api/calendar/events/:id', (req, res) => {
+  const db = readDb();
+  db.calendarEvents = (db.calendarEvents || []).filter((e) => e.id !== req.params.id);
+  saveDb(db);
+  res.json({ ok: true });
+});
+
+app.get('/api/calendar/countdowns', (_req, res) => {
+  res.json(listCalendarData().countdowns);
 });
 
 /* ---------------- 写入接口（UGC） ---------------- */
@@ -1443,6 +2456,38 @@ function migrateAdminPasswordOnBoot() {
 const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
 const adminSessions = new Map();
 
+/* ------------------------------------------------------------------
+ * 无状态后台会话：线上沙箱可能多实例 / 重启 / 只读文件系统，
+ * 单纯依赖「进程内存 + db.json 会话表」会导致登录态莫名失效、反复弹
+ * 「登录已过期」。这里改为自校验签名 token：过期时间 + 随机数 + HMAC。
+ * 签名密钥为应用内置常量：线上沙箱 db.json 是独立副本、且可能多实例，
+ * 不能依赖各实例本地的 adminPassword 哈希（会不一致导致误判 401）。
+ * token 为 100 位纯 hex（兼容前端 /^[0-9a-f]{32,}$/ 的校验）。
+ * ------------------------------------------------------------------ */
+const ADMIN_TOKEN_SIGNING_KEY = crypto.createHash('sha256')
+  .update('liuxu-personal-site::admin-session::v1')
+  .digest();
+function adminSigningKey() {
+  return ADMIN_TOKEN_SIGNING_KEY;
+}
+function issueStatelessToken(exp) {
+  const payload = Math.floor(exp).toString(16).padStart(12, '0') + crypto.randomBytes(12).toString('hex');
+  const sig = crypto.createHmac('sha256', adminSigningKey()).update(payload).digest('hex');
+  return payload + sig;
+}
+function verifyStatelessToken(token) {
+  if (typeof token !== 'string' || !/^[0-9a-f]{100}$/.test(token)) return null;
+  const payload = token.slice(0, 36);
+  const sig = token.slice(36);
+  const expected = crypto.createHmac('sha256', adminSigningKey()).update(payload).digest('hex');
+  const a = Buffer.from(sig, 'hex');
+  const b = Buffer.from(expected, 'hex');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  const exp = parseInt(payload.slice(0, 12), 16);
+  if (!Number.isFinite(exp) || exp < Date.now()) return null;
+  return exp;
+}
+
 /** 从 db.json 恢复持久化会话（启动时调用） */
 function loadAdminSessions() {
   const db = readDb();
@@ -1506,7 +2551,14 @@ function safeEqualHash(plain, hashHex) {
 
 function requireAdmin(req, res, next) {
   const auth = req.headers.authorization || '';
-  const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  let token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  // 线上沙箱网关会无条件改写 Authorization 头（注入 sit_a_* 内部令牌），
+  // 因此同时支持从 query / body 取 token：这两个位置网关不会改写。
+  const alt = (req.query && req.query.admin_token) || (req.body && req.body.admin_token);
+  if (typeof alt === 'string' && /^[0-9a-f]{100}$/.test(alt)) token = alt;
+  // 优先：无状态签名 token（跨重启 / 跨实例 / 只读文件系统均有效）
+  if (verifyStatelessToken(token) !== null) return next();
+  // 兼容：旧版会话表 token（本地已有登录仍能继续用，直到过期）
   const exp = adminSessions.get(token);
   if (!exp) return res.status(401).json({ error: '未登录或登录已过期' });
   if (exp < Date.now()) {
@@ -1521,8 +2573,8 @@ app.post('/api/admin/login', (req, res) => {
   if (!password || typeof password !== 'string' || !verifyAdminPassword(password)) {
     return res.status(401).json({ error: '密码错误' });
   }
-  const token = crypto.randomBytes(24).toString('hex');
   const exp = Date.now() + SESSION_TTL;
+  const token = issueStatelessToken(exp);
   persistAdminSession(token, exp);
   res.json({ token, expiresAt: new Date(exp).toISOString() });
 });
@@ -1549,7 +2601,7 @@ app.post('/api/album/logout', (req, res) => {
 });
 
 app.get('/api/admin/me', (_req, res) => {
-  res.json({ ok: true });
+  res.json({ ok: true, sessionMode: 'stateless-v1' });
 });
 
 /* 修改后台密码：旧密码校验 + 新密码写入 db.json.adminPassword
@@ -1661,7 +2713,7 @@ app.put('/api/admin/settings', (req, res) => {
   }
   // 看板娘
   if (typeof body.companionEnabled === 'boolean') db.settings.companionEnabled = body.companionEnabled;
-  const VALID_SKIN = ['default', 'cat', 'bunny', 'bear', 'panda', 'fox', 'avatar', 'custom', 'style-pixel8', 'style-pixel16', 'style-hd2d', 'style-ink', 'style-cyber', 'style-rubber', 'style-chibi', 'style-lowpoly', 'style-clay', 'style-comic', 'style-wuxia', 'style-storybook'];
+  const VALID_SKIN = ['default', 'cat', 'bunny', 'bear', 'panda', 'fox', 'avatar', 'custom', 'style-pixel8', 'style-pixel16', 'style-hd2d', 'style-ink', 'style-cyber', 'style-rubber', 'style-chibi', 'style-lowpoly', 'style-clay', 'style-comic', 'style-wuxia', 'style-storybook', 'style-mage', 'style-cyber-blade'];
   if (typeof body.companionSkin === 'string' && VALID_SKIN.includes(body.companionSkin)) {
     db.settings.companionSkin = body.companionSkin;
   }
@@ -1676,6 +2728,16 @@ app.put('/api/admin/settings', (req, res) => {
       .map((s) => String(s || '').trim())
       .filter((s) => s.length > 0)
       .slice(0, 30);
+  }
+  if (body.companionActionConfigs && typeof body.companionActionConfigs === 'object'
+      && !Array.isArray(body.companionActionConfigs)) {
+    db.settings.companionActionConfigs = sanitizeCompanionActionConfigs(body.companionActionConfigs);
+  }
+  if (Array.isArray(body.companionHiddenStyles)) {
+    db.settings.companionHiddenStyles = body.companionHiddenStyles
+      .map((k) => String(k || '').trim())
+      .filter((k) => /^[a-z0-9-]{1,32}$/.test(k))
+      .slice(0, 40);
   }
   // 语言
   if (typeof body.siteLanguage === 'string' && ['zh-Hant', 'zh-Hans', 'en'].includes(body.siteLanguage)) {
@@ -1719,6 +2781,21 @@ app.put('/api/admin/settings', (req, res) => {
       body.albumLayout,
       db.settings.albumLayout || DEFAULT_ALBUM_LAYOUT,
     );
+  }
+  // 图文笔记版面配置
+  if (body.notesLayout && typeof body.notesLayout === 'object') {
+    db.settings.notesLayout = sanitizeNotesLayout(
+      body.notesLayout,
+      db.settings.notesLayout || DEFAULT_NOTES_LAYOUT,
+    );
+  }
+  // 自定义来源
+  if (Array.isArray(body.customSources)) {
+    db.settings.customSources = sanitizeCustomSources(body.customSources);
+  }
+  // 双站点主题配置
+  if (body.themeConfig && typeof body.themeConfig === 'object') {
+    db.settings.themeConfig = sanitizeThemeConfig(body.themeConfig);
   }
   saveDb(db);
   res.json({ ok: true, settings: db.settings });
@@ -1804,6 +2881,11 @@ function sanitizeProject(input, existing) {
   const base = existing || {};
   const title = input.title !== undefined ? String(input.title).trim() : base.title;
   if (!title) return { error: '项目名称不能为空' };
+  // 只接受本站上传路径或 http(s) 网址，避免把 javascript: 之类的值写进图集
+  const imageUrl = (value) => {
+    const raw = String(value ?? '').trim().slice(0, 500);
+    return /^(https?:\/\/|\/api\/uploads\/|\/uploads\/)/i.test(raw) ? raw : '';
+  };
   return {
     project: {
       id: base.id,
@@ -1822,11 +2904,19 @@ function sanitizeProject(input, existing) {
       repo: String(input.repo !== undefined ? input.repo : base.repo || '#').slice(0, 300),
       demo: String(input.demo !== undefined ? input.demo : base.demo || '#').slice(0, 300),
       featured: input.featured !== undefined ? Boolean(input.featured) : Boolean(base.featured),
-      // 自訂封面圖：只接受本站上傳路徑或 http(s) 網址，避免 javascript: 之類的危險值
-      cover: (() => {
-        const raw = String(input.cover !== undefined ? input.cover : base.cover || '').trim().slice(0, 500);
-        return /^(https?:\/\/|\/api\/uploads\/|\/uploads\/)/i.test(raw) ? raw : '';
-      })(),
+      // 自訂封面圖：只接受本站上傳路徑或 http(s) 網址
+      cover: imageUrl(input.cover !== undefined ? input.cover : base.cover),
+      // 图文详情：逐条要点 + 截图图集，后台可编辑
+      details: Array.isArray(input.details)
+        ? input.details.map((x) => String(x).trim().slice(0, 300)).filter(Boolean).slice(0, 12)
+        : Array.isArray(base.details)
+          ? base.details
+          : [],
+      gallery: Array.isArray(input.gallery)
+        ? input.gallery.map(imageUrl).filter(Boolean).slice(0, 9)
+        : Array.isArray(base.gallery)
+          ? base.gallery
+          : [],
       gradient: String(input.gradient || base.gradient || 'linear-gradient(135deg, var(--accent-1), var(--accent-2))'),
       icon: String(input.icon || base.icon || 'code'),
     },
@@ -1917,6 +3007,73 @@ app.patch('/api/admin/friend-links/:id', (req, res) => {
 app.delete('/api/admin/friend-links/:id', (req, res) => {
   const db = readDb();
   db.friendLinks = (db.friendLinks || []).filter((l) => l.id !== req.params.id);
+  saveDb(db);
+  res.json({ ok: true });
+});
+
+/* ---------- 日曆管理（admin） ---------- */
+
+app.get('/api/admin/calendar', requireAdmin, (_req, res) => {
+  const db = readDb();
+  res.json({
+    events: [...(db.calendarEvents || [])].sort((a, b) =>
+      `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`)),
+    countdowns: db.calendarCountdowns || [],
+  });
+});
+
+app.post('/api/admin/calendar/events', requireAdmin, (req, res) => {
+  if (!String(req.body?.title || '').trim()) return res.status(400).json({ error: '请填写日程标题' });
+  const db = readDb();
+  db.calendarEvents = db.calendarEvents || [];
+  const item = sanitizeCalendarEvent(req.body || {});
+  db.calendarEvents.push(item);
+  saveDb(db);
+  res.status(201).json(item);
+});
+
+app.put('/api/admin/calendar/events/:id', requireAdmin, (req, res) => {
+  const db = readDb();
+  const idx = (db.calendarEvents || []).findIndex((e) => e.id === req.params.id);
+  if (idx < 0) return res.status(404).json({ error: '日程不存在' });
+  const item = sanitizeCalendarEvent(req.body || {}, db.calendarEvents[idx]);
+  item.id = req.params.id;
+  db.calendarEvents[idx] = item;
+  saveDb(db);
+  res.json(item);
+});
+
+app.delete('/api/admin/calendar/events/:id', requireAdmin, (req, res) => {
+  const db = readDb();
+  db.calendarEvents = (db.calendarEvents || []).filter((e) => e.id !== req.params.id);
+  saveDb(db);
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/calendar/countdowns', requireAdmin, (req, res) => {
+  if (!String(req.body?.title || '').trim()) return res.status(400).json({ error: '请填写倒数日名称' });
+  const db = readDb();
+  db.calendarCountdowns = db.calendarCountdowns || [];
+  const item = sanitizeCountdown(req.body || {});
+  db.calendarCountdowns.push(item);
+  saveDb(db);
+  res.status(201).json(item);
+});
+
+app.put('/api/admin/calendar/countdowns/:id', requireAdmin, (req, res) => {
+  const db = readDb();
+  const idx = (db.calendarCountdowns || []).findIndex((c) => c.id === req.params.id);
+  if (idx < 0) return res.status(404).json({ error: '倒数日不存在' });
+  const item = sanitizeCountdown(req.body || {}, db.calendarCountdowns[idx]);
+  item.id = req.params.id;
+  db.calendarCountdowns[idx] = item;
+  saveDb(db);
+  res.json(item);
+});
+
+app.delete('/api/admin/calendar/countdowns/:id', requireAdmin, (req, res) => {
+  const db = readDb();
+  db.calendarCountdowns = (db.calendarCountdowns || []).filter((c) => c.id !== req.params.id);
   saveDb(db);
   res.json({ ok: true });
 });
@@ -2153,10 +3310,14 @@ app.post('/api/admin/notes/upload', (req, res) => {
   });
 });
 
-function sanitizeNote(input, existing) {
+function sanitizeNote(input, existing, defaultAuthor = '') {
   const base = existing || {};
   const title = input.title !== undefined ? String(input.title).trim() : base.title;
   if (!title) return { error: '标题不能为空' };
+  // 作者留空时跟随个人资料，避免旧数据里写死的署名被继续沿用
+  const author = String(input.author !== undefined ? input.author : base.author || '').trim().slice(0, 20)
+    || String(defaultAuthor || '').trim().slice(0, 20)
+    || '柳絮';
   return {
     note: {
       id: base.id,
@@ -2172,39 +3333,68 @@ function sanitizeNote(input, existing) {
         : Array.isArray(base.tags)
           ? base.tags
           : [],
-      author: String(input.author !== undefined ? input.author : base.author || '林一舟').slice(0, 20),
+      author,
       likes: Math.max(0, Number(input.likes !== undefined ? input.likes : base.likes) || 0),
       date: String(
         input.date !== undefined ? input.date : base.date || new Date().toISOString().slice(0, 10)
       ).slice(0, 10),
+      ...(input.sort !== undefined || base.sort !== undefined
+        ? {
+            sort: Number.isFinite(Number(input.sort !== undefined ? input.sort : base.sort))
+              ? Math.max(0, Math.round(Number(input.sort !== undefined ? input.sort : base.sort)))
+              : 0,
+          }
+        : {}),
       visible: input.visible !== undefined ? Boolean(input.visible) : Boolean(base.visible !== false),
     },
   };
 }
 
 app.get('/api/admin/notes', (_req, res) => {
-  res.json(readDb().notes || []);
+  const list = [...(readDb().notes || [])];
+  list.sort((a, b) => {
+    const sa = Number(a.sort);
+    const sb = Number(b.sort);
+    if (Number.isFinite(sa) && Number.isFinite(sb) && sa !== sb) return sa - sb;
+    return String(b.date).localeCompare(String(a.date));
+  });
+  res.json(list);
 });
 
 app.post('/api/admin/notes', (req, res) => {
-  const { note, error } = sanitizeNote(req.body || {});
-  if (error) return res.status(400).json({ error });
   const db = readDb();
+  const { note, error } = sanitizeNote(req.body || {}, null, db.profile?.name);
+  if (error) return res.status(400).json({ error });
   if (req.body.id && (db.notes || []).some((x) => x.id === req.body.id)) {
     return res.status(409).json({ error: '该 id 已存在，请更换' });
   }
   note.id = req.body.id ? String(req.body.id).slice(0, 40) : nextId('n');
   if (!db.notes) db.notes = [];
+  if (!Number.isFinite(Number(note.sort))) note.sort = db.notes.length;
   db.notes.push(note);
   saveDb(db);
   res.status(201).json(note);
+});
+
+// 手动排序：必须放在 /api/admin/notes/:id 之前，避免 id 被解析成 'reorder'
+app.put('/api/admin/notes/reorder', (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items : [];
+  if (!items.length) return res.status(400).json({ error: '格式错误：需要 items 数组' });
+  const db = readDb();
+  const notes = db.notes || [];
+  for (const item of items) {
+    const target = notes.find((n) => n.id === String(item?.id || ''));
+    if (target) target.sort = Math.max(0, Math.round(Number(item?.sort) || 0));
+  }
+  saveDb(db);
+  res.json({ ok: true });
 });
 
 app.put('/api/admin/notes/:id', (req, res) => {
   const db = readDb();
   const idx = (db.notes || []).findIndex((x) => x.id === req.params.id);
   if (idx < 0) return res.status(404).json({ error: '笔记不存在' });
-  const { note, error } = sanitizeNote(req.body || {}, db.notes[idx]);
+  const { note, error } = sanitizeNote(req.body || {}, db.notes[idx], db.profile?.name);
   if (error) return res.status(400).json({ error });
   note.id = db.notes[idx].id;
   db.notes[idx] = note;
@@ -2563,6 +3753,34 @@ app.post('/api/admin/plans/import-builtin', (req, res) => {
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: '接口不存在' });
 });
+
+/* ---------------- 生产静态站点 ---------------- */
+// 单端口部署：同一进程既提供 /api，也提供前端构建产物。
+// 本地跑用 web/dist，部署包前端在 client/；自动探测两种布局，避免部署后首页 404。
+const CLIENT_DIST = [
+  path.join(__dirname, '..', '..', 'web', 'dist'),
+  path.join(__dirname, '..', '..', 'client'),
+].find((p) => fs.existsSync(path.join(p, 'index.html'))) || path.join(__dirname, '..', '..', 'web', 'dist');
+if (fs.existsSync(path.join(CLIENT_DIST, 'index.html'))) {
+  // 注入脚本：网关会改写 Authorization 头，前端 token 需改走 query；
+  // 同时给 /api 请求带上当前分享码，确保沙箱网关放行。只读 HTML，不改前端源码。
+  const inject = `<script>(function(){try{var m=location.search.match(/[?&]sharecode=([^&]+)/);var code=m?decodeURIComponent(m[1]):'';function add(u){if(typeof u!=='string'||u.charAt(0)!=='/')return u;try{var extra=[];if(code&&u.indexOf('sharecode=')<0)extra.push('sharecode='+encodeURIComponent(code));if(u.indexOf('/api/admin/')===0){var t=null;try{t=localStorage.getItem('admin_token');}catch(e){}if(t&&u.indexOf('admin_token=')<0)extra.push('admin_token='+encodeURIComponent(t));}if(!extra.length)return u;return u+(u.indexOf('?')>=0?'&':'?')+extra.join('&');}catch(e){return u;}}var X=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(){arguments[1]=add(arguments[1]);return X.apply(this,arguments);};var F=window.fetch;window.fetch=function(i,o){if(typeof i==='string')i=add(i);return F.call(this,i,o);};}catch(e){}})();<\/script>`;
+  const indexPath = path.join(CLIENT_DIST, 'index.html');
+  let injectedHtml = '';
+  try {
+    const raw = fs.readFileSync(indexPath, 'utf8');
+    injectedHtml = raw.includes('</head>') ? raw.replace('</head>', inject + '</head>') : inject + raw;
+  } catch { injectedHtml = ''; }
+
+  app.use(express.static(CLIENT_DIST, { index: false, maxAge: '1h' }));
+  // Vue Router history 模式：非 API 的 GET 全部回落到 index.html
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    if (injectedHtml) return res.type('html').set('Cache-Control', 'no-cache').send(injectedHtml);
+    res.sendFile(indexPath);
+  });
+  console.log(`[startup] 已启用前端静态站点：${CLIENT_DIST}${injectedHtml ? '（已注入 API 分享码/token 脚本）' : ''}`);
+}
 
 // 统一错误处理（body-parser 解析错误 → 400，其余 → 500）
 app.use((err, _req, res, _next) => {

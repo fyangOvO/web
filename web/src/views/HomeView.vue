@@ -91,7 +91,7 @@ onMounted(async () => {
         <div class="flex justify-end">
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm backdrop-blur-md transition-colors hover:text-cyan-600 dark:bg-slate-800/70 dark:text-slate-300 dark:hover:text-cyan-400"
+            class="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm backdrop-blur-md transition-colors ui-hover-accent dark:bg-slate-800/70 dark:text-slate-300 "
             @click="toggleCarousel"
           >
             <AppIcon name="eye" class="size-3.5" />
@@ -104,7 +104,7 @@ onMounted(async () => {
             v-reveal
             class="glass inline-flex items-center gap-2.5 rounded-full px-4 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300"
           >
-            <span class="size-2 animate-pulse rounded-full bg-cyan-400" />
+            <span class="size-2 animate-pulse rounded-full ui-bg-accent" />
             {{ profile?.title ?? "前端开发工程师" }} ·
             {{ profile?.location ?? "江苏 · 南京" }}
           </div>
@@ -178,7 +178,7 @@ onMounted(async () => {
             v-reveal
             class="glass inline-flex items-center gap-2.5 rounded-full px-4 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300"
           >
-            <span class="size-2 animate-pulse rounded-full bg-cyan-400" />
+            <span class="size-2 animate-pulse rounded-full ui-bg-accent" />
             {{ profile?.title ?? "前端开发工程师" }} ·
             {{ profile?.location ?? "江苏 · 南京" }}
           </div>
@@ -308,19 +308,19 @@ onMounted(async () => {
     <section class="shell py-16 md:py-24">
       <div
         v-reveal
-        class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-cyan-600 to-blue-700 px-8 py-14 text-center text-white shadow-2xl shadow-cyan-500/25 md:px-16"
+        class="relative overflow-hidden rounded-3xl ui-active-gradient px-8 py-14 text-center text-white shadow-2xl  md:px-16"
       >
         <div class="dot-grid absolute inset-0 opacity-30" />
         <div class="relative">
           <h2 class="text-2xl font-bold md:text-3xl">{{ $t('home.guestbookCtaTitle') }}</h2>
           <p
-            class="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-cyan-50/90 md:text-base"
+            class="mx-auto mt-3 max-w-xl text-sm leading-relaxed ui-text-accent md:text-base"
           >
             {{ $t('home.guestbookCtaDesc') }}
           </p>
           <RouterLink
             to="/guestbook"
-            class="mt-8 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-cyan-700 shadow-lg transition-transform hover:scale-105"
+            class="mt-8 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold ui-text-accent shadow-lg transition-transform hover:scale-105"
           >
             <AppIcon name="message" class="size-4" />
             {{ $t('home.toGuestbook') }}

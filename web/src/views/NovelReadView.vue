@@ -12,16 +12,20 @@ import {
   type NovelChapterMeta,
 } from '../api/novel';
 import { useBookshelf } from '../composables/useBookshelf';
+import { useLocalBooks } from '../composables/useLocalBooks';
+
+const localBooks = useLocalBooks();
 
 const route = useRoute();
 const router = useRouter();
-const { has, toggle, progress, readerSettings } = useBookshelf();
+const { has, get, toggle, toggleBookmark, progress, readerSettings } = useBookshelf();
 
 const bookId = computed(() => String(route.params.id || ''));
 const chapterId = computed(() => String(route.params.chapterId || 'c001'));
 const book = ref<NovelBook | null>(null);
 const chapters = ref<NovelChapterMeta[]>([]);
 const chapter = ref<NovelChapter | null>(null);
+const isBookmarked = computed(() => Boolean(get(bookId.value)?.bookmarks?.some((item) => item.chapterId === chapterId.value)));
 const loading = ref(true);
 const error = ref('');
 const catalogOpen = ref(false);
@@ -55,9 +59,27 @@ async function load() {
   loading.value = true;
   error.value = '';
   try {
-    if (!book.value || book.value.id !== bookId.value) book.value = await getNovelDetail(bookId.value);
-    if (!chapters.value.length) chapters.value = await getNovelChapters(bookId.value);
-    chapter.value = await getNovelChapter(bookId.value, chapterId.value);
+    if (localBooks.isLocalId(bookId.value)) {
+      // 本地导入书籍：全部从浏览器 localStorage 读取，不发任何网络请求
+      const local = localBooks.get(bookId.value);
+      if (!local) throw new Error('local book not found');
+      book.value = localBooks.asNovelBook(local);
+      chapters.value = localBooks.chapterList(bookId.value) || [];
+      chapter.value = localBooks.chapter(bookId.value, chapterId.value);
+      if (!chapter.value && chapters.value.length) {
+        // 章节 id 失效时回退到第一章，不打断阅读
+        const first = chapters.value[0];
+        chapter.value = localBooks.chapter(bookId.value, first.id);
+        if (chapter.value) {
+          void router.replace({ name: 'novel-read', params: { id: bookId.value, chapterId: first.id } });
+        }
+      }
+      if (!chapter.value) throw new Error('chapter not found');
+    } else {
+      if (!book.value || book.value.id !== bookId.value) book.value = await getNovelDetail(bookId.value);
+      if (!chapters.value.length) chapters.value = await getNovelChapters(bookId.value);
+      chapter.value = await getNovelChapter(bookId.value, chapterId.value);
+    }
     progress(bookId.value, chapterId.value, chapter.value?.title || '', chapters.value.length);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   } catch {
@@ -75,6 +97,12 @@ function goChapter(id: string) {
 
 function goBack() {
   void router.push({ name: 'novel' });
+}
+
+function markBookmark() {
+  if (!book.value || !chapter.value) return;
+  if (!has(bookId.value)) toggle(book.value);
+  toggleBookmark(bookId.value, chapterId.value, chapter.value.title);
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -110,6 +138,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
           <button type="button" class="btn-ghost ui-btn--xs" :title="has(bookId) ? '移出书架' : '加入书架'" @click="book && toggle(book)">
             <AppIcon :name="has(bookId) ? 'check' : 'plus'" class="size-3.5" />
             {{ has(bookId) ? '已在书架' : '加书架' }}
+          </button>
+          <button type="button" class="btn-ghost ui-btn--xs" :title="isBookmarked ? '移除書籤' : '標記這一章'" @click="markBookmark">
+            <AppIcon :name="isBookmarked ? 'check' : 'bookmark'" class="size-3.5" />{{ isBookmarked ? '已標記' : '書籤' }}
           </button>
           <button type="button" class="btn-ghost ui-btn--xs" @click="catalogOpen = !catalogOpen">
             <AppIcon name="list" class="size-3.5" />

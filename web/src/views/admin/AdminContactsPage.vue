@@ -20,7 +20,7 @@ export default defineComponent({
           <div v-for="c in contacts" :key="c.id" class="glass rounded-2xl p-5" :class="{ 'opacity-60': c.read }">
             <div class="flex flex-wrap items-center gap-3">
               <span class="font-semibold">{{ c.name }}</span>
-              <a :href="`mailto:${c.email}`" class="text-xs text-cyan-600 dark:text-cyan-400">{{ c.email }}</a>
+              <a :href="`mailto:${c.email}`" class="text-xs ui-text-accent">{{ c.email }}</a>
               <span class="text-xs text-slate-400">{{ new Date(c.date).toLocaleString() }}</span>
               <span
                 class="rounded-full px-2 py-0.5 text-xs font-medium"

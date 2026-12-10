@@ -47,7 +47,7 @@ function save() {
     >
       <div class="flex items-center justify-between border-b border-slate-200/70 pb-4 dark:border-slate-700/60">
         <h2 class="flex items-center gap-2 text-lg font-bold">
-          <AppIcon :name="post ? 'pen' : 'plus'" class="size-5 text-cyan-600 dark:text-cyan-400" />
+          <AppIcon :name="post ? 'pen' : 'plus'" class="size-5 ui-text-accent" />
           {{ post ? '编辑文章' : '新增文章' }}
         </h2>
         <button
@@ -68,7 +68,7 @@ function save() {
             type="text"
             maxlength="120"
             placeholder="文章标题"
-            class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+            class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none ui-focus-accent dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
           />
         </div>
 
@@ -82,7 +82,7 @@ function save() {
                 :class="
                   form.category === 'blog'
                     ? 'ui-active-outline'
-                    : 'border-slate-200 text-slate-500 hover:border-cyan-300 dark:border-slate-700 dark:text-slate-400'
+                    : 'border-slate-200 text-slate-500 ui-border-accent-hover dark:border-slate-700 dark:text-slate-400'
                 "
                 @click="form.category = 'blog'"
               >
@@ -109,7 +109,7 @@ function save() {
             <input
               v-model="form.date"
               type="date"
-              class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+              class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none ui-focus-accent dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
             />
           </div>
           <div>
@@ -119,7 +119,7 @@ function save() {
               type="number"
               min="1"
               max="120"
-              class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+              class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none ui-focus-accent dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
             />
           </div>
         </div>
@@ -130,7 +130,7 @@ function save() {
             v-model="form.tagsText"
             type="text"
             placeholder="Vue 3, 工程化"
-            class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+            class="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none ui-focus-accent dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
           />
         </div>
 
@@ -141,7 +141,7 @@ function save() {
             rows="2"
             maxlength="300"
             placeholder="显示在文章卡片上的一句话摘要"
-            class="w-full resize-y rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+            class="w-full resize-y rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-sm outline-none ui-focus-accent dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
           />
         </div>
 

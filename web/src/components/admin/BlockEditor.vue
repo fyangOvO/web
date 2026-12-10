@@ -54,7 +54,7 @@ function setListText(row: PostBlock, value: string) {
       <div class="flex flex-wrap items-center gap-2">
         <select
           v-model="row.type"
-          class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none ui-focus-accent dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
         >
           <option v-for="opt in TYPE_OPTIONS" :key="opt.value" :value="opt.value">
             {{ opt.label }}
@@ -65,7 +65,7 @@ function setListText(row: PostBlock, value: string) {
           v-model="row.lang"
           type="text"
           placeholder="语言，如 bash / css / js"
-          class="w-28 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          class="w-28 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none ui-focus-accent dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
         />
         <span class="ml-auto flex items-center gap-1">
           <button
@@ -102,7 +102,7 @@ function setListText(row: PostBlock, value: string) {
         :value="(row.items ?? []).join('\n')"
         rows="3"
         placeholder="每行一个列表项"
-        class="mt-3 w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+        class="mt-3 w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none ui-focus-accent dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
         @input="setListText(row, ($event.target as HTMLTextAreaElement).value)"
       />
       <textarea
@@ -110,13 +110,13 @@ function setListText(row: PostBlock, value: string) {
         v-model="row.content"
         :rows="row.type === 'code' ? 5 : 3"
         :placeholder="row.type === 'code' ? '代码内容…' : '内容…'"
-        class="mt-3 w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+        class="mt-3 w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-sm outline-none ui-focus-accent dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
       />
     </div>
 
     <button
       type="button"
-      class="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 py-3 text-sm font-medium text-slate-500 transition-colors hover:border-cyan-400 hover:text-cyan-600 dark:border-slate-700 dark:text-slate-400 dark:hover:text-cyan-400"
+      class="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 py-3 text-sm font-medium text-slate-500 transition-colors ui-border-accent-hover ui-hover-accent dark:border-slate-700 dark:text-slate-400 "
       @click="addBlock"
     >
       <AppIcon name="plus" class="size-4" />

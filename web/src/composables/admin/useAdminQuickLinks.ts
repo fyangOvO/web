@@ -20,6 +20,7 @@ export const ADMIN_QUICK_LINKS: AdminQuickLink[] = [
   { key: 'plans', label: '计划', icon: 'calendar', tone: 'amber' },
   { key: 'banners', label: '轮播图', icon: 'image', tone: 'rose' },
   { key: 'album', label: '相册', icon: 'image', tone: 'emerald' },
+  { key: 'calendar', label: '日程', icon: 'calendar', tone: 'rose' },
 ];
 
 export const DEFAULT_ADMIN_QUICK_LINKS = ['posts', 'projects', 'notes', 'messages'];

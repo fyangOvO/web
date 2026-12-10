@@ -105,7 +105,7 @@ export default defineComponent({
 
             <!-- 自定义图片上传 -->
             <div v-if="clickEffect === 'custom'" class="mt-3">
-              <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-600 transition-colors hover:border-cyan-400 hover:text-cyan-600 dark:border-slate-600 dark:text-slate-300 dark:hover:text-cyan-400">
+              <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-600 transition-colors ui-border-accent-hover ui-hover-accent dark:border-slate-600 dark:text-slate-300 ">
                 <input type="file" accept="image/*" class="hidden" :disabled="settingsSaving"
                   @change="(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) handleClickImageUpload(f); }" />
                 <AppIcon name="upload" class="size-4" />

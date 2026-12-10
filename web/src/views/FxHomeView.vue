@@ -184,7 +184,7 @@ onUnmounted(() => window.clearInterval(cycleTimer));
     <section class="shell relative pb-56">
       <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p class="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-600 dark:text-cyan-400">Effect Matrix</p>
+          <p class="text-xs font-semibold uppercase tracking-[0.25em] ui-text-accent">Effect Matrix</p>
           <h2 class="mt-2 text-2xl font-bold text-slate-900 dark:text-white md:text-3xl">特效矩阵</h2>
           <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">点一张卡片，全屏背景就切到对应效果。</p>
         </div>
@@ -392,12 +392,62 @@ onUnmounted(() => window.clearInterval(cycleTimer));
 }
 .fxp-snowfall i:nth-child(2) { left: 45%; animation-duration: 5.5s; animation-delay: 1.2s; transform: scale(.7); }
 .fxp-snowfall i:nth-child(3) { right: 18%; animation-duration: 3.6s; animation-delay: 2.1s; transform: scale(1.2); }
+/* 五种介质动效：纯 CSS 微缩预览 */
+.fxp-soap-bubbles i {
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 1px solid rgba(var(--accent-1-rgb), .85);
+  background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.6), transparent 42%),
+    linear-gradient(135deg, rgba(var(--accent-1-rgb), .35), rgba(var(--accent-2-rgb), .3));
+  animation: fx-bubble-up 4.4s ease-in infinite;
+}
+.fxp-soap-bubbles i:nth-child(2) { left: 42%; width: 24px; height: 24px; animation-delay: .9s; }
+.fxp-soap-bubbles i:nth-child(3) { right: 12%; width: 42px; height: 42px; animation-delay: 1.8s; }
+.fxp-dandelion-field i {
+  width: 26px; height: 26px; border-radius: 50%; bottom: 14px;
+  background: radial-gradient(circle, rgba(var(--accent-1-rgb), .95) 16%, rgba(var(--accent-2-rgb), .4) 46%, transparent 70%);
+  box-shadow: 0 0 0 1px rgba(var(--accent-1-rgb), .25);
+  animation: fx-dandelion 5s ease-in-out infinite;
+}
+.fxp-dandelion-field i:nth-child(2) { left: 45%; bottom: 8px; animation-delay: 1.2s; }
+.fxp-dandelion-field i:nth-child(3) { right: 12%; bottom: 18px; animation-delay: 2.1s; }
+.fxp-lava-bubble {
+  background: linear-gradient(180deg, #2a0806, #450d0a);
+}
+.fxp-lava-bubble i {
+  width: 46px; height: 46px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 36%, rgba(var(--accent-1-rgb), .95), rgba(var(--accent-2-rgb), .5) 48%, rgba(90,12,8,.9) 80%);
+  box-shadow: 0 0 20px rgba(var(--accent-1-rgb), .45);
+  animation: fx-lava 4.5s ease-in-out infinite;
+}
+.fxp-lava-bubble i:nth-child(2) { left: 44%; width: 30px; height: 30px; animation-delay: 1.1s; }
+.fxp-lava-bubble i:nth-child(3) { right: 10%; width: 38px; height: 38px; animation-delay: 2.2s; }
+.fxp-ink-bloom i {
+  width: 54px; height: 54px; border-radius: 46% 54% 60% 40%;
+  background: radial-gradient(circle, rgba(var(--accent-2-rgb), .85), rgba(var(--accent-1-rgb), .25) 62%, transparent 72%);
+  filter: blur(5px);
+  animation: fx-ink 6s ease-out infinite;
+}
+.fxp-ink-bloom i:nth-child(2) { left: 40%; animation-delay: 1.4s; }
+.fxp-ink-bloom i:nth-child(3) { right: 8%; animation-delay: 2.8s; }
+.fxp-aurora-veil i {
+  width: 26px; height: 150%; top: -22%; border-radius: 50%;
+  background: linear-gradient(180deg, transparent, rgba(var(--accent-1-rgb), .7) 28%, rgba(var(--accent-2-rgb), .55) 66%, transparent);
+  filter: blur(7px);
+  animation: fx-veil 5s ease-in-out infinite alternate;
+}
+.fxp-aurora-veil i:nth-child(2) { left: 42%; animation-delay: .9s; }
+.fxp-aurora-veil i:nth-child(3) { right: 8%; animation-delay: 1.8s; }
 @keyframes fx-drift { from { transform: translate(-10px, 8px) scale(.9); } to { transform: translate(30px, -12px) scale(1.15); } }
 @keyframes fx-fall { from { top: -30px; } to { top: 120px; } }
 @keyframes fx-flicker { 0%, 100% { opacity: .9; } 45% { opacity: .35; } 55% { opacity: 1; } }
 @keyframes fx-ribbon { 0%, 100% { transform: translateY(-8px) skewX(-12deg); } 50% { transform: translateY(10px) skewX(12deg); } }
 @keyframes fx-flash { 0%, 88%, 100% { opacity: .25; } 90%, 94% { opacity: 1; } }
 @keyframes fx-snow { from { top: -12px; transform: translateX(0) rotate(0); } to { top: 108px; transform: translateX(24px) rotate(180deg); } }
+@keyframes fx-bubble-up { from { top: 92px; transform: translateX(0) scale(.85); opacity: .3; } 50% { opacity: .9; } to { top: -34px; transform: translateX(16px) scale(1.05); opacity: 0; } }
+@keyframes fx-dandelion { 0% { transform: translate(0, 0) scale(.7); opacity: .25; } 40% { transform: translate(8px, -16px) scale(1); opacity: .85; } 100% { transform: translate(30px, -56px) scale(.6); opacity: 0; } }
+@keyframes fx-lava { 0%, 100% { transform: scale(.85); opacity: .7; } 45% { transform: scale(1.08); opacity: 1; } 62% { transform: scale(.6); opacity: .35; } }
+@keyframes fx-ink { 0% { transform: scale(.2); opacity: .1; } 40% { opacity: .85; } 100% { transform: scale(2.2) rotate(40deg); opacity: 0; } }
+@keyframes fx-veil { from { transform: skewX(-22deg) translateX(-8px); opacity: .6; } to { transform: skewX(20deg) translateX(10px); opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
   .fx-name, .fx-orbit, .fx-satellite, .fx-preview i { animation: none !important; }

@@ -1,0 +1,23 @@
+{
+  "id": "hongloumeng",
+  "title": "红楼梦",
+  "author": "曹雪芹",
+  "category": "古典",
+  "desc": "以贾史王薛四大家族的兴衰为背景，宝黛钗的情感纠葛写尽世间繁华与幻灭。",
+  "words": 750000,
+  "chapterCount": 0,
+  "cover": "",
+  "rating": 9.8,
+  "tags": [
+    "经典",
+    "公版",
+    "世情"
+  ],
+  "externalOnly": true,
+  "platforms": [
+    "weread",
+    "qidian",
+    "douban"
+  ],
+  "chapters": []
+}

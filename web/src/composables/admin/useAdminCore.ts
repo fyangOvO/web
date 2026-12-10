@@ -1,5 +1,13 @@
 import { computed, onMounted, onUnmounted, ref, watch, type WatchStopHandle } from 'vue';
-import { adminLogin, adminMe, adminLogout, adminChangePassword, setAdminToken } from '../../api';
+import {
+  adminLogin,
+  adminMe,
+  adminLogout,
+  adminChangePassword,
+  setAdminToken,
+  adminGetCalendar,
+  onAdminUnauthorized,
+} from '../../api';
 import { router } from '../../router';
 import { showToast } from './adminToast';
 import { useSettings } from '../useSettings';
@@ -35,7 +43,11 @@ type Tab =
   | 'navbar'
   | 'banners'
   | 'plans'
+  | 'calendar'
   | 'pages'
+  | 'sources'
+  | 'themes'
+  | 'hub-config'
   | 'album-layout'
   | 'language'
   | 'font'
@@ -44,6 +56,25 @@ type Tab =
   | 'background'
   | 'fx-templates'
   | 'companion';
+
+/**
+ * 后台主题大类（导航顶层分类）。
+ * 预留扩展：将来新增主题时，在 DOMAINS 追加一项、并给对应功能分组标注 domain 即可。
+ * common（通用配置）约定固定在最后，不参与顺序调整。
+ */
+export type AdminDomain = 'personal' | 'hub' | 'common';
+
+export interface DomainDef {
+  key: AdminDomain;
+  label: string;
+  icon: string;
+}
+
+export const DOMAINS: DomainDef[] = [
+  { key: 'personal', label: 'admin.domain.personal', icon: 'user' },
+  { key: 'hub', label: 'admin.domain.hub', icon: 'sparkle' },
+  { key: 'common', label: 'admin.domain.common', icon: 'settings' }, // 固定最后
+];
 
 interface TabItem {
   key: Tab;
@@ -57,13 +88,19 @@ interface TabGroup {
   label: string;
   icon: string;
   desc: string;
+  domain: AdminDomain;
   items: TabItem[];
 }
 
-/** 后台功能分组：分组直接决定左侧导航的结构 */
+/**
+ * 后台功能分组：分组的 domain 决定它归到哪个主题大类。
+ * personal = 个人网站，hub = 娱乐中心，common = 通用配置（全站生效）。
+ */
 const TAB_GROUPS: TabGroup[] = [
+  /* ---------- 个人网站 ---------- */
   {
     key: 'content',
+    domain: 'personal',
     label: 'admin.group.content',
     icon: 'book',
     desc: 'admin.group.content',
@@ -73,11 +110,13 @@ const TAB_GROUPS: TabGroup[] = [
       { key: 'notes', label: 'admin.tab.notes', icon: 'camera', desc: 'admin.tab.notes' },
       { key: 'album', label: 'admin.tab.album', icon: 'image', desc: 'admin.tab.album' },
       { key: 'plans', label: 'admin.tab.plans', icon: 'compass', desc: 'admin.tab.plans' },
+      { key: 'calendar', label: 'admin.tab.calendar', icon: 'calendar', desc: 'admin.tab.calendar' },
       { key: 'banners', label: 'admin.tab.banners', icon: 'image', desc: 'admin.tab.banners' },
     ],
   },
   {
     key: 'interact',
+    domain: 'personal',
     label: 'admin.group.interaction',
     icon: 'message',
     desc: 'admin.group.interaction',
@@ -90,30 +129,55 @@ const TAB_GROUPS: TabGroup[] = [
   },
   {
     key: 'site',
+    domain: 'personal',
     label: 'admin.group.site',
     icon: 'settings',
     desc: 'admin.group.site',
     items: [
       { key: 'nav', label: 'admin.tab.nav', icon: 'link', desc: 'admin.tab.nav' },
       { key: 'navbar', label: 'admin.tab.navbar', icon: 'menu', desc: 'admin.tab.navbar' },
-      { key: 'pages', label: 'admin.tab.pages', icon: 'globe', desc: 'admin.tab.pages' },
       { key: 'profile', label: 'admin.tab.profile', icon: 'user', desc: 'admin.tab.profile' },
       { key: 'album-layout', label: 'admin.tab.albumLayout', icon: 'image', desc: 'admin.tab.albumLayout' },
-      { key: 'language', label: 'admin.tab.language', icon: 'globe', desc: 'admin.tab.language' },
-      { key: 'font', label: 'admin.tab.font', icon: 'type', desc: 'admin.tab.font' },
+      { key: 'music', label: 'admin.tab.music', icon: 'music', desc: 'admin.tab.music' },
+      { key: 'fx-templates', label: 'admin.tab.fxTemplates', icon: 'grid', desc: 'admin.tab.fxTemplates' },
+      { key: 'companion', label: 'admin.tab.companion', icon: 'heart', desc: 'admin.tab.companion' },
+    ],
+  },
+  /* ---------- 娱乐中心 ---------- */
+  {
+    key: 'hub',
+    domain: 'hub',
+    label: 'admin.group.hub',
+    icon: 'sparkle',
+    desc: 'admin.group.hub',
+    items: [
+      { key: 'hub-config', label: 'admin.tab.hubConfig', icon: 'sparkle', desc: 'admin.tab.hubConfig' },
+      { key: 'sources', label: 'admin.tab.sources', icon: 'link', desc: 'admin.tab.sources' },
+    ],
+  },
+  /* ---------- 通用配置（固定最后） ---------- */
+  {
+    key: 'common-visual',
+    domain: 'common',
+    label: 'admin.group.commonVisual',
+    icon: 'sparkle',
+    desc: 'admin.group.commonVisual',
+    items: [
+      { key: 'click-fx', label: 'admin.tab.clickFx', icon: 'sparkle', desc: 'admin.tab.clickFx' },
+      { key: 'background', label: 'admin.tab.background', icon: 'layers', desc: 'admin.tab.background' },
     ],
   },
   {
-    key: 'visual',
-    label: 'admin.group.visual',
-    icon: 'sparkle',
-    desc: 'admin.group.visual',
+    key: 'common-site',
+    domain: 'common',
+    label: 'admin.group.commonSite',
+    icon: 'settings',
+    desc: 'admin.group.commonSite',
     items: [
-      { key: 'click-fx', label: 'admin.tab.clickFx', icon: 'sparkle', desc: 'admin.tab.clickFx' },
-      { key: 'music', label: 'admin.tab.music', icon: 'music', desc: 'admin.tab.music' },
-      { key: 'background', label: 'admin.tab.background', icon: 'layers', desc: 'admin.tab.background' },
-      { key: 'fx-templates', label: 'admin.tab.fxTemplates', icon: 'grid', desc: 'admin.tab.fxTemplates' },
-      { key: 'companion', label: 'admin.tab.companion', icon: 'heart', desc: 'admin.tab.companion' },
+      { key: 'themes', label: 'admin.tab.themes', icon: 'sparkle', desc: 'admin.tab.themes' },
+      { key: 'language', label: 'admin.tab.language', icon: 'globe', desc: 'admin.tab.language' },
+      { key: 'font', label: 'admin.tab.font', icon: 'type', desc: 'admin.tab.font' },
+      { key: 'pages', label: 'admin.tab.pages', icon: 'globe', desc: 'admin.tab.pages' },
     ],
   },
 ];
@@ -127,8 +191,11 @@ const expandedGroups = ref<Record<string, boolean>>({
   content: false,
   interact: false,
   site: false,
-  visual: false,
-  'frontend-pages': false,
+  hub: false,
+  'common-visual': false,
+  'common-site': false,
+  'pages-personal': false,
+  'pages-hub': false,
 });
 
 /** 左栏是否收起（整体折叠，让内容区占满宽度） */
@@ -138,6 +205,17 @@ const sidebarCollapsed = ref(false);
 const mobileNavOpen = ref(false);
 
 const COLLAPSE_KEY = 'admin_sidebar_collapsed';
+
+/** 当前选中的主题大类（由当前路由所属功能推断，无需单独持久化） */
+const activeDomain = ref<AdminDomain>('personal');
+
+/** 某大类下的功能分组（用于侧栏按大类过滤） */
+const domainGroups = computed(() => TAB_GROUPS.filter((g) => g.domain === activeDomain.value));
+
+/** 某 tab 归属的主题大类 */
+function domainOfTab(key: Tab): AdminDomain {
+  return TAB_GROUPS.find((g) => g.items.some((i) => i.key === key))?.domain ?? 'personal';
+}
 
 export const checking = ref(true);
 export const loggedIn = ref(false);
@@ -173,6 +251,23 @@ const currentGroup = computed(
 );
 const currentTabMeta = computed(() => TABS.find((t) => t.key === tab.value) ?? TABS[0]);
 
+/** 路由变化时同步大类高亮（深链接 /admin/sources 自动落到娱乐中心） */
+watch(tab, (key) => {
+  activeDomain.value = domainOfTab(key);
+});
+
+/** 切换主题大类：同步高亮并跳到该大类第一个功能 */
+function switchDomain(domain: AdminDomain) {
+  activeDomain.value = domain;
+  const group = domainGroups.value.find((g) => g.items.length);
+  const first = group?.items[0];
+  if (first && first.key !== tab.value) selectTab(first.key);
+}
+
+/** 日曆日程数量（後台概覽卡用） */
+const calendarEvents = ref<{ id: string }[]>([]);
+void adminGetCalendar().then((d) => { calendarEvents.value = d.events; }).catch(() => {});
+
 /** 顶部概览：显示在后台「常用入口」里配置的模块，点击直达对应路由 */
 const OVERVIEW_COUNTS: Record<string, () => number> = {
   posts: () => posts.value.length,
@@ -185,6 +280,7 @@ const OVERVIEW_COUNTS: Record<string, () => number> = {
   plans: () => planItems.value.length,
   banners: () => banners.value.length,
   album: () => albumCategories.value.length,
+  calendar: () => calendarEvents.value.length,
 };
 
 const overviewCards = computed(() => {
@@ -307,6 +403,15 @@ async function submitPwd() {
 /** 生命周期只建立一次，避免 Layout 重复挂载导致 watch 叠加 */
 let lifecycleInited = false;
 
+// 会话失效订阅放在模块级单例：api 层收到 401 会清 token 并通知这里，
+// 立刻回到登录界面，避免停留在「假登录」状态反复弹「请刷新页面」。
+// 不随 Layout 挂载/卸载反复注册。
+onAdminUnauthorized(() => {
+  loggedIn.value = false;
+  loginError.value = '登录已过期，请重新登录';
+  showToast('登录已过期，请重新登录');
+});
+
 export function initAdminLifecycle(): void {
   if (lifecycleInited) return;
   lifecycleInited = true;
@@ -334,10 +439,9 @@ export function initAdminLifecycle(): void {
         await loadProfile();
       }
     } catch (e) {
-      if (is401(e)) {
-        // 会话过期：只提示不清除，避免旧检查晚到时误删新登录写入的 token
-        showToast('登录已过期，请重新登录');
-      } else {
+      // 401 由 api 层响应拦截器统一处理（清 token + 通知回到登录界面 + 提示），
+      // 这里不再重复弹提示。
+      if (!is401(e)) {
         // 网络错误（如后端未启动）：保留 token，恢复后刷新即可
         showToast('无法连接后端，请确认服务已启动');
       }
@@ -395,6 +499,10 @@ export function useAdminCore() {
     submitPwd,
     TAB_GROUPS,
     TABS,
+    DOMAINS,
+    domainGroups,
+    activeDomain,
+    switchDomain,
     tab,
     currentGroup,
     currentTabMeta,

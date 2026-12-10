@@ -1,0 +1,434 @@
+[
+  {
+    "id": "onepiece",
+    "title": "海贼王",
+    "subtitle": "ONE PIECE",
+    "author": "尾田荣一郎",
+    "category": "热血",
+    "desc": "少年蒙奇·D·路飞为兑现与香克斯的约定出海，集结伙伴寻找传说中的宝藏 ONE PIECE，成为海贼王。",
+    "year": 1997,
+    "volumes": 112,
+    "status": "连载中",
+    "rating": 9.8,
+    "heat": 100,
+    "tags": [
+      "冒险",
+      "伙伴",
+      "自由"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "detective-conan",
+    "title": "名侦探柯南",
+    "subtitle": "名探偵コナン",
+    "author": "青山刚昌",
+    "category": "悬疑",
+    "desc": "高中生侦探工藤新一被灌下缩小药水变成小学生柯南，一边追查黑衣组织，一边破解接踵而来的案件。",
+    "year": 1994,
+    "volumes": 107,
+    "status": "连载中",
+    "rating": 9.6,
+    "heat": 96,
+    "tags": [
+      "推理",
+      "案件",
+      "经典"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "slam-dunk",
+    "title": "灌篮高手",
+    "subtitle": "SLAM DUNK",
+    "author": "井上雄彦",
+    "category": "竞技",
+    "desc": "从不良少年到湘北篮球队主力，樱木花道与流川枫并肩冲刺全国大赛，把青春定格在那一记跳投。",
+    "year": 1990,
+    "volumes": 31,
+    "status": "已完结",
+    "rating": 9.9,
+    "heat": 92,
+    "tags": [
+      "篮球",
+      "青春",
+      "热血"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "attack-on-titan",
+    "title": "进击的巨人",
+    "subtitle": "進撃の巨人",
+    "author": "谏山创",
+    "category": "奇幻",
+    "desc": "人类躲进三重高墙之内苟活百年，当超大型巨人踩破城墙，艾伦踏上复仇与追寻真相的道路。",
+    "year": 2009,
+    "volumes": 34,
+    "status": "已完结",
+    "rating": 9.7,
+    "heat": 94,
+    "tags": [
+      "末世",
+      "悬疑",
+      "成长"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "doraemon",
+    "title": "哆啦A梦",
+    "subtitle": "ドラえもん",
+    "author": "藤子·F·不二雄",
+    "category": "日常",
+    "desc": "来自二十二世纪的猫型机器人哆啦A梦，用四次元口袋里的道具陪大雄经历天马行空的日常冒险。",
+    "year": 1969,
+    "volumes": 45,
+    "status": "已完结",
+    "rating": 9.9,
+    "heat": 98,
+    "tags": [
+      "童真",
+      "科幻",
+      "治愈"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "demon-slayer",
+    "title": "鬼灭之刃",
+    "subtitle": "鬼滅の刃",
+    "author": "吾峠呼世晴",
+    "category": "热血",
+    "desc": "家人被鬼杀害、妹妹变成鬼的炭治郎加入鬼杀队，一边寻找让妹妹变回人类的方法，一边斩鬼前行。",
+    "year": 2016,
+    "volumes": 23,
+    "status": "已完结",
+    "rating": 9.5,
+    "heat": 95,
+    "tags": [
+      "大正",
+      "剑术",
+      "亲情"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "naruto",
+    "title": "火影忍者",
+    "subtitle": "NARUTO",
+    "author": "岸本齐史",
+    "category": "热血",
+    "desc": "被村子孤立的少年漩涡鸣人致力于成为火影，与佐助的羁绊贯穿忍界大战与整整一代人的青春。",
+    "year": 1999,
+    "volumes": 72,
+    "status": "已完结",
+    "rating": 9.6,
+    "heat": 93,
+    "tags": [
+      "忍者",
+      "羁绊",
+      "成长"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "bleach",
+    "title": "死神",
+    "subtitle": "BLEACH",
+    "author": "久保带人",
+    "category": "热血",
+    "desc": "能看见幽灵的黑崎一护获得死神力量，在现世与尸魂界之间辗转，逐渐揭开自己体内的秘密。",
+    "year": 2001,
+    "volumes": 74,
+    "status": "已完结",
+    "rating": 9.4,
+    "heat": 88,
+    "tags": [
+      "斩魄刀",
+      "尸魂界",
+      "战斗"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "hunter-x-hunter",
+    "title": "全职猎人",
+    "subtitle": "HUNTER×HUNTER",
+    "author": "富坚义博",
+    "category": "冒险",
+    "desc": "少年小杰为寻找父亲踏上猎人考试之路，与奇犽、酷拉皮卡、雷欧力结伴卷入一场场危险而奇妙的冒险。",
+    "year": 1998,
+    "volumes": 39,
+    "status": "连载中",
+    "rating": 9.7,
+    "heat": 91,
+    "tags": [
+      "念能力",
+      "考试",
+      "奇想"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "jujutsu-kaisen",
+    "title": "咒术回战",
+    "subtitle": "呪術廻戦",
+    "author": "芥见下下",
+    "category": "奇幻",
+    "desc": "吞下特级咒物手指的虎杖悠仁进入咒术高专，与伏黑惠、钉崎野蔷薇一起面对咒灵与宿命的对手。",
+    "year": 2018,
+    "volumes": 30,
+    "status": "已完结",
+    "rating": 9.3,
+    "heat": 90,
+    "tags": [
+      "咒力",
+      "战斗",
+      "都市"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "spy-family",
+    "title": "间谍过家家",
+    "subtitle": "SPY×FAMILY",
+    "author": "远藤达哉",
+    "category": "日常",
+    "desc": "间谍黄昏为完成任务临时组建家庭，却不知道妻子是杀手、女儿会读心——一场充满谎言的温馨喜剧。",
+    "year": 2019,
+    "volumes": 11,
+    "status": "连载中",
+    "rating": 9.4,
+    "heat": 89,
+    "tags": [
+      "喜剧",
+      "家庭",
+      "谍战"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "dragon-ball",
+    "title": "龙珠",
+    "subtitle": "ドラゴンボール",
+    "author": "鸟山明",
+    "category": "热血",
+    "desc": "从寻找七颗龙珠的少年冒险，到赛亚人篇与布欧篇，孙悟空把战斗漫画推向一个又一个巅峰。",
+    "year": 1984,
+    "volumes": 42,
+    "status": "已完结",
+    "rating": 9.8,
+    "heat": 97,
+    "tags": [
+      "格斗",
+      "赛亚人",
+      "经典"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "inuyasha",
+    "title": "犬夜叉",
+    "subtitle": "犬夜叉",
+    "author": "高桥留美子",
+    "category": "冒险",
+    "desc": "现代少女日暮戈薇穿越到战国时代，与半妖犬夜叉结伴收集四魂之玉碎片，踏上跨越时空的旅途。",
+    "year": 1996,
+    "volumes": 56,
+    "status": "已完结",
+    "rating": 9.5,
+    "heat": 86,
+    "tags": [
+      "战国",
+      "妖怪",
+      "穿越"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "gintama",
+    "title": "银魂",
+    "subtitle": "銀魂",
+    "author": "空知英秋",
+    "category": "日常",
+    "desc": "在外星人占领的江户，万事屋老板坂田银时接下各种荒唐委托，用吐槽与热血守护身边的人。",
+    "year": 2004,
+    "volumes": 77,
+    "status": "已完结",
+    "rating": 9.7,
+    "heat": 87,
+    "tags": [
+      "搞笑",
+      "幕末",
+      "温情"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "under-one-roof",
+    "title": "一人之下",
+    "subtitle": "一人之下",
+    "author": "米二",
+    "category": "国漫",
+    "desc": "普通大学生张楚岚因爷爷的往事卷入异人界，与冯宝宝一起在炁体源流的谜团中一路追问真相。",
+    "year": 2015,
+    "volumes": 0,
+    "status": "连载中",
+    "rating": 9.5,
+    "heat": 92,
+    "tags": [
+      "异人",
+      "道法",
+      "国漫"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "fox-spirit-matchmaker",
+    "title": "狐妖小红娘",
+    "subtitle": "狐妖小红娘",
+    "author": "小新",
+    "category": "国漫",
+    "desc": "涂山狐妖为前世恋人牵红线、续情缘，一桩桩转世姻缘背后是千年不变的守候与牺牲。",
+    "year": 2012,
+    "volumes": 0,
+    "status": "连载中",
+    "rating": 9.3,
+    "heat": 85,
+    "tags": [
+      "仙侠",
+      "转世",
+      "国漫"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "blades-of-the-guardian",
+    "title": "镖人",
+    "subtitle": "镖人",
+    "author": "许先哲",
+    "category": "国漫",
+    "desc": "隋朝末年，神秘刀客刀马携幼子行走西域，在乱世镖途中以一刀一马杀出一条生路。",
+    "year": 2015,
+    "volumes": 0,
+    "status": "连载中",
+    "rating": 9.6,
+    "heat": 84,
+    "tags": [
+      "武侠",
+      "历史",
+      "硬派"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  },
+  {
+    "id": "non-human-seminary",
+    "title": "非人哉",
+    "subtitle": "非人哉",
+    "author": "一汪空气",
+    "category": "国漫",
+    "desc": "哪吒、敖烈、九月等神话人物现代化后同住一屋檐下，演绎一系列脑洞大开的日常段子。",
+    "year": 2014,
+    "volumes": 0,
+    "status": "连载中",
+    "rating": 9.2,
+    "heat": 80,
+    "tags": [
+      "神话",
+      "日常",
+      "搞笑"
+    ],
+    "platforms": [
+      "bilibili",
+      "qq",
+      "kuaikan",
+      "webtoon"
+    ]
+  }
+]

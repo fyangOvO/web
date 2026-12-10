@@ -16,6 +16,7 @@ import type {
   MapInfo,
 } from '../types';
 import type { Plan, PlanCategory } from '../data/plans';
+import { attachGlobalLoading } from '../composables/useGlobalLoading';
 
 export type { Profile };
 
@@ -40,6 +41,7 @@ api.interceptors.response.use((r) => {
   if (r.data && typeof r.data === 'object') r.data = rewriteUploadsUrl(r.data);
   return r;
 });
+attachGlobalLoading(api);
 
 export async function getProfile(): Promise<Profile> {
   return (await api.get('/profile')).data;
@@ -201,16 +203,58 @@ export function getAdminToken() {
   return adminToken;
 }
 
+/** 会话失效监听：任一 adminApi 收到 401 时，通知 UI 回到登录界面 */
+type UnauthorizedListener = () => void;
+const unauthorizedListeners = new Set<UnauthorizedListener>();
+
+export function onAdminUnauthorized(fn: UnauthorizedListener): () => void {
+  unauthorizedListeners.add(fn);
+  return () => unauthorizedListeners.delete(fn);
+}
+
+/**
+ * 服务端判定 token 失效：清 token + 通知 UI。
+ * 用「请求携带的 token」与「当前 token」比对做指纹校验，
+ * 避免登录瞬间旧请求的 401 把刚写入的新 token 误清掉（瞬间被踢）。
+ */
+export function notifyAdminUnauthorized(sentToken: string): void {
+  if (!sentToken || sentToken !== adminToken) return;
+  adminToken = '';
+  try {
+    localStorage.removeItem('admin_token');
+  } catch {
+    /* ignore */
+  }
+  unauthorizedListeners.forEach((fn) => fn());
+}
+
+/** 从 axios 错误里取出本次请求携带的 Bearer token */
+export function sentTokenOf(error: unknown): string {
+  const headers = (error as { config?: { headers?: Record<string, unknown> } })?.config?.headers;
+  const auth = headers?.Authorization ?? headers?.authorization;
+  const raw = typeof auth === 'string' ? auth : '';
+  return raw.startsWith('Bearer ') ? raw.slice(7) : '';
+}
+
 const adminApi = axios.create({ baseURL: '/api/admin', timeout: 15000 });
 
 adminApi.interceptors.request.use((config) => {
   if (adminToken) config.headers.Authorization = `Bearer ${adminToken}`;
   return config;
 });
-adminApi.interceptors.response.use((r) => {
-  if (r.data && typeof r.data === 'object') r.data = rewriteUploadsUrl(r.data);
-  return r;
-});
+adminApi.interceptors.response.use(
+  (r) => {
+    if (r.data && typeof r.data === 'object') r.data = rewriteUploadsUrl(r.data);
+    return r;
+  },
+  (error) => {
+    if ((error as { response?: { status?: number } })?.response?.status === 401) {
+      notifyAdminUnauthorized(sentTokenOf(error));
+    }
+    return Promise.reject(error);
+  },
+);
+attachGlobalLoading(adminApi);
 
 export async function adminLogin(password: string): Promise<{ token: string }> {
   return (await api.post('/admin/login', { password })).data;
@@ -275,6 +319,17 @@ export interface AlbumLayout {
   photos: AlbumPhotoSettings;
 }
 
+/** 图文笔记版面配置 */
+export interface NotesLayout {
+  layout: 'masonry' | 'grid';
+  columns: 'auto' | 2 | 3 | 4;
+  gap: 'sm' | 'md' | 'lg';
+  ratio: 'original' | 'square' | '4:3' | '3:4' | '16:9';
+  showAuthor: boolean;
+  showLikes: boolean;
+  showDate: boolean;
+}
+
 /** 后台侧栏可配置的前台页面入口（路径仅允许站内地址） */
 export interface AdminPageLink {
   key: string;
@@ -282,9 +337,48 @@ export interface AdminPageLink {
   icon: string;
   path: string;
   enabled: boolean;
+  /** 隐藏入口：直链仍可访问，仅从导航/页脚/后台侧栏移除 */
+  hidden?: boolean;
+  /** 进入拦截：开启后需输入本页独立密码才放行 */
+  locked?: boolean;
+  /** 该页面独立密码（后台设置，前端校验） */
+  password?: string;
+}
+
+/** 自定义来源：用户自行填写的正版平台搜索地址模板，站点只保存链接并做 {keyword} 替换 */
+export interface CustomSource {
+  id: string;
+  name: string;
+  /** 搜索地址模板，可用 {keyword} 作关键词占位符 */
+  url: string;
+  /** 适用页面：manga 漫画 / novel 小说 / video 影视 / shortdrama 短剧 */
+  scopes: ('manga' | 'novel' | 'video' | 'shortdrama')[];
+  /** AppIcon 名称 */
+  icon: string;
+  enabled: boolean;
+  /** Legado request fields; rules are retained as text but never executed here. */
+  method?: 'GET' | 'POST';
+  body?: string;
+  charset?: string;
+  /** 管理后台的可选细分类 */
+  sourceType?: string;
+}
+
+/** 看板娘动作组中的单个动作（后台可配置） */
+export interface CompanionAction {
+  key: string;
+  label: string;
+  /** 完整 URL（/api/uploads/... 或 data URL） */
+  image: string;
+  /** 触发时的气泡文字，空则用内置语气池 */
+  bubble: string;
+  enabled: boolean;
+  /** 待机动作常驻循环，不出现在点击列表 */
+  isIdle?: boolean;
 }
 
 export interface SiteSettings {
+  customSources: CustomSource[];
   fancyButtons: boolean;
   showCarousel: boolean;
   carouselPaginate: boolean;
@@ -324,11 +418,15 @@ export interface SiteSettings {
   videoHidden: boolean;
   // 看板娘
   companionEnabled: boolean;
-  companionSkin: 'default' | 'cat' | 'bunny' | 'bear' | 'panda' | 'fox' | 'avatar' | 'custom' | 'style-pixel8' | 'style-pixel16' | 'style-hd2d' | 'style-ink' | 'style-cyber' | 'style-rubber' | 'style-chibi' | 'style-lowpoly' | 'style-clay' | 'style-comic' | 'style-wuxia' | 'style-storybook';
+  companionSkin: 'default' | 'cat' | 'bunny' | 'bear' | 'panda' | 'fox' | 'avatar' | 'custom' | 'style-pixel8' | 'style-pixel16' | 'style-hd2d' | 'style-ink' | 'style-cyber' | 'style-rubber' | 'style-chibi' | 'style-lowpoly' | 'style-clay' | 'style-comic' | 'style-wuxia' | 'style-storybook' | 'style-mage' | 'style-cyber-blade';
   companionIdleAnim: 'bob' | 'sway' | 'breathe' | 'none' | 'custom';
   companionIdleAnimImage: string;
   companionCustomImage: string;
   companionSays: string[];
+  /** 看板娘动作组配置（按角色 key 存动作列表） */
+  companionActionConfigs?: Record<string, CompanionAction[]>;
+  /** 后台删除的内置造型 key */
+  companionHiddenStyles?: string[];
   // 字体
   siteFont: string;
   // 语言
@@ -337,7 +435,60 @@ export interface SiteSettings {
   navItems: { to: string; label: string; icon?: string; hidden?: boolean }[] | null;
   // 相冊版面配置
   albumLayout: AlbumLayout;
+  // 图文笔记版面配置
+  notesLayout: NotesLayout;
+  // 双站点主题配置（个人网站 / 娱乐中心）
+  themeConfig?: ThemesConfig;
 }
+
+/** ===== 双站点主题配置 ===== */
+export type SiteThemeId = 'personal' | 'hub';
+/** 导航项：visible=false 时前台隐藏，但仍保留配置 */
+export interface ThemeNavItem { to: string; label: string; icon?: string; visible?: boolean }
+
+/** 媒体资源：url 可为上传的 /uploads/... 或外链 http(s)。
+ *  type 留空时按 url 扩展名自动推断（图片/GIF → image，mp4/webm → video）。 */
+export interface ThemeMedia { url: string; type?: 'image' | 'video' }
+
+/** 娱乐中心首页板块卡片：文字、封面、跳转、显隐均可单独配置 */
+export interface HubCardConfig {
+  key: string;
+  title: string;
+  subtitle: string;
+  icon: string;
+  path: string;
+  media?: ThemeMedia;
+  visible?: boolean;
+  links: { label: string; to: string }[];
+}
+
+/** 娱乐中心首页可配置项：背景媒体 + 英雄区文字 + 板块卡片 */
+export interface HubHomeConfig {
+  /** 单张背景（旧字段，保留兼容）；配置了 backgrounds 时优先用数组轮播 */
+  background?: ThemeMedia;
+  /** 多张背景轮播（图片 / GIF / 视频混合），按顺序自动切换 */
+  backgrounds?: ThemeMedia[];
+  heroBadge?: string;
+  heroTitle?: string;
+  heroSubtitle?: string;
+  cards?: HubCardConfig[];
+}
+
+export interface SiteThemeConfig {
+  key: SiteThemeId;
+  name: string;
+  short: string;
+  home: string;
+  tagline: string;
+  colorKey: 'light' | 'dark' | 'sunset' | 'forest' | 'grape';
+  nav: ThemeNavItem[];
+  pageKeys: string[];
+  /** 为 true 时隐藏整条顶部导航栏（仅 hub 主题使用；personal 保留原有配置不变） */
+  hideNavbar?: boolean;
+  /** 仅 hub 主题使用；personal 保留原有配置不变 */
+  hubHome?: HubHomeConfig;
+}
+export interface ThemesConfig { personal: SiteThemeConfig; hub: SiteThemeConfig }
 
 /** 公开获取站点设置（前台页面读取） */
 export async function getSettings(): Promise<SiteSettings> {
@@ -352,6 +503,37 @@ export async function adminGetSettings(): Promise<SiteSettings> {
 /** 管理端更新站点设置 */
 export async function adminUpdateSettings(payload: Partial<SiteSettings>): Promise<{ ok: boolean }> {
   return (await adminApi.put('/settings', payload)).data;
+}
+
+/** 管理端下載允許站點內的公開書源 JSON（服務端校驗來源主機、重定向和文件大小） */
+export async function adminFetchSourceJson(url: string): Promise<{ text: string; finalUrl: string; bytes: number }> {
+  return (await adminApi.post('/source-import-url', { url })).data;
+}
+
+export async function adminImportLegadoSources(sources: Record<string, unknown>[]): Promise<{ imported: number; total: number }> {
+  return (await adminApi.post('/legado-sources/import', { sources })).data;
+}
+
+export async function adminListLegadoSources(): Promise<{ id: string; name: string; url: string; enabled?: boolean; kind?: 'book' | 'subscription'; method?: string; status?: string; reason?: string; canSearch?: boolean }[]> {
+  return (await adminApi.get('/legado-sources')).data;
+}
+
+export async function adminToggleLegadoSource(id: string, enabled: boolean): Promise<void> {
+  await adminApi.patch(`/legado-sources/${encodeURIComponent(id)}`, { enabled });
+}
+
+export async function adminDeleteLegadoSource(id: string): Promise<void> {
+  await adminApi.delete(`/legado-sources/${encodeURIComponent(id)}`);
+}
+
+export async function adminTestLegadoSource(id: string, q: string): Promise<{
+  ok: boolean; elapsedMs: number; count: number; error?: string; results: unknown[];
+}> {
+  return (await adminApi.post(`/legado-sources/${encodeURIComponent(id)}/test`, { q }, { timeout: 15000 })).data;
+}
+
+export async function adminTestSourceLink(url: string): Promise<{ ok: boolean; status?: number; elapsedMs: number; error?: string }> {
+  return (await adminApi.post('/source-link-test', { url }, { timeout: 12000 })).data;
 }
 
 export async function adminGetPosts(): Promise<Post[]> {
@@ -457,6 +639,11 @@ export async function adminUpdateNote(id: string, payload: Partial<Note>): Promi
 
 export async function adminToggleNote(id: string, visible: boolean): Promise<Note> {
   return (await adminApi.patch(`/notes/${id}`, { visible })).data;
+}
+
+/** 后台图文手动排序：items 里传完整列表的最新顺序 */
+export async function adminReorderNotes(items: { id: string; sort: number }[]): Promise<void> {
+  await adminApi.put('/notes/reorder', { items });
 }
 
 export async function adminDeleteNote(id: string): Promise<void> {
@@ -644,4 +831,148 @@ export async function adminImportBuiltinPlans(
 /** 计划库是否已在后台初始化（未初始化时前端用内置数据兜底） */
 export async function getPlansSeedState(): Promise<{ seeded: boolean; count: number }> {
   return (await api.get('/plans-seed-state')).data;
+}
+
+/* ---------------- 日曆：詳情 / 倒數 / 日程 ---------------- */
+
+export type CalendarTone = 'accent' | 'rose' | 'amber' | 'emerald' | 'violet';
+
+export interface CalendarDayDetail {
+  date: string;
+  week: string;
+  lunarDate: string;
+  lunarYear: string;
+  zodiac: string;
+  starSign: string;
+  ganZhi: string;
+  pengZu: string;
+  taiShen: string;
+  yearElement: string;
+  monthElement: string;
+  dayElement: string;
+  season: string;
+  jieQi: string;
+  nextJieQi: string;
+  star: string;
+  chongSha: string;
+  yi: string;
+  ji: string;
+  tianShen: string;
+  liuYao: string;
+  julian: string;
+  buddhistYear: string;
+  islamicDate: string;
+  festivals: string[];
+}
+
+export interface CalendarEvent {
+  id: string;
+  date: string;
+  time: string;
+  title: string;
+  note: string;
+  reminder: number;
+  tone: CalendarTone;
+  done: boolean;
+  createdAt: string;
+}
+
+export interface CalendarCountdown {
+  id: string;
+  title: string;
+  date: string;
+  tone: CalendarTone;
+  visible: boolean;
+}
+
+export interface CalendarFestival {
+  name: string;
+  date: string;
+  days: number;
+}
+
+export interface CalendarOverview {
+  detail: CalendarDayDetail;
+  festivals: CalendarFestival[];
+  events: CalendarEvent[];
+  countdowns: CalendarCountdown[];
+}
+
+export async function getCalendarOverview(date?: string): Promise<CalendarOverview> {
+  return (await api.get('/calendar/overview', { params: date ? { date } : {} })).data;
+}
+
+export async function getCalendarDay(date: string): Promise<CalendarDayDetail> {
+  return (await api.get('/calendar/day', { params: { date } })).data;
+}
+
+export async function createCalendarEvent(data: Partial<CalendarEvent>): Promise<CalendarEvent> {
+  return (await api.post('/calendar/events', data)).data;
+}
+
+export async function toggleCalendarEvent(id: string, done: boolean): Promise<CalendarEvent> {
+  return (await api.patch(`/calendar/events/${id}`, { done })).data;
+}
+
+export async function deleteCalendarEvent(id: string): Promise<{ ok: boolean }> {
+  return (await api.delete(`/calendar/events/${id}`)).data;
+}
+
+export async function adminGetCalendar(): Promise<{ events: CalendarEvent[]; countdowns: CalendarCountdown[] }> {
+  return (await adminApi.get('/calendar')).data;
+}
+
+export async function adminCreateCalendarEvent(data: Partial<CalendarEvent>): Promise<CalendarEvent> {
+  return (await adminApi.post('/calendar/events', data)).data;
+}
+
+export async function adminUpdateCalendarEvent(id: string, data: Partial<CalendarEvent>): Promise<CalendarEvent> {
+  return (await adminApi.put(`/calendar/events/${id}`, data)).data;
+}
+
+export async function adminDeleteCalendarEvent(id: string): Promise<{ ok: boolean }> {
+  return (await adminApi.delete(`/calendar/events/${id}`)).data;
+}
+
+export async function adminCreateCountdown(data: Partial<CalendarCountdown>): Promise<CalendarCountdown> {
+  return (await adminApi.post('/calendar/countdowns', data)).data;
+}
+
+export async function adminUpdateCountdown(id: string, data: Partial<CalendarCountdown>): Promise<CalendarCountdown> {
+  return (await adminApi.put(`/calendar/countdowns/${id}`, data)).data;
+}
+
+export async function adminDeleteCountdown(id: string): Promise<{ ok: boolean }> {
+  return (await adminApi.delete(`/calendar/countdowns/${id}`)).data;
+}
+
+export interface CalendarCell {
+  date: string;
+  day: number;
+  label: string;
+  festival: boolean;
+  weekend: boolean;
+}
+
+export async function getCalendarMonth(year: number, month: number): Promise<CalendarCell[]> {
+  return (await api.get('/calendar/month', { params: { year, month } })).data;
+}
+
+export async function getCalendarEvents(): Promise<CalendarEvent[]> {
+  return (await api.get('/calendar/events')).data;
+}
+
+export interface CalendarHistoryEvent {
+  year: string;
+  title: string;
+}
+
+export interface CalendarHistory {
+  date: string;
+  events: CalendarHistoryEvent[];
+  source: 'cache' | 'network' | 'stale';
+}
+
+export async function getCalendarHistory(date: string): Promise<CalendarHistory> {
+  return (await api.get('/calendar/history', { params: { date } })).data;
 }

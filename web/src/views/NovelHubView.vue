@@ -1,0 +1,559 @@
+<script setup lang="ts">
+/**
+ * 小說多源書城 —— 仿漫畫／短劇的線上閱讀頁。
+ *
+ * 資料來源：直接沿用現有「小說閱讀室」已經設定好的 legado 書源
+ * （server/data/db.json → settings.legadoSources，經 /api/novels/legado-sources 取得）。
+ *
+ * 功能：
+ *  - 每一個書源都是一個 tab，可自由切換；每個來源各自快取搜尋結果，切回來不重新請求。
+ *  - 「全网」tab 一次搜寻所有來源。
+ *  - 搜尋（保留）+ 推薦分類（點一下就搜）+ 排行（由目前清單即時計算，和漫畫頁一致）。
+ *  - 每本书都能「换源」：用書名去所有來源找同一本，點一下就用那個來源閱讀。
+ *
+ * 本站只解析公開書源的公開內容，不托管、不缓存正文；阅读跳转到既有 /novel/source/book。
+ */
+import { computed, onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import AppIcon from '../components/ui/AppIcon.vue';
+import GeneratedCover from '../components/GeneratedCover.vue';
+import {
+  getLegadoSearchSources,
+  searchLegadoSources,
+  type LegadoSearchSource,
+  type LegadoSearchResult,
+} from '../api/novel';
+
+type RawHit = LegadoSearchResult['sources'][number]['results'][number];
+interface Hit extends RawHit {
+  sourceId: string;
+  sourceName: string;
+}
+
+interface SourceState {
+  items: Hit[];
+  query: string;
+  loaded: boolean;
+  loading: boolean;
+  error: string;
+  note: string;
+}
+
+const router = useRouter();
+const ALL_KEY = '__all__';
+const DEFAULT_QUERY = '斗破苍穹';
+/** 推荐分类：点了就当关键字去搜（书源是搜索型，所以用热门题材词驱动） */
+const GENRES = ['玄幻', '都市', '言情', '仙侠', '科幻', '历史', '悬疑', '同人', '轻小说', '系统', '穿越', '修真'];
+const sources = ref<LegadoSearchSource[]>([]);
+const activeKey = ref<string>(ALL_KEY);
+const states = reactive<Record<string, SourceState>>({});
+const keywordInput = ref('');
+const sourcesLoading = ref(true);
+const sourcesError = ref('');
+
+function blankState(): SourceState {
+  return { items: [], query: '', loaded: false, loading: false, error: '', note: '' };
+}
+
+function stateFor(key: string): SourceState {
+  if (!states[key]) states[key] = blankState();
+  return states[key];
+}
+
+const current = computed(() => stateFor(activeKey.value));
+const activeSource = computed(() => sources.value.find((s) => s.id === activeKey.value) || null);
+const hasQuery = computed(() => Boolean(current.value.query));
+
+/** 全网模式下，一本书可能被多个来源收录 —— 用出现次数当口碑依据 */
+function titleKey(name: string): string {
+  return String(name || '').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+}
+
+/** 人气榜：按来源给的字数字数排序（书源没有热度字段，用篇幅近似） */
+const hotItems = computed(() => {
+  const num = (h: Hit) => Number(String(h.wordCount || '').replace(/[^\d]/g, '')) || 0;
+  return [...current.value.items].sort((a, b) => num(b) - num(a)).slice(0, 5);
+});
+
+/** 口碑榜：全网模式下被越多来源收录越靠前；单源模式退化为人气榜 */
+const topItems = computed(() => {
+  if (activeKey.value !== ALL_KEY) return hotItems.value.slice().reverse();
+  const map = new Map<string, { hit: Hit; count: number }>();
+  for (const hit of current.value.items) {
+    const key = titleKey(hit.name);
+    if (!key) continue;
+    const prev = map.get(key);
+    if (prev) prev.count += 1;
+    else map.set(key, { hit, count: 1 });
+  }
+  return [...map.values()].sort((a, b) => b.count - a.count).slice(0, 5).map((x) => x.hit);
+});
+
+/** 目前的书单（去重后）—— 全网模式同一本只显示一次，但保留来源数量 */
+const visibleItems = computed(() => {
+  if (activeKey.value !== ALL_KEY) return current.value.items;
+  const map = new Map<string, Hit & { altCount: number }>();
+  for (const hit of current.value.items) {
+    const key = titleKey(hit.name);
+    if (!key) continue;
+    const prev = map.get(key);
+    if (prev) prev.altCount += 1;
+    else map.set(key, { ...hit, altCount: 1 });
+  }
+  return [...map.values()].sort((a, b) => b.altCount - a.altCount || a.name.localeCompare(b.name));
+});
+
+/** 模板裡用不到 TS 斷言：由 helper 回傳某筆書的來源數（單源模式為 0） */
+function altCountOf(hit: Hit): number {
+  return (hit as Hit & { altCount?: number }).altCount || 0;
+}
+
+async function runSearch(rawQuery: string, key = activeKey.value): Promise<void> {
+  const q = String(rawQuery || '').trim().slice(0, 60);
+  if (!q) return;
+  const st = stateFor(key);
+  st.query = q;
+  st.loading = true;
+  st.error = '';
+  st.note = '';
+  keywordInput.value = q;
+  try {
+    const payload: { q: string; page: number; sourceIds?: string[] } = { q, page: 1 };
+    if (key !== ALL_KEY) payload.sourceIds = [key];
+    const res = await searchLegadoSources(payload);
+    const hits: Hit[] = [];
+    let failed = 0;
+    let skipped = 0;
+    for (const s of res.sources || []) {
+      if (!s.ok) { failed += 1; continue; }
+      for (const r of s.results || []) {
+        // 有些書源的搜尋結果缺 bookUrl，點了也打不開，直接濾掉
+        if (!r.bookUrl) { skipped += 1; continue; }
+        hits.push({ ...r, sourceId: s.sourceId, sourceName: s.sourceName });
+      }
+    }
+    // 全網搜索時，同一本書常被多個來源收錄，但並不是每個書源的規則都抓得到封面。
+    // 用规范化書名做索引，讓缺封面的那一筆借用其他來源抓到的封面（GeneratedCover 已有失敗回退）。
+    const coverByKey = new Map<string, string>();
+    for (const h of hits) {
+      const key = titleKey(h.name);
+      if (h.coverUrl && key && !coverByKey.has(key)) coverByKey.set(key, h.coverUrl);
+    }
+    for (const h of hits) {
+      if (!h.coverUrl) {
+        const key = titleKey(h.name);
+        const cover = key ? coverByKey.get(key) : '';
+        if (cover) h.coverUrl = cover;
+      }
+    }
+    st.items = hits;
+    st.loaded = true;
+    st.note = hits.length
+      ? `${hits.length} 筆可讀結果${skipped ? ` · ${skipped} 筆缺連結已略過` : ''}${failed ? ` · ${failed} 個來源沒有回應` : ''}`
+      : `沒有找到符合「${q}」的可讀小說${failed ? `（${failed} 個來源沒有回應）` : ''}，換個詞試試`;
+  } catch (e) {
+    st.error = e instanceof Error ? e.message : '搜尋失敗，請稍後再試';
+  } finally {
+    st.loading = false;
+  }
+}
+
+function submitSearch(): void {
+  void runSearch(keywordInput.value);
+}
+
+function pickGenre(genre: string): void {
+  void runSearch(genre);
+}
+
+function switchSource(key: string): void {
+  if (key === activeKey.value) return;
+  activeKey.value = key;
+  const st = stateFor(key);
+  if (!st.loaded && !st.loading) void runSearch(st.query || keywordInput.value || DEFAULT_QUERY, key);
+}
+
+function resetView(): void {
+  keywordInput.value = '';
+  void runSearch(DEFAULT_QUERY);
+}
+
+/* ---------------- 換源：用書名去所有來源找同一本 ---------------- */
+const detail = ref<Hit | null>(null);
+const alts = ref<Hit[]>([]);
+const altsLoading = ref(false);
+const altsSearched = ref(false);
+
+function norm(name: string): string {
+  return titleKey(name).replace(/全本|完结|完結|全集|精校| txt|txt/g, '');
+}
+
+function closeDetail(): void {
+  detail.value = null;
+  alts.value = [];
+  altsSearched.value = false;
+}
+
+function openDetail(hit: Hit & { altCount?: number }): void {
+  detail.value = hit as Hit;
+  alts.value = [];
+  altsSearched.value = false;
+  const key = norm(hit.name);
+  alts.value.push({
+    sourceId: hit.sourceId, sourceName: hit.sourceName,
+    name: hit.name, author: hit.author, coverUrl: hit.coverUrl, intro: hit.intro,
+    kind: hit.kind, lastChapter: hit.lastChapter, wordCount: hit.wordCount, bookUrl: hit.bookUrl,
+  });
+  void findAlts(hit.name, key);
+}
+
+async function findAlts(name: string, targetKey = norm(name)): Promise<void> {
+  altsLoading.value = true;
+  try {
+    const res = await searchLegadoSources({ q: name.slice(0, 40), page: 1 });
+    const seen = new Set<string>();
+    const found: Hit[] = [];
+    for (const s of res.sources || []) {
+      if (!s.ok || seen.has(s.sourceId)) continue;
+      for (const r of s.results || []) {
+        if (!r.bookUrl) continue;
+        const rk = norm(r.name);
+        if (rk && (rk === targetKey || rk.includes(targetKey) || targetKey.includes(rk))) {
+          seen.add(s.sourceId);
+          found.push({ ...r, sourceId: s.sourceId, sourceName: s.sourceName });
+          break;
+        }
+      }
+    }
+    // 把当前来源排在前面
+    found.sort((a, b) => {
+      if (a.sourceId === detail.value?.sourceId) return -1;
+      if (b.sourceId === detail.value?.sourceId) return 1;
+      return 0;
+    });
+    alts.value = found;
+  } catch {
+    // 换源失败时至少保留当前来源
+  } finally {
+    altsLoading.value = false;
+    altsSearched.value = true;
+  }
+}
+
+function readAt(hit: Hit): void {
+  if (!hit.bookUrl) return;
+  void router.push({
+    name: 'novel-source-book',
+    query: { sourceId: hit.sourceId, bookUrl: hit.bookUrl },
+  });
+}
+
+function onKeydown(e: KeyboardEvent): void {
+  if (e.key === 'Escape' && detail.value) closeDetail();
+}
+
+onMounted(async () => {
+  sourcesLoading.value = true;
+  sourcesError.value = '';
+  try {
+    sources.value = await getLegadoSearchSources();
+    if (!sources.value.length) sourcesError.value = '目前沒有可用的小說書源，請到後台「書源管理」匯入。';
+  } catch (e) {
+    sourcesError.value = e instanceof Error ? e.message : '載入書源失敗';
+  } finally {
+    sourcesLoading.value = false;
+  }
+  // 默认用全网跑一个热门词，让首页有内容可看（榜单/推荐分类都由这份清单派生）
+  if (sources.value.length) await runSearch(DEFAULT_QUERY, ALL_KEY);
+});
+</script>
+
+<template>
+  <main class="shell min-h-screen pb-20 pt-24 md:pt-32" @keydown="onKeydown">
+    <!-- Hero -->
+    <header class="novel-hub-hero mb-7 overflow-hidden rounded-[2rem] px-5 py-8 sm:px-9 sm:py-10">
+      <p class="text-xs font-semibold uppercase tracking-[0.3em] ui-text-accent">NOVEL · MULTI-SOURCE</p>
+      <h1 class="mt-2 text-4xl font-bold tracking-tight md:text-6xl">
+        小說<span class="text-gradient">多源書城</span>
+      </h1>
+      <p class="mt-3 max-w-3xl text-sm text-slate-500 dark:text-slate-400">
+        沿用「小說閱讀室」已設定的書源，每個來源都能切換。搜尋書名 → 點書 → 一鍵換源，挑好來源直接閱讀。
+      </p>
+
+      <!-- 來源 tab：每一個都能切換；點過的來源各自快取，切回不重載 -->
+      <div class="mt-6 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          class="novel-hub-tab rounded-full px-4 py-2 text-xs font-medium transition-all"
+          :class="activeKey === ALL_KEY ? 'is-active' : 'text-slate-500 hover:text-[rgb(var(--accent-1-rgb))] dark:text-slate-400'"
+          @click="switchSource(ALL_KEY)"
+        >
+          🌐 全网（{{ sources.length }} 源）
+        </button>
+        <button
+          v-for="s in sources"
+          :key="s.id"
+          type="button"
+          class="novel-hub-tab rounded-full px-3.5 py-2 text-xs font-medium transition-all"
+          :class="activeKey === s.id ? 'is-active' : 'text-slate-500 hover:text-[rgb(var(--accent-1-rgb))] dark:text-slate-400'"
+          :title="s.url"
+          @click="switchSource(s.id)"
+        >
+          {{ s.name }}
+        </button>
+        <span v-if="sourcesLoading" class="text-xs text-slate-400">載入書源…</span>
+      </div>
+      <p v-if="sourcesError" class="mt-2 text-xs text-amber-600 dark:text-amber-400">{{ sourcesError }}</p>
+      <p v-else-if="activeSource" class="mt-2 text-[11px] text-slate-400">
+        目前來源：{{ activeSource.name }}（{{ activeSource.url }}）
+      </p>
+
+      <!-- 搜尋（保留） -->
+      <form class="mt-5 flex max-w-3xl gap-2" @submit.prevent="submitSearch">
+        <input
+          v-model="keywordInput"
+          class="ui-field min-w-0 flex-1 px-4"
+          type="search"
+          maxlength="60"
+          placeholder="搜索書名或作者，例如：斗破苍穹"
+          aria-label="搜索書名或作者"
+        />
+        <button type="submit" class="btn-primary inline-flex shrink-0 items-center gap-1.5">
+          <AppIcon name="search" class="size-4" />
+          搜索
+        </button>
+        <button type="button" class="btn-ghost shrink-0" @click="resetView">推荐</button>
+      </form>
+
+      <!-- 推薦分類：點一下就當關鍵字搜 -->
+      <div class="mt-4 flex flex-wrap items-center gap-2">
+        <span class="mr-1 text-[11px] text-slate-400">推薦分類</span>
+        <button
+          v-for="g in GENRES"
+          :key="g"
+          type="button"
+          class="rounded-full border border-slate-200 bg-white/70 px-3 py-1 text-[11px] text-slate-600 transition-colors hover:border-[rgb(var(--accent-1-rgb))] hover:text-[rgb(var(--accent-1-rgb))] dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300"
+          @click="pickGenre(g)"
+        >
+          {{ g }}
+        </button>
+      </div>
+    </header>
+
+    <!-- 排行：和漫畫頁一樣，由目前清單即時派生 -->
+    <section v-if="!current.loading && hotItems.length" class="mb-8 grid gap-4 md:grid-cols-2">
+      <div class="glass rounded-2xl p-5">
+        <h2 class="mb-3 flex items-center gap-2 text-sm font-semibold">
+          <AppIcon name="zap" class="size-4 ui-icon-accent" />
+          篇幅人氣榜
+          <span class="ml-auto text-[11px] font-normal text-slate-400">目前來源 · 依字數</span>
+        </h2>
+        <ol class="space-y-1.5">
+          <li v-for="(h, i) in hotItems" :key="`hot-${h.bookUrl}-${i}`">
+            <button
+              type="button"
+              class="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-slate-100/70 dark:hover:bg-slate-800/70"
+              @click="openDetail(h)"
+            >
+              <span class="w-5 shrink-0 text-center text-xs font-bold ui-text-accent">{{ i + 1 }}</span>
+              <span class="min-w-0 flex-1 truncate text-sm">{{ h.name }}</span>
+              <span class="shrink-0 text-[11px] text-slate-400">{{ h.wordCount || h.author || h.sourceName }}</span>
+              <AppIcon name="chevron-right" class="size-3.5 shrink-0 text-slate-400" />
+            </button>
+          </li>
+        </ol>
+      </div>
+      <div class="glass rounded-2xl p-5">
+        <h2 class="mb-3 flex items-center gap-2 text-sm font-semibold">
+          <AppIcon name="star" class="size-4 ui-icon-accent" />
+          {{ activeKey === ALL_KEY ? '多源收錄榜' : '口碑精選' }}
+          <span class="ml-auto text-[11px] font-normal text-slate-400">
+            {{ activeKey === ALL_KEY ? '被越多來源收錄越前面' : '目前來源' }}
+          </span>
+        </h2>
+        <ol class="space-y-1.5">
+          <li v-for="(h, i) in topItems" :key="`top-${h.bookUrl}-${i}`">
+            <button
+              type="button"
+              class="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-slate-100/70 dark:hover:bg-slate-800/70"
+              @click="openDetail(h)"
+            >
+              <span class="w-5 shrink-0 text-center text-xs font-bold ui-text-accent">{{ i + 1 }}</span>
+              <span class="min-w-0 flex-1 truncate text-sm">{{ h.name }}</span>
+              <span v-if="activeKey === ALL_KEY && altCountOf(h)" class="shrink-0 text-[11px] text-slate-400">
+                {{ altCountOf(h) }} 源
+              </span>
+              <AppIcon name="chevron-right" class="size-3.5 shrink-0 text-slate-400" />
+            </button>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 目前來源 / 搜尋狀態 -->
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-xl font-semibold">
+          {{ hasQuery ? `「${current.query}」的搜尋結果` : '推薦書單' }}
+        </h2>
+        <p class="mt-1 text-xs text-slate-400">
+          {{ current.note || (current.loading ? '正在搜尋…' : '') }}
+        </p>
+      </div>
+      <p class="text-[11px] text-slate-400">點書卡查看詳情並換源 · 本站不托管正文</p>
+    </div>
+
+    <!-- 載入中骨架 -->
+    <div v-if="current.loading && !current.items.length" class="grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+      <div v-for="i in 8" :key="`s-${i}`" class="glass aspect-[2/3] animate-pulse rounded-2xl" />
+    </div>
+
+    <!-- 錯誤 -->
+    <div v-else-if="current.error" class="glass rounded-2xl p-8 text-center text-sm text-rose-500">
+      {{ current.error }}
+      <button type="button" class="btn-ghost ml-3" @click="resetView">重試推荐</button>
+    </div>
+
+    <!-- 空態 -->
+    <div v-else-if="!visibleItems.length" class="glass rounded-2xl p-12 text-center text-sm text-slate-500">
+      暫時沒有小說可顯示。換個關鍵字，或切到其他書源試試。
+    </div>
+
+    <!-- 書卡 -->
+    <div v-else class="grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+      <article
+        v-for="(h, i) in visibleItems"
+        :key="`${h.sourceId}-${h.bookUrl}-${i}`"
+        class="glass group cursor-pointer overflow-hidden rounded-2xl ring-1 ring-slate-200/70 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl dark:ring-slate-700/70"
+        @click="openDetail(h)"
+      >
+        <div class="relative aspect-[2/3] overflow-hidden">
+          <GeneratedCover
+            :seed="h.bookUrl || h.name"
+            :title="h.name"
+            :image="h.coverUrl"
+            :label="h.kind || h.sourceName"
+            :subtitle="h.author"
+            variant="poster"
+            icon="book"
+          />
+          <span
+            v-if="altCountOf(h) > 1"
+            class="absolute right-1.5 top-1.5 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white"
+          >
+            {{ altCountOf(h) }} 源
+          </span>
+          <span class="absolute inset-0 grid place-items-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100">
+            <span class="flex items-center gap-1 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-slate-800">
+              <AppIcon name="layers" class="size-3.5" />
+              詳情 / 換源
+            </span>
+          </span>
+        </div>
+        <div class="p-2.5">
+          <h3 class="truncate text-sm font-medium" :title="h.name">{{ h.name }}</h3>
+          <p class="mt-0.5 truncate text-[11px] text-slate-400">{{ h.author || '未知作者' }}</p>
+        </div>
+      </article>
+    </div>
+
+    <!-- 詳情 + 換源 -->
+    <Teleport to="body">
+      <div v-if="detail" class="modal-backdrop" @click.self="closeDetail">
+        <div class="modal-surface modal-fade max-w-2xl overflow-y-auto p-6">
+          <div class="flex items-start gap-4">
+            <GeneratedCover
+              class="w-28 shrink-0 rounded-xl"
+              :seed="detail.bookUrl || detail.name"
+              :title="detail.name"
+              :image="detail.coverUrl"
+              :subtitle="detail.author"
+              variant="book"
+              icon="book"
+            />
+            <div class="min-w-0 flex-1">
+              <h2 class="text-xl font-bold">{{ detail.name }}</h2>
+              <p class="mt-1 text-xs text-slate-500">
+                {{ detail.author || '未知作者' }} · {{ detail.kind || '小說' }} · {{ detail.wordCount || '字數未知' }}
+              </p>
+              <p class="mt-1 text-[11px] text-slate-400">目前來源：{{ detail.sourceName }}</p>
+              <p v-if="detail.lastChapter" class="mt-1 text-[11px] text-slate-400">最新：{{ detail.lastChapter }}</p>
+              <button type="button" class="btn-primary mt-3 inline-flex items-center gap-1.5" @click="readAt(detail!)">
+                <AppIcon name="book" class="size-4" />
+                用「{{ detail.sourceName }}」閱讀
+              </button>
+            </div>
+            <button type="button" class="btn-ghost ui-btn--xs shrink-0" aria-label="關閉" @click="closeDetail">
+              <AppIcon name="x" class="size-4" />
+            </button>
+          </div>
+
+          <p v-if="detail.intro" class="mt-4 line-clamp-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            {{ detail.intro }}
+          </p>
+
+          <!-- 換源列表 -->
+          <div class="mt-6 border-t border-slate-200 pt-5 dark:border-slate-700">
+            <h3 class="flex items-center gap-2 text-sm font-semibold">
+              <AppIcon name="layers" class="size-4 ui-icon-accent" />
+              換源
+              <span class="text-[11px] font-normal text-slate-400">同名小說在其他來源的版本，點一下即用該來源閱讀</span>
+            </h3>
+            <p v-if="altsLoading" class="mt-3 text-xs text-slate-400">正在其他來源搜尋同名小說…</p>
+            <div v-else class="mt-3 grid gap-2 sm:grid-cols-2">
+              <button
+                v-for="(a, i) in alts"
+                :key="`${a.sourceId}-${i}`"
+                type="button"
+                class="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2 text-left transition-colors hover:border-[rgb(var(--accent-1-rgb))] dark:border-slate-700"
+                @click="readAt(a)"
+              >
+                <AppIcon name="book" class="size-4 shrink-0 ui-icon-accent" />
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-sm">{{ a.sourceName }}</span>
+                  <span class="block truncate text-[11px] text-slate-400">{{ a.author || a.name }}</span>
+                </span>
+                <span v-if="a.sourceId === detail.sourceId" class="shrink-0 rounded bg-[rgb(var(--accent-1-rgb))]/10 px-1.5 py-0.5 text-[10px] ui-text-accent">
+                  目前
+                </span>
+                <AppIcon v-else name="chevron-right" class="size-3.5 shrink-0 text-slate-400" />
+              </button>
+            </div>
+            <p v-if="altsSearched && alts.length <= 1" class="mt-3 text-xs text-slate-400">
+              其他來源沒有找到同名小說，可回到搜尋換個書名或來源試試。
+            </p>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+  </main>
+</template>
+
+<style scoped>
+.novel-hub-hero {
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 22%, transparent);
+  background:
+    radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--ui-accent) 15%, transparent), transparent 42%),
+    radial-gradient(ellipse at 90% 100%, color-mix(in srgb, var(--ui-accent) 11%, transparent), transparent 38%),
+    linear-gradient(135deg, rgb(255 255 255 / 0.78), rgb(248 250 252 / 0.56));
+}
+:global(.dark) .novel-hub-hero {
+  background:
+    radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--ui-accent) 19%, transparent), transparent 42%),
+    radial-gradient(ellipse at 90% 100%, color-mix(in srgb, var(--ui-accent) 13%, transparent), transparent 38%),
+    linear-gradient(135deg, rgb(15 23 42 / 0.82), rgb(15 23 42 / 0.52));
+}
+.novel-hub-tab {
+  border: 1px solid rgb(148 163 184 / 0.28);
+  background: rgb(255 255 255 / 0.7);
+}
+:global(.dark) .novel-hub-tab {
+  background: rgb(30 41 59 / 0.7);
+}
+.novel-hub-tab.is-active {
+  border-color: transparent;
+  background: linear-gradient(to right, rgb(var(--accent-1-rgb)), rgb(var(--accent-2-rgb)));
+  color: #fff;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--ui-accent) 35%, transparent);
+}
+</style>

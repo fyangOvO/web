@@ -36,10 +36,10 @@ onMounted(() => load());
 
 <template>
   <section
-    class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-cyan-500/10 via-blue-500/10 to-violet-500/10 p-6 ring-1 ring-slate-900/5 dark:ring-white/10"
+    class="ui-bg-accent-gradient relative overflow-hidden rounded-3xl p-6 ring-1 ring-slate-900/5 dark:ring-white/10"
   >
     <span
-      class="pointer-events-none absolute -right-3 -top-6 select-none font-serif text-[7rem] leading-none text-cyan-500/10"
+      class="ui-text-accent-faint pointer-events-none absolute -right-3 -top-6 select-none font-serif text-[7rem] leading-none"
       aria-hidden="true"
     >
       &ldquo;
@@ -47,14 +47,14 @@ onMounted(() => load());
 
     <div class="relative flex items-center justify-between">
       <h3 class="flex items-center gap-2 text-sm font-bold">
-        <span class="grid size-7 place-items-center rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/25">
+        <span class="ui-icon-accent grid size-7 place-items-center rounded-lg">
           <AppIcon name="book" class="size-3.5" />
         </span>
         {{ $t('verse.poemToday') }}
       </h3>
       <button
         type="button"
-        class="grid size-7 place-items-center rounded-full text-slate-400 transition-colors hover:bg-white/60 hover:text-cyan-600 dark:hover:bg-white/10 dark:hover:text-cyan-400"
+        class="ui-hover-accent grid size-7 place-items-center rounded-full text-slate-400 transition-colors hover:bg-white/60 dark:hover:bg-white/10"
         :aria-label="$t('verse.anotherPoem')"
         @click="load(true)"
       >
@@ -81,7 +81,7 @@ onMounted(() => load());
 
     <RouterLink
       to="/verse"
-      class="relative mt-4 flex items-center gap-1 text-xs font-medium text-cyan-600 transition-colors hover:text-cyan-500 dark:text-cyan-400"
+      class="ui-text-accent ui-hover-accent relative mt-4 flex items-center gap-1 text-xs font-medium transition-colors"
     >
       {{ $t('verse.title') }}
       <AppIcon name="arrow-right" class="size-3" />

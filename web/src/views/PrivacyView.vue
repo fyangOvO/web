@@ -6,7 +6,7 @@ const { $t } = useI18n();
 <template>
   <div class="shell max-w-3xl pb-10 pt-28 md:pt-36">
     <div class="mb-10 text-center">
-      <span class="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
+      <span class="text-sm font-semibold uppercase tracking-[0.2em] ui-text-accent">
         Privacy
       </span>
       <h1 class="mt-2 text-3xl font-bold tracking-tight md:text-4xl">{{ $t('privacy.title') }}</h1>

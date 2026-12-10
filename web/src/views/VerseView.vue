@@ -156,7 +156,7 @@ onMounted(() => {
 <template>
   <div class="shell pb-10 pt-28 md:pt-36">
     <div class="mb-10 text-center">
-      <span class="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
+      <span class="text-sm font-semibold uppercase tracking-[0.2em] ui-text-accent">
         Verse
       </span>
       <h1 class="mt-2 text-3xl font-bold tracking-tight md:text-5xl">{{ $t('verse.title') }}</h1>
@@ -170,17 +170,17 @@ onMounted(() => {
         <!-- 今日诗词 -->
         <section
           v-reveal
-          class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-cyan-500/10 via-blue-500/10 to-violet-500/10 p-8 ring-1 ring-slate-900/5 dark:ring-white/10 md:p-10"
+          class="relative overflow-hidden rounded-3xl ui-bg-accent-gradient p-8 ring-1 ring-slate-900/5 dark:ring-white/10 md:p-10"
         >
           <span
-            class="pointer-events-none absolute -right-4 -top-8 select-none font-serif text-[10rem] leading-none text-cyan-500/10"
+            class="pointer-events-none absolute -right-4 -top-8 select-none font-serif text-[10rem] leading-none ui-text-accent/10"
             aria-hidden="true"
           >
             &ldquo;
           </span>
 
           <div class="relative flex items-center gap-2">
-            <span class="grid size-7 place-items-center rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/25">
+            <span class="grid size-7 place-items-center rounded-lg ui-icon-accent">
               <AppIcon name="book" class="size-3.5" />
             </span>
             <h2 class="text-sm font-bold">{{ $t('verse.poemToday') }}</h2>
@@ -211,7 +211,7 @@ onMounted(() => {
             <div class="mt-6 flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:border-cyan-400 hover:text-cyan-600 dark:border-slate-700 dark:bg-white/5 dark:text-slate-300 dark:hover:text-cyan-400"
+                class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-sm font-medium text-slate-600 transition-colors ui-border-accent-hover ui-hover-accent dark:border-slate-700 dark:bg-white/5 dark:text-slate-300 "
                 @click="loadPoem(true)"
               >
                 <AppIcon name="refresh-cw" class="size-3.5" />
@@ -232,7 +232,7 @@ onMounted(() => {
               </button>
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:border-cyan-400 hover:text-cyan-600 dark:border-slate-700 dark:bg-white/5 dark:text-slate-300 dark:hover:text-cyan-400"
+                class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/70 px-4 py-2 text-sm font-medium text-slate-600 transition-colors ui-border-accent-hover ui-hover-accent dark:border-slate-700 dark:bg-white/5 dark:text-slate-300 "
                 @click="copyText(poem.content)"
               >
                 <AppIcon :name="copiedId === poem.content ? 'check' : 'type'" class="size-3.5" />
@@ -245,7 +245,7 @@ onMounted(() => {
         <!-- 一言 -->
         <section v-reveal class="glass rounded-3xl p-6 md:p-8">
           <div class="flex items-center gap-2">
-            <span class="grid size-7 place-items-center rounded-lg bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white shadow-md shadow-violet-500/25">
+            <span class="grid size-7 place-items-center rounded-lg ui-icon-accent-2">
               <AppIcon name="sparkle" class="size-3.5" />
             </span>
             <h2 class="text-sm font-bold">{{ $t('verse.hitokotoTitle') }}</h2>
@@ -259,8 +259,8 @@ onMounted(() => {
               class="rounded-full px-3.5 py-1.5 text-xs font-medium transition-all"
               :class="
                 cat === c.code
-                  ? 'bg-gradient-to-r from-violet-500 to-fuchsia-600 text-white shadow-md shadow-violet-500/25'
-                  : 'bg-slate-100 text-slate-500 hover:text-violet-600 dark:bg-white/5 dark:text-slate-400 dark:hover:text-violet-400'
+                  ? 'ui-active-gradient-2'
+                  : 'bg-slate-100 text-slate-500 ui-hover-accent-2 dark:bg-white/5 dark:text-slate-400 dark:hover:ui-text-accent-2'
               "
               @click="selectCat(c.code)"
             >
@@ -287,7 +287,7 @@ onMounted(() => {
             <div class="mt-5 flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:border-violet-400 hover:text-violet-600 dark:border-slate-700 dark:text-slate-300 dark:hover:text-violet-400"
+                class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 transition-colors ui-border-accent-hover ui-hover-accent-2 dark:border-slate-700 dark:text-slate-300 dark:hover:ui-text-accent-2"
                 @click="loadQuote"
               >
                 <AppIcon name="refresh-cw" class="size-3.5" />
@@ -308,7 +308,7 @@ onMounted(() => {
               </button>
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:border-violet-400 hover:text-violet-600 dark:border-slate-700 dark:text-slate-300 dark:hover:text-violet-400"
+                class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 transition-colors ui-border-accent-hover ui-hover-accent-2 dark:border-slate-700 dark:text-slate-300 dark:hover:ui-text-accent-2"
                 @click="copyText(quote.text)"
               >
                 <AppIcon :name="copiedId === quote.text ? 'check' : 'type'" class="size-3.5" />
@@ -360,7 +360,7 @@ onMounted(() => {
                 <div class="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
                   <button
                     type="button"
-                    class="grid size-6 place-items-center rounded-full text-slate-400 hover:bg-white hover:text-cyan-600 dark:hover:bg-white/10"
+                    class="grid size-6 place-items-center rounded-full text-slate-400 hover:bg-white ui-hover-accent dark:hover:bg-white/10"
                     :aria-label="$t('verse.copy')"
                     @click="copyText(f.text)"
                   >

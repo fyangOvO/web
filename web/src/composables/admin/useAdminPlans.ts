@@ -25,6 +25,7 @@ const planImporting = ref(false);
 const planParsing = ref(false);
 const planSaving = ref(false);
 const planUploadName = ref('');
+const planParsedPreview = ref<Partial<Plan> | null>(null);
 const planFileInput = ref<HTMLInputElement | null>(null);
 const planFormOpen = ref(false);
 const planEditingId = ref('');
@@ -265,9 +266,10 @@ async function handlePlanUpload(e: Event) {
     planForm.value = { ...defaultPlanForm(), ...plan, visible: true };
     planEditingId.value = '';
     planUploadName.value = file.name;
+    planParsedPreview.value = { ...planForm.value };
     planErr.value = '';
-    planFormOpen.value = true;
-    showToast(`已解析「${file.name}」，请确认后保存`);
+    planFormOpen.value = false;
+    showToast(`已解析「${file.name}」，請在頁面預覽並確認`);
   } catch (err) {
     showToast(errMsg(err, '解析失败'));
   } finally {
@@ -371,6 +373,7 @@ export function useAdminPlans() {
     planParsing,
     planSaving,
     planUploadName,
+    planParsedPreview,
     planFileInput,
     planFormOpen,
     planEditingId,
@@ -396,6 +399,8 @@ export function useAdminPlans() {
     togglePlanVisible,
     movePlan,
     handlePlanUpload,
+    openParsedPlan() { planFormOpen.value = true; },
+    dismissParsedPlan() { planParsedPreview.value = null; planUploadName.value = ''; },
     importBuiltinPlans,
     downloadPlanTemplate,
   };

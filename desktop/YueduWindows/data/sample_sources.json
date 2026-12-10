@@ -1,0 +1,25 @@
+[
+  {
+    "bookSourceName": "示例书源A",
+    "bookSourceUrl": "https://www.example.com",
+    "bookSourceGroup": "演示",
+    "bookSourceType": 0,
+    "enabled": true,
+    "searchUrl": "/search?key={{key}}",
+    "ruleSearch": {
+      "bookList": ".result li",
+      "name": "a@text",
+      "author": "b@text"
+    },
+    "customNoteField": "这个未知字段导入导出必须保留"
+  },
+  {
+    "bookSourceName": "示例书源A-重复",
+    "bookSourceUrl": "http://example.com/",
+    "bookSourceType": 0
+  },
+  {
+    "bookSourceName": "缺失地址源",
+    "bookSourceType": 1
+  }
+]

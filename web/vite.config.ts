@@ -13,6 +13,11 @@ export default defineConfig({
   server: {
     port: 8888,
     host: true,
+    watch: {
+      // 编辑器/工具写文件时会先落一个 `.<name>.<pid>.<uuid>.tmpdir/` 再改名，
+      // chokidar 跟进去监听会抛 EBUSY 把 dev server 直接打死（Windows 上必现）
+      ignored: ['**/.*.tmpdir/**', '**/.*.tmpdir', '**/*.tmp'],
+    },
     proxy: {
       // 开发环境：前端请求 /api 直接转发到本地 Node 服务
       '/api': {

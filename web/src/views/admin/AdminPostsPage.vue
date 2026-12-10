@@ -53,14 +53,14 @@ export default defineComponent({
                   class="rounded-full px-2 py-0.5 text-xs font-medium"
                   :class="
                     (p.category ?? 'blog') === 'blog'
-                      ? 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-400'
+                      ? 'ui-bg-accent-soft ui-text-accent'
                       : 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
                   "
                 >
                   {{ (p.category ?? 'blog') === 'blog' ? '博客' : '随笔' }}
                 </span>
                 <span class="truncate font-semibold">{{ p.title }}</span>
-                <span v-for="t in p.tags" :key="t" class="rounded-full bg-cyan-500/10 px-2 py-0.5 text-xs text-cyan-700 dark:text-cyan-400">{{ t }}</span>
+                <span v-for="t in p.tags" :key="t" class="rounded-full ui-bg-accent-soft px-2 py-0.5 text-xs ui-text-accent">{{ t }}</span>
               </div>
               <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 {{ p.date }} · {{ p.readMinutes }} 分钟阅读 · id: {{ p.id }}

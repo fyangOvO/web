@@ -27,7 +27,7 @@ onUnmounted(() => document.removeEventListener('click', onDocClick));
     <button
       type="button"
       aria-label="切换主题"
-      class="grid size-9 place-items-center rounded-full border border-slate-200 bg-white/70 text-slate-600 transition-colors hover:border-cyan-400 hover:text-cyan-500 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300 dark:hover:text-cyan-400"
+      class="grid size-9 place-items-center rounded-full border border-slate-200 bg-white/70 text-slate-600 transition-colors ui-border-accent-hover ui-hover-accent dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300 "
       @click.stop="open = !open"
     >
       <AppIcon name="palette" class="size-4.5" />

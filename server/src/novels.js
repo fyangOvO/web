@@ -12,6 +12,29 @@ const NOVEL_DIR = path.join(__dirname, '..', 'data', 'novels');
 const CHAPTER_DIR = path.join(NOVEL_DIR, 'chapters');
 const META_CACHE = new Map();
 
+/** 正版找书入口：只给官方平台搜索页，不提供任何采集内容 */
+const PLATFORMS = {
+  weread: { label: '微信读书', url: (t) => `https://weread.qq.com/web/search/books?keyword=${encodeURIComponent(t)}` },
+  qidian: { label: '起点中文网', url: (t) => `https://www.qidian.com/search?kw=${encodeURIComponent(t)}` },
+  douban: { label: '豆瓣读书', url: (t) => `https://book.douban.com/subject_search?search_text=${encodeURIComponent(t)}` },
+};
+
+function decorate(book) {
+  const { chapters, platforms, ...rest } = book;
+  return {
+    ...rest,
+    chapterCount: Array.isArray(chapters) ? chapters.length : 0,
+    externalOnly: Boolean(book.externalOnly),
+    official: Array.isArray(platforms)
+      ? platforms
+          .map((key) => PLATFORMS[key])
+          .filter(Boolean)
+          .map((p) => ({ label: p.label, url: p.url(String(book.title || '')) }))
+      : [],
+    chapters: undefined,
+  };
+}
+
 /** 只允许 [a-z0-9-]，杜绝路径穿越 */
 function safeId(raw) {
   return /^[a-z0-9-]{1,40}$/.test(String(raw || '')) ? String(raw) : '';
@@ -37,11 +60,7 @@ function allBooks() {
     .filter((f) => f.endsWith('.json'))
     .map((f) => readMeta(f.slice(0, -5)))
     .filter(Boolean)
-    .map(({ chapters, ...book }) => ({
-      ...book,
-      chapterCount: Array.isArray(chapters) ? chapters.length : 0,
-      chapters: undefined,
-    }));
+    .map(decorate);
 }
 
 function list({ category, q, sort } = {}) {
@@ -70,7 +89,7 @@ function categories() {
 function detail(id) {
   const book = readMeta(safeId(id));
   if (!book) return null;
-  return { ...book, chapters: undefined, chapterCount: (book.chapters || []).length };
+  return decorate(book);
 }
 
 function chapterList(id) {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, watchEffect } from 'vue';
+import { computed, onMounted, onUnmounted, watch, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppNavbar from './components/layout/AppNavbar.vue';
 import AppFooter from './components/layout/AppFooter.vue';
@@ -10,17 +10,40 @@ import MusicLyricWindow from './components/ui/MusicLyricWindow.vue';
 import SiteCompanion from './components/ui/SiteCompanion.vue';
 import ToastContainer from './components/ui/ToastContainer.vue';
 import ConfirmDialog from './components/ui/ConfirmDialog.vue';
+import PageGuardDialog from './components/ui/PageGuardDialog.vue';
+import GlobalLoading from './components/ui/GlobalLoading.vue';
 import { useSettings } from './composables/useSettings';
 import { useMusic } from './composables/useMusic';
 import { useFontLoader } from './composables/useFontLoader';
 import { setLang } from './composables/useI18n';
+import { useSiteThemes } from './composables/useSiteThemes';
+import { useTheme } from './composables/useTheme';
 
 const route = useRoute();
 const router = useRouter();
-const { fancyButtons, siteLanguage, loaded } = useSettings();
+const { fancyButtons, siteLanguage, loaded, themeConfig } = useSettings();
 const { initMusic } = useMusic();
+const { active, isHub, init: initSiteThemes, syncFromPath } = useSiteThemes();
+const { set: setColor } = useTheme();
 
 const isAdmin = computed(() => route.path.startsWith('/admin'));
+
+// 双主题外壳初始化：恢复上次选择 + 按当前路由推断外壳
+initSiteThemes();
+syncFromPath(route.path);
+
+// 路由切换时自动套用对应主题外壳
+watch(
+  () => route.path,
+  (path: string) => { if (!path.startsWith('/admin')) syncFromPath(path); },
+);
+
+// 主题外壳切换时应用该主题配置的配色
+watch(active, (id) => {
+  const key = id as 'personal' | 'hub';
+  const color = themeConfig.value?.[key]?.colorKey;
+  if (color) setColor(color as Parameters<typeof setColor>[0]);
+});
 
 // 根据站点设置切换 fancy-mode（云雾特效按钮），但 /admin 后台页面不应用
 watchEffect(() => {
@@ -53,6 +76,7 @@ useFontLoader();
 <template>
   <div
     class="min-h-screen text-slate-800 transition-colors duration-300 dark:text-slate-200"
+    :class="isHub && !isAdmin ? 'site-theme-hub' : 'site-theme-personal'"
   >
     <!-- 全页面动态虚化背景：admin 后台页面不显示 -->
     <AnimatedBackground v-if="!isAdmin" />
@@ -62,14 +86,17 @@ useFontLoader();
         <component :is="Component" />
       </Transition>
     </RouterView>
-    <AppFooter />
+    <!-- 页脚：娱乐主题下不显示（个人介绍/导航/联系方式属于个人站；娱乐页自带版权说明） -->
+    <AppFooter v-if="isAdmin || !isHub" />
     <BackToTop />
-    <!-- 音乐悬浮球与歌词窗：admin 后台页面不显示 -->
-    <MusicFloatingBall v-if="!isAdmin" />
-    <MusicLyricWindow v-if="!isAdmin" />
-    <SiteCompanion v-if="!isAdmin" />
+    <!-- 音乐悬浮球与歌词窗：admin 后台 / 娱乐中心主题不显示（娱乐主题主打大气简单） -->
+    <MusicFloatingBall v-if="!isAdmin && !isHub" />
+    <MusicLyricWindow v-if="!isAdmin && !isHub" />
+    <SiteCompanion v-if="!isAdmin && !isHub" />
     <!-- 全局提示组件（Teleport 到 body，不受 z-index 影响） -->
     <ToastContainer />
     <ConfirmDialog />
+    <PageGuardDialog />
+    <GlobalLoading />
   </div>
 </template>

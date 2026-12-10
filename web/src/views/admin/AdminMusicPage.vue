@@ -102,7 +102,7 @@ export default defineComponent({
                 <label class="mb-1.5 block font-medium">自定义背景图片</label>
                 <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">上传一张图片作为音乐面板的背景（≤2MB，建议 600×900 以上竖图）</p>
                 <div class="mt-3 flex flex-wrap items-center gap-3">
-                  <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-600 transition-colors hover:border-cyan-400 hover:text-cyan-600 dark:border-slate-600 dark:text-slate-300 dark:hover:text-cyan-400">
+                  <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-600 transition-colors ui-border-accent-hover ui-hover-accent dark:border-slate-600 dark:text-slate-300 ">
                     <input
                       type="file"
                       accept="image/*"

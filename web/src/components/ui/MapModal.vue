@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
           <div class="flex items-center justify-between px-5 py-4">
             <div class="flex min-w-0 items-center gap-3">
               <span
-                class="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/25"
+                class="grid size-9 shrink-0 place-items-center rounded-xl ui-icon-accent"
               >
                 <AppIcon name="map-pin" class="size-4" />
               </span>
@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
                 :href="amapUrl"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="hidden rounded-full border border-cyan-500/40 px-3 py-1.5 text-xs font-medium text-cyan-600 transition-colors hover:bg-cyan-500/10 sm:block dark:text-cyan-400"
+                class="hidden rounded-full border ui-border-accent px-3 py-1.5 text-xs font-medium ui-text-accent transition-colors ui-hover-accent-bg sm:block "
               >
                 {{ $t('map.openInAmap') }}
               </a>
@@ -135,7 +135,7 @@ onBeforeUnmount(() => {
               :href="amapUrl"
               target="_blank"
               rel="noopener noreferrer"
-              class="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-slate-600 shadow-md transition-colors hover:text-cyan-600 dark:bg-slate-800/90 dark:text-slate-300 sm:hidden"
+              class="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-slate-600 shadow-md transition-colors ui-hover-accent dark:bg-slate-800/90 dark:text-slate-300 sm:hidden"
             >
               <AppIcon name="external" class="size-3" />
               {{ $t('map.openInAmap') }}

@@ -1,4 +1,4 @@
-import { adminDeleteNote, adminToggleNote } from '../../api';
+import { adminDeleteNote, adminToggleNote, adminReorderNotes, adminUpdateNote } from '../../api';
 import type { Note } from '../../types';
 import { confirmNow } from '../useConfirm';
 import { showToast } from './adminToast';
@@ -25,6 +25,32 @@ async function removeNote(n: Note) {
   }
 }
 
+async function moveNote(index: number, delta: number) {
+  const list = [...notes.value];
+  const target = index + delta;
+  if (target < 0 || target >= list.length) return;
+  [list[index], list[target]] = [list[target], list[index]];
+  try {
+    await adminReorderNotes(list.map((n, i) => ({ id: n.id, sort: i })));
+    notes.value = list.map((n, i) => ({ ...n, sort: i }));
+    showToast('顺序已保存');
+  } catch {
+    showToast('排序失败，请重试');
+  }
+}
+
+async function saveNoteAuthor(n: Note, author: string) {
+  const name = String(author || '').trim().slice(0, 20);
+  if (n.author === name) return;
+  try {
+    const updated = await adminUpdateNote(n.id, { author: name });
+    n.author = updated.author;
+    showToast('作者已更新');
+  } catch {
+    showToast('保存失败，请重试');
+  }
+}
+
 export function useAdminNotes() {
-  return { loading, notes, toggleNote, removeNote };
+  return { loading, notes, toggleNote, removeNote, moveNote, saveNoteAuthor };
 }

@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 // lunar-javascript 体积较大：组件挂载后再动态加载，避免阻塞页面首帧
 import type { Solar } from 'lunar-javascript';
 import AppIcon from '../ui/AppIcon.vue';
 import { useI18n } from '../../composables/useI18n';
+import { getCalendarEvents } from '../../api';
 
 const { $t, $tFmt } = useI18n();
+const router = useRouter();
+const eventDates = ref<Set<string>>(new Set());
 const SolarCtor = ref<typeof Solar | null>(null);
 let disposed = false;
 
@@ -21,6 +25,9 @@ onMounted(() => {
       console.warn('[calendar] 农历数据加载失败，降级为仅公历', e);
     }
   })();
+  void getCalendarEvents()
+    .then((list) => { if (!disposed) eventDates.value = new Set(list.map((e) => e.date)); })
+    .catch(() => {});
 });
 onUnmounted(() => { disposed = true; });
 
@@ -85,6 +92,10 @@ const grid = computed<Cell[]>(() => {
 
 const monthLabel = computed(() => $tFmt('calendar.monthLabel', { y: viewY.value, m: viewM.value + 1 }));
 
+function openDay(date: string) {
+  void router.push({ path: '/calendar', query: { date } });
+}
+
 function shiftMonth(delta: number) {
   let m = viewM.value + delta;
   let y = viewY.value;
@@ -110,16 +121,17 @@ const countdown = computed(() => {
 <template>
   <section class="glass rounded-3xl p-6">
     <div class="flex items-center justify-between">
-      <h3 class="flex items-center gap-2 text-sm font-bold">
-        <span class="grid size-7 place-items-center rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/25">
+      <button type="button" class="ui-hover-accent flex items-center gap-2 text-sm font-bold" @click="openDay(todayISO)">
+        <span class="ui-icon-accent grid size-7 place-items-center rounded-lg">
           <AppIcon name="calendar" class="size-3.5" />
         </span>
         {{ $t('calendar.title') }}
-      </h3>
+        <AppIcon name="arrow-right" class="size-3 opacity-50" />
+      </button>
       <div class="flex items-center gap-1">
         <button
           type="button"
-          class="grid size-7 place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-cyan-600 dark:hover:bg-slate-800"
+          class="ui-hover-accent grid size-7 place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
           :aria-label="$t('calendar.prevMonth')"
           @click="shiftMonth(-1)"
         >
@@ -128,7 +140,7 @@ const countdown = computed(() => {
         <span class="min-w-16 text-center text-xs font-medium text-slate-500 dark:text-slate-400">{{ monthLabel }}</span>
         <button
           type="button"
-          class="grid size-7 place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-cyan-600 dark:hover:bg-slate-800"
+          class="ui-hover-accent grid size-7 place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
           :aria-label="$t('calendar.nextMonth')"
           @click="shiftMonth(1)"
         >
@@ -143,36 +155,51 @@ const countdown = computed(() => {
       </span>
       <template v-for="c in grid" :key="c.iso || `b${grid.indexOf(c)}`">
         <span v-if="c.blank" class="aspect-square text-[11px] leading-none" />
-        <span
+        <button
           v-else
-          class="relative grid aspect-square place-items-center rounded-lg text-[13px] transition-colors"
+          type="button"
+          class="relative grid aspect-square place-items-center rounded-lg text-[13px] transition-all hover:-translate-y-0.5"
           :class="[
             c.iso === todayISO
               ? 'ui-active-gradient font-bold'
               : c.holiday
-                ? 'bg-amber-500/15 font-semibold text-amber-700 dark:text-amber-400'
+                ? 'ui-bg-accent-soft ui-text-accent-2 font-semibold'
                 : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
           ]"
+          @click="openDay(c.iso)"
         >
           {{ c.d }}
           <span
             v-if="c.iso !== todayISO"
             class="absolute bottom-0.5 left-1/2 max-w-full -translate-x-1/2 truncate text-[9px] font-medium leading-none"
-            :class="c.holiday ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400 dark:text-slate-500'"
+            :class="c.holiday ? 'ui-text-accent-2' : 'text-slate-400 dark:text-slate-500'"
           >
             {{ c.sub }}
           </span>
-        </span>
+          <span
+            v-if="eventDates.has(c.iso)"
+            class="cal-event-dot absolute right-1 top-1 size-1.5 rounded-full"
+          />
+        </button>
       </template>
     </div>
 
-    <div class="mt-4 flex items-center justify-between rounded-2xl bg-gradient-to-r from-amber-500/10 to-orange-500/10 px-4 py-3">
+    <div class="ui-bg-accent-gradient mt-4 flex items-center justify-between rounded-2xl px-4 py-3">
       <span class="text-xs text-slate-500 dark:text-slate-400">{{ $t('calendar.until') }}</span>
-      <span class="text-sm font-bold text-amber-600 dark:text-amber-400">
+      <span class="ui-text-accent-2 text-sm font-bold">
         <template v-if="countdown > 0">{{ countdown }} {{ $t('calendar.days') }}</template>
         <template v-else-if="countdown === 0">{{ $t('calendar.today') }}</template>
         <template v-else>{{ $t('calendar.passed') }}</template>
       </span>
     </div>
+
+    <button
+      type="button"
+      class="ui-text-accent ui-hover-accent mt-4 flex w-full items-center justify-center gap-1 rounded-xl border border-slate-200/70 py-2 text-xs font-medium transition-colors dark:border-slate-700"
+      @click="openDay(todayISO)"
+    >
+      查看完整日曆與黃曆詳情
+      <AppIcon name="arrow-right" class="size-3" />
+    </button>
   </section>
 </template>

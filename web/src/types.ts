@@ -94,6 +94,9 @@ export interface Project {
   featured: boolean;
   /** 自訂封面圖片網址；存在時優先於 gradient + icon */
   cover?: string;
+  /** 图文详情要点与截图图集 */
+  details?: string[];
+  gallery?: string[];
   gradient: string;
   icon: string;
 }
@@ -149,6 +152,8 @@ export interface Note {
   author: string;
   likes: number;
   date: string;
+  /** 后台手动排序值，越小越靠前 */
+  sort?: number;
   visible?: boolean;
 }
 

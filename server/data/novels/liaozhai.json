@@ -1,0 +1,23 @@
+{
+  "id": "liaozhai",
+  "title": "聊斋志异",
+  "author": "蒲松龄",
+  "category": "志怪",
+  "desc": "狐鬼花妖、奇闻异事，借鬼狐世界讽喻人间的科举、官场与情爱。",
+  "words": 420000,
+  "chapterCount": 0,
+  "cover": "",
+  "rating": 9.6,
+  "tags": [
+    "经典",
+    "公版",
+    "志怪"
+  ],
+  "externalOnly": true,
+  "platforms": [
+    "weread",
+    "qidian",
+    "douban"
+  ],
+  "chapters": []
+}

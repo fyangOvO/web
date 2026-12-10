@@ -67,7 +67,7 @@ async function submit() {
 <template>
   <section class="glass rounded-3xl p-6">
     <h3 class="flex items-center gap-2 text-sm font-bold">
-      <span class="grid size-7 place-items-center rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/25">
+      <span class="ui-icon-accent grid size-7 place-items-center rounded-lg">
         <AppIcon name="external" class="size-3.5" />
       </span>
       {{ $t('friendlinks.title') }}
@@ -82,11 +82,11 @@ async function submit() {
         :href="l.name === '更多' ? undefined : l.url"
         :target="l.name === '更多' ? undefined : '_blank'"
         :rel="l.name === '更多' ? undefined : 'noopener noreferrer'"
-        class="group flex items-center justify-between rounded-xl px-3 py-2.5 transition-colors hover:bg-cyan-500/5"
+        class="ui-hover-accent-bg group flex items-center justify-between rounded-xl px-3 py-2.5 transition-colors"
       >
         <span class="flex min-w-0 items-center gap-3">
           <span
-            class="relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-cyan-500/15 to-blue-600/15 text-sm font-bold text-cyan-600 dark:text-cyan-400"
+            class="ui-bg-accent-gradient ui-text-accent relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-xl text-sm font-bold"
           >
             {{ l.name.slice(0, 1) }}
             <img
@@ -100,7 +100,7 @@ async function submit() {
             />
           </span>
           <span class="min-w-0">
-            <span class="block truncate text-sm font-medium transition-colors group-hover:text-cyan-600 dark:group-hover:text-cyan-400">
+            <span class="ui-group-hover-accent block truncate text-sm font-medium transition-colors">
               {{ l.name }}
             </span>
             <span v-if="l.desc && l.name !== '更多'" class="block truncate text-xs text-slate-400">
@@ -110,7 +110,7 @@ async function submit() {
         </span>
         <AppIcon
           name="arrow-right"
-          class="size-3.5 shrink-0 text-slate-300 transition-all group-hover:translate-x-0.5 group-hover:text-cyan-500 dark:text-slate-600"
+          class="ui-group-hover-accent size-3.5 shrink-0 text-slate-300 transition-all group-hover:translate-x-0.5 dark:text-slate-600"
         />
       </component>
       <p v-if="!links.length" class="px-3 py-2 text-xs text-slate-400">{{ $t('friendlinks.empty') }}</p>
@@ -119,7 +119,7 @@ async function submit() {
     <button
       v-if="!formOpen"
       type="button"
-      class="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-xs font-medium text-slate-500 transition-colors hover:border-cyan-400 hover:text-cyan-600 dark:border-slate-700 dark:text-slate-400"
+      class="ui-border-accent-hover ui-hover-accent mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-xs font-medium text-slate-500 transition-colors dark:border-slate-700 dark:text-slate-400"
       @click="formOpen = true"
     >
       <AppIcon name="plus" class="size-3.5" />
@@ -132,21 +132,21 @@ async function submit() {
         type="text"
         maxlength="30"
         :placeholder="$t('friendlinks.namePlaceholder')"
-        class="w-full rounded-lg border border-slate-200 bg-white/70 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+        class="ui-focus-accent w-full rounded-lg border border-slate-200 bg-white/70 px-3 py-2 text-sm outline-none dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
       />
       <input
         v-model="form.url"
         type="url"
         maxlength="200"
         :placeholder="$t('friendlinks.urlPlaceholder')"
-        class="w-full rounded-lg border border-slate-200 bg-white/70 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+        class="ui-focus-accent w-full rounded-lg border border-slate-200 bg-white/70 px-3 py-2 text-sm outline-none dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
       />
       <input
         v-model="form.desc"
         type="text"
         maxlength="120"
         :placeholder="$t('friendlinks.descPlaceholder')"
-        class="w-full rounded-lg border border-slate-200 bg-white/70 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+        class="ui-focus-accent w-full rounded-lg border border-slate-200 bg-white/70 px-3 py-2 text-sm outline-none dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
       />
       <!-- honeypot：人类不会填写的隐藏字段 -->
       <input
@@ -174,7 +174,7 @@ async function submit() {
         </button>
         <button
           type="submit"
-          class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-cyan-500/20 transition-transform hover:scale-[1.02] disabled:opacity-60"
+          class="ui-active-gradient inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-transform hover:scale-[1.02] disabled:opacity-60"
           :disabled="busy"
         >
           <AppIcon :name="busy ? 'refresh-cw' : 'send'" class="size-3.5" />

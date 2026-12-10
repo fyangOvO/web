@@ -1,0 +1,23 @@
+{
+  "id": "shuihu",
+  "title": "水浒传",
+  "author": "施耐庵",
+  "category": "古典",
+  "desc": "北宋末年一百零八位好汉聚义梁山，从替天行道到招安悲剧，写尽江湖义气与世道人心。",
+  "words": 800000,
+  "chapterCount": 0,
+  "cover": "",
+  "rating": 9.7,
+  "tags": [
+    "经典",
+    "公版",
+    "侠义"
+  ],
+  "externalOnly": true,
+  "platforms": [
+    "weread",
+    "qidian",
+    "douban"
+  ],
+  "chapters": []
+}

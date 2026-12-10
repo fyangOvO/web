@@ -3,11 +3,15 @@ import App from './App.vue';
 import { router } from './router';
 import { useTheme } from './composables/useTheme';
 import { useI18n } from './composables/useI18n';
+import { installFetchLoading } from './composables/useGlobalLoading';
 import { reveal } from './directives/reveal';
 import './style.css';
 
 // 挂载前先应用主题，避免首屏闪烁
 useTheme().initTheme();
+
+// 把仍用原生 fetch 调 /api 的请求也纳入全局 loading（axios 实例走拦截器）
+installFetchLoading();
 
 const app = createApp(App);
 // $t 以 $ 开头，不能通过 Options API 的 setup() return 暴露（会被 Vue 当保留前缀跳过），

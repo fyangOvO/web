@@ -77,8 +77,8 @@ const typeLabel: Record<string, string> = {
   note: '图文', message: '留言', banner: '轮播',
 };
 const typeColor: Record<string, string> = {
-  blog: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300',
-  project: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300',
+  blog: 'ui-bg-accent-soft ui-text-accent ui-bg-accent-soft ',
+  project: 'ui-bg-accent2-soft ui-text-accent-2 ui-bg-accent2-soft ',
   essay: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
   note: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
   message: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300',

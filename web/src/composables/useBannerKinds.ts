@@ -6,6 +6,7 @@ export const BANNER_KIND_OPTIONS = [
   { value: 'project', label: '项目' },
   { value: 'custom', label: '推荐' },
   { value: 'novel', label: '小说' },
+  { value: 'manga', label: '漫画' },
   { value: 'video', label: '视频' },
   { value: 'music', label: '音乐' },
   { value: 'album', label: '相册' },

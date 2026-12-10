@@ -135,11 +135,9 @@ async function loadKey(key: DataKey): Promise<void> {
     }
     loadedKeys.add(key);
   } catch (e) {
-    // 401 不登出：token 刚写入就被清会造成「瞬间被踢」，由会话校验统一处理
-    if (is401(e)) {
-      if (key !== 'plans') showToast('登录状态异常，请刷新页面重试');
-      return;
-    }
+    // 401 由 api 层的响应拦截器统一处理（清 token + 回到登录界面），
+    // 这里静默返回，避免再弹「请刷新页面」把用户留在假登录态。
+    if (is401(e)) return;
     showToast(key === 'plans' ? '计划加载失败' : '数据加载失败');
   } finally {
     if (key === 'plans') planLoading.value = false;

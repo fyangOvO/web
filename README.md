@@ -153,3 +153,61 @@ cd server && npm start
 - 后端可部署到 Node 环境（VPS / Render / 宝塔等），`ADMIN_PASSWORD` 务必改为环境变量注入。
 - `server/uploads/` 需保证可写且持久化（图文图片不会进 db.json）。
 - 页脚 ICP 备案号为占位符，上线前替换为真实备案号（未备案网站不可使用大陆服务器）。
+
+## 小说阅读室 · 书目搜索与本地导入
+
+面向个人自用的阅读功能，**只用合法数据源、只存自己的文件**。
+
+### 功能与边界
+
+| 功能 | 实现 | 数据来源 |
+|---|---|---|
+| 站内公版阅读 | 目录 / 章节切换 / 字号主题 / 进度保存 | 内置公版书库 `server/data/novels/`（西游记、三国演义等） |
+| 书目搜索 | 弹窗展示书名 / 作者 / 封面 / 简介 / 出版年，可加书架、跳官方页面 | 三个公开书目 API（见下），**只返回元数据，不含正文** |
+| 加入书架 | 存书目元数据 + 官方入口链接，标为「去正版找书」 | 本机 localStorage |
+| 本地导入 | 导入自己的 TXT / EPUB，本机解析目录、分章、阅读 | 浏览器 FileReader + JSZip，**不上传、不请求外部内容** |
+| 阅读进度 | 章节 id + 百分比 + 时间戳 | 本机 localStorage，不上传 |
+| 来源管理 | 后台「来源管理 → 小说源」登记正版平台搜索地址 | 只保存 URL 模板，点击时替换 `{keyword}` 跳转 |
+
+### 公开书目检索源（固定，不可改参数）
+
+小说页「正版找书」下拉可选三个源，后端 `server/src/booksearch.js` 固定了它们的请求方式、编码与分页参数——这是官方 API 的规定，站点不接受任意 URL、自定义抓取规则或正文采集：
+
+- **Open Library** — `GET /search.json`，UTF-8，`limit` 分页，官方域名 `openlibrary.org`
+- **Google Books** — `GET /books/v1/volumes`，UTF-8，`maxResults`/`startIndex` 分页，官方域名 `www.googleapis.com`
+- **Gutenberg 公版书目** — `GET /books`，UTF-8，`search` 查询，官方域名 `gutendex.com`
+
+后端对上游域名做了硬白名单，超时 8 秒、结果缓存 10 分钟、失败降级为空并提示换源。
+
+### 相关文件
+
+```
+server/src/booksearch.js          # 书目 API 聚合、字段白名单、域名白名单、缓存
+server/src/index.js               # /api/novels/search-sources、/api/novels/search
+web/src/api/novel.ts              # ExternalBook / BookSearchSource 类型与请求函数
+web/src/composables/useLocalBooks.ts  # TXT/EPUB 本机解析、分章、localStorage 存储
+web/src/views/NovelView.vue       # 搜索弹窗、数据源下拉、本地导入入口
+web/src/views/NovelReadView.vue   # 本地书与内置书的统一阅读器（目录/主题/进度）
+web/src/views/NovelShelfView.vue  # 书架，区分「继续阅读」与「去正版找书」
+web/src/views/admin/AdminSourcesPage.vue  # 来源管理 + 合法书目源说明
+```
+
+### 新增依赖
+
+- 前端：`jszip`（EPUB 解压，浏览器本机完成）。`cd web && npm install` 会自动安装。
+
+### 部署步骤
+
+1. 安装依赖：`cd server && npm install`，`cd ../web && npm install`。
+2. 启动后端：`cd server && npm start`（默认端口 3001）。确认 `ADMIN_PASSWORD` 由环境变量注入。
+3. 前端开发：`cd web && npm run dev`（Vite 已代理 `/api` → 3001）。
+4. 生产构建：`cd web && npm run build`，产物 `web/dist` 用 Nginx / 静态托管。
+5. 反向代理：把 `/api` 与 `/uploads` 代理到 Node 的 3001 端口；另外开放 `https://openlibrary.org`、`https://www.googleapis.com`、`https://gutendex.com`、`https://covers.openlibrary.org` 的出站 HTTPS——**服务器必须能访问外网**，否则书目搜索会提示「服务暂时不可用」（内置公版阅读与本地导入不依赖外网）。
+6. 验证：打开 `/novel`，站内书可正常阅读；「正版找书」输入书名、选源、点「查书目」应弹出元数据结果；导入一个自己的 TXT 后，书架出现该书并可继续阅读。
+
+### 限制说明（明确）
+
+- 书目搜索**只返回元数据**，本站不抓取、不托管、不展示任何第三方站点的章节正文；要读全文请走正版平台或导入自己拥有的文件。
+- 本地书保存在浏览器 localStorage，浏览器通常限制 5–10MB；超长文件可能导入失败或自动裁剪，建议按卷拆分后再导入。清除浏览器数据会删除本地书，请自行备份源文件。
+- 请求方式 / 编码 / 分页参数由官方 API 固定，不提供修改入口；书源 JSON 里的抓取规则（POST、GBK、CSS 选择器、JS 等）不会被读取或执行。
+- 「加入书架」的外部书只是想读清单，没有正文，按钮显示「去正版找书」。

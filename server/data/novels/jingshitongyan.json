@@ -1,0 +1,23 @@
+{
+  "id": "jingshitongyan",
+  "title": "警世通言",
+  "author": "冯梦龙",
+  "category": "话本",
+  "desc": "三言之一，四十篇拟话本写尽市民社会的恩怨情仇与因果报应。",
+  "words": 300000,
+  "chapterCount": 0,
+  "cover": "",
+  "rating": 9,
+  "tags": [
+    "经典",
+    "公版",
+    "话本"
+  ],
+  "externalOnly": true,
+  "platforms": [
+    "weread",
+    "qidian",
+    "douban"
+  ],
+  "chapters": []
+}

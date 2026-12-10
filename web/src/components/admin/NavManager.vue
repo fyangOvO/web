@@ -407,7 +407,7 @@ function onFavError(url: string) {
           <div class="flex gap-1">
             <button
               type="button"
-              class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-slate-400 transition-colors hover:bg-slate-100 hover:text-cyan-600 dark:hover:bg-slate-700"
+              class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-slate-400 transition-colors hover:bg-slate-100 ui-hover-accent dark:hover:bg-slate-700"
               @click="openEditLink(l)"
             >
               <AppIcon name="edit" class="size-3" />
@@ -443,13 +443,13 @@ function onFavError(url: string) {
     >
       <div class="modal-surface w-full max-w-sm rounded-2xl p-5 shadow-2xl">
         <h4 class="mb-4 flex items-center gap-2 text-base font-bold">
-          <AppIcon :name="editingCategory ? 'pen' : 'plus'" class="size-4 text-cyan-600 dark:text-cyan-400" />
+          <AppIcon :name="editingCategory ? 'pen' : 'plus'" class="size-4 ui-text-accent" />
           {{ editingCategory ? '重命名分类' : '新增分类' }}
         </h4>
         <input
           v-model="categoryInput"
           placeholder="分类名（如：前端开发）"
-          class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+          class="w-full rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-2 text-sm outline-none ui-focus-accent dark:border-slate-600 dark:bg-slate-800"
           @keyup.enter="saveCategory"
         />
         <div class="mt-4 flex justify-end gap-2">
@@ -477,7 +477,7 @@ function onFavError(url: string) {
     >
       <div class="modal-surface w-full max-w-md rounded-2xl p-5 shadow-2xl">
         <h4 class="mb-4 flex items-center gap-2 text-base font-bold">
-          <AppIcon :name="editingLink ? 'pen' : 'plus'" class="size-4 text-cyan-600 dark:text-cyan-400" />
+          <AppIcon :name="editingLink ? 'pen' : 'plus'" class="size-4 ui-text-accent" />
           {{ editingLink ? '编辑网站' : '新增网站' }}
         </h4>
         <div class="space-y-3">

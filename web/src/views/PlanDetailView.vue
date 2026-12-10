@@ -150,7 +150,7 @@ function tableHeaders(s: PlanSection): string[] {
         <!-- 路线 -->
         <div v-if="plan.route?.length" class="p-6 md:p-8">
           <h2 class="mb-4 flex items-center gap-2 text-sm font-bold">
-            <AppIcon name="compass" class="size-4 text-cyan-600 dark:text-cyan-400" />
+            <AppIcon name="compass" class="size-4 ui-text-accent" />
             {{ $t('plan.route') }}
           </h2>
           <div class="flex flex-wrap items-center gap-2">
@@ -176,7 +176,7 @@ function tableHeaders(s: PlanSection): string[] {
           <!-- 区块标题 -->
           <div class="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 class="flex items-center gap-2 text-lg font-bold">
-              <AppIcon :name="s.icon" class="size-5 text-cyan-600 dark:text-cyan-400" />
+              <AppIcon :name="s.icon" class="size-5 ui-text-accent" />
               {{ s.title }}
             </h2>
             <p v-if="s.desc" class="text-xs text-slate-400">{{ s.desc }}</p>
@@ -203,7 +203,7 @@ function tableHeaders(s: PlanSection): string[] {
                   <span
                     v-for="tag in n.tags"
                     :key="tag"
-                    class="rounded-full bg-cyan-500/10 px-2 py-0.5 text-[11px] font-medium text-cyan-700 dark:text-cyan-400"
+                    class="rounded-full ui-bg-accent-soft px-2 py-0.5 text-[11px] font-medium ui-text-accent"
                   >
                     {{ tag }}
                   </span>
@@ -296,7 +296,7 @@ function tableHeaders(s: PlanSection): string[] {
                 </div>
                 <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
                   <div
-                    class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-600"
+                    class="ui-progress-fill h-full rounded-full"
                     :style="{ width: budgetPct(s, b.amount) + '%' }"
                   />
                 </div>
@@ -372,7 +372,7 @@ function tableHeaders(s: PlanSection): string[] {
         <!-- 要点提醒 -->
         <section v-if="plan.tips.length" v-reveal>
           <h2 class="mb-5 flex items-center gap-2 text-lg font-bold">
-            <AppIcon name="shield" class="size-5 text-violet-600 dark:text-violet-400" />
+            <AppIcon name="shield" class="size-5 ui-text-accent-2" />
             {{ $t('plan.tips') }}
           </h2>
           <div class="grid gap-4 sm:grid-cols-2">
@@ -404,7 +404,7 @@ function tableHeaders(s: PlanSection): string[] {
           >
             <AppIcon
               name="chevron-left"
-              class="size-4 shrink-0 text-slate-400 transition-colors group-hover:text-cyan-500"
+              class="size-4 shrink-0 text-slate-400 transition-colors ui-group-hover-accent"
             />
             <div class="min-w-0">
               <p class="text-[11px] text-slate-400">{{ $t('plan.prev') }}</p>
@@ -424,7 +424,7 @@ function tableHeaders(s: PlanSection): string[] {
             </div>
             <AppIcon
               name="chevron-right"
-              class="size-4 shrink-0 text-slate-400 transition-colors group-hover:text-cyan-500"
+              class="size-4 shrink-0 text-slate-400 transition-colors ui-group-hover-accent"
             />
           </RouterLink>
         </nav>

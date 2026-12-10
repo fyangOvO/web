@@ -7,7 +7,7 @@ withDefaults(
 
 <template>
   <span
-    class="grid shrink-0 select-none place-items-center overflow-hidden rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 font-bold text-white shadow-lg shadow-cyan-500/30"
+    class="grid shrink-0 select-none place-items-center overflow-hidden rounded-full ui-icon-accent font-bold shadow-lg "
     :class="
       size === 'lg'
         ? 'size-20 text-2xl'

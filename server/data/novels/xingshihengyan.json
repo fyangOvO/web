@@ -1,0 +1,23 @@
+{
+  "id": "xingshihengyan",
+  "title": "醒世恒言",
+  "author": "冯梦龙",
+  "category": "话本",
+  "desc": "三言中篇幅最丰的一部，故事多取自民间传闻，情节曲折、善恶分明。",
+  "words": 320000,
+  "chapterCount": 0,
+  "cover": "",
+  "rating": 9.1,
+  "tags": [
+    "经典",
+    "公版",
+    "话本"
+  ],
+  "externalOnly": true,
+  "platforms": [
+    "weread",
+    "qidian",
+    "douban"
+  ],
+  "chapters": []
+}

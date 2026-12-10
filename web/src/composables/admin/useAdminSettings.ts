@@ -1,6 +1,6 @@
 import { ref, watch } from 'vue';
-import type { AlbumLayout, AlbumPhotoSettings, SiteSettings, AdminPageLink } from '../../api';
-import { DEFAULT_ALBUM_LAYOUT, useSettings } from '../useSettings';
+import type { AlbumLayout, AlbumPhotoSettings, NotesLayout, SiteSettings, AdminPageLink, CompanionAction } from '../../api';
+import { DEFAULT_ALBUM_LAYOUT, DEFAULT_NOTES_LAYOUT, useSettings } from '../useSettings';
 import { DEFAULT_FX_BACKGROUNDS, resolveFxConfig, type FxBackgroundsConfig } from '../useBackgroundTemplates';
 import {
   ADMIN_PAGE_CATALOG,
@@ -122,6 +122,11 @@ const albumLayoutForm = ref<AlbumLayout>({
 const albumLayoutSaving = ref(false);
 let albumLayoutWatched = false;
 
+/** 图文笔记版面：同样先改表单，点「保存配置」才写入后台 */
+const notesLayoutForm = ref<NotesLayout>({ ...DEFAULT_NOTES_LAYOUT });
+const notesLayoutSaving = ref(false);
+let notesLayoutWatched = false;
+
 /** /fx 背景模板：先改本地表單，點保存才寫回後台 */
 const fxBackgroundsForm = ref<FxBackgroundsConfig>({
   ...DEFAULT_FX_BACKGROUNDS,
@@ -174,10 +179,13 @@ export function useAdminSettings() {
     companionIdleAnimImage,
     companionCustomImage,
     companionSays,
+    companionActionConfigs,
+    companionHiddenStyles,
     siteFont,
     siteLanguage,
     navItems,
     albumLayout,
+    notesLayout,
     updateSettings,
   } = useSettings();
 
@@ -215,6 +223,33 @@ export function useAdminSettings() {
     };
   }
 
+  /* ---------- 图文版面配置 ---------- */
+  if (!notesLayoutWatched) {
+    watch(
+      () => notesLayout.value,
+      (v) => { notesLayoutForm.value = { ...v }; },
+      { immediate: true },
+    );
+    notesLayoutWatched = true;
+  }
+
+  async function saveNotesLayout() {
+    if (notesLayoutSaving.value) return;
+    notesLayoutSaving.value = true;
+    try {
+      await updateSettings({ notesLayout: notesLayoutForm.value });
+      showToast('图文版面已保存，刷新前台即可看到效果');
+    } catch {
+      showToast('保存失败，请重试');
+    } finally {
+      notesLayoutSaving.value = false;
+    }
+  }
+
+  function resetNotesLayout() {
+    notesLayoutForm.value = { ...DEFAULT_NOTES_LAYOUT };
+  }
+
   if (!fxBackgroundsWatched) {
     watch(
       () => fxBackgrounds.value,
@@ -242,6 +277,12 @@ export function useAdminSettings() {
     );
   }
 
+  function toggleAdminPageHidden(key: string) {
+    adminPageLinksForm.value = adminPageLinksForm.value.map((item) =>
+      item.key === key ? { ...item, hidden: !item.hidden } : { ...item },
+    );
+  }
+
   function moveAdminPageLink(key: string, delta: number) {
     const list = adminPageLinksForm.value.map((x) => ({ ...x }));
     const i = list.findIndex((x) => x.key === key);
@@ -251,7 +292,7 @@ export function useAdminSettings() {
     adminPageLinksForm.value = list;
   }
 
-  function updateAdminPageLink(key: string, patch: Partial<Pick<AdminPageLink, 'label' | 'icon' | 'path'>>) {
+  function updateAdminPageLink(key: string, patch: Partial<Pick<AdminPageLink, 'label' | 'icon' | 'path' | 'locked' | 'password'>>) {
     adminPageLinksForm.value = adminPageLinksForm.value.map((item) =>
       item.key === key ? { ...item, ...patch } : { ...item },
     );
@@ -261,10 +302,10 @@ export function useAdminSettings() {
     const name = String(label || '').trim().slice(0, 16);
     const href = String(path || '').trim();
     if (!name || !href.startsWith('/') || href.startsWith('//')) return false;
-    if (adminPageLinksForm.value.length >= 30) return false;
+    if (adminPageLinksForm.value.length >= 40) return false;
     adminPageLinksForm.value = [
       ...adminPageLinksForm.value.map((x) => ({ ...x })),
-      { key: `custom-${Date.now().toString(36)}`, label: name, icon: icon || 'link', path: href.slice(0, 120), enabled: true },
+      { key: `custom-${Date.now().toString(36)}`, label: name, icon: icon || 'link', path: href.slice(0, 120), enabled: true, hidden: false, locked: false, password: '' },
     ];
     return true;
   }
@@ -285,7 +326,9 @@ export function useAdminSettings() {
     if (adminPageLinksSaving.value) return;
     adminPageLinksSaving.value = true;
     try {
-      await updateSettings({ adminPageLinks: adminPageLinksForm.value.map((x) => ({ ...x })) });
+      const links = adminPageLinksForm.value.map((x) => ({ ...x }));
+      // 两个开关互不干扰：后台可见性由 hidden 决定，不再写回旧的 videoHidden。
+      await updateSettings({ adminPageLinks: links });
       showToast('页面导航已保存');
     } catch (e) {
       if (is401(e)) {
@@ -623,10 +666,47 @@ export function useAdminSettings() {
     }
   }
 
+  /** 保存某角色的动作组（其余角色配置原样保留） */
+  async function saveCompanionActions(skinKey: string, actions: CompanionAction[]) {
+    try {
+      await updateSettings({
+        companionActionConfigs: { ...companionActionConfigs.value, [skinKey]: actions },
+      } as any);
+      showToast('動作組已保存');
+    } catch {
+      showToast('保存失敗');
+    }
+  }
+
+  /** 后台「删除」内置造型：实际是从选择器隐藏，已保存为该造型的用户不受影响 */
+  async function toggleCompanionStyleHidden(key: string) {
+    const set = new Set(companionHiddenStyles.value);
+    if (set.has(key)) set.delete(key);
+    else set.add(key);
+    try {
+      await updateSettings({ companionHiddenStyles: [...set] } as any);
+      showToast(set.has(key) ? '造型已移除' : '造型已恢復');
+    } catch {
+      showToast('操作失敗');
+    }
+  }
+
+  async function restoreCompanionStyles() {
+    try {
+      await updateSettings({ companionHiddenStyles: [] } as any);
+      showToast('已恢復全部造型');
+    } catch {
+      showToast('操作失敗');
+    }
+  }
+
   /** 视频入口隐藏开关：隐藏后前台导航/页脚/后台侧栏不再出现，直链仍可访问。 */
   async function saveVideoHidden(hidden: boolean) {
     try {
       await updateSettings({ videoHidden: hidden });
+      adminPageLinksForm.value = adminPageLinksForm.value.map((item) =>
+        item.key === 'video' ? { ...item, hidden } : { ...item },
+      );
       showToast(hidden ? '视频入口已隐藏（直链仍可访问）' : '视频入口已显示');
     } catch {
       showToast('保存失败');
@@ -648,6 +728,9 @@ export function useAdminSettings() {
     handleCompanionIdleImageUpload,
     clearCompanionIdleImage,
     saveCompanionSays,
+    saveCompanionActions,
+    toggleCompanionStyleHidden,
+    restoreCompanionStyles,
     CLICK_EFFECT_OPTIONS,
     GLOW_OPTIONS,
     updateSettings,
@@ -679,6 +762,8 @@ export function useAdminSettings() {
     companionIdleAnimImage,
     companionCustomImage,
     companionSays,
+    companionActionConfigs,
+    companionHiddenStyles,
     siteFont,
     siteLanguage,
     navItems,
@@ -698,6 +783,7 @@ export function useAdminSettings() {
     saveAdminPageLinks,
     resetAdminPageLinks,
     toggleAdminPageLink,
+    toggleAdminPageHidden,
     moveAdminPageLink,
     updateAdminPageLink,
     addAdminPageLink,
@@ -721,5 +807,10 @@ export function useAdminSettings() {
     WALL_SIZE_OPTIONS,
     PHOTO_GAP_OPTIONS,
     PHOTO_RATIO_OPTIONS,
+    /* 图文版面配置 */
+    notesLayoutForm,
+    notesLayoutSaving,
+    saveNotesLayout,
+    resetNotesLayout,
   };
 }

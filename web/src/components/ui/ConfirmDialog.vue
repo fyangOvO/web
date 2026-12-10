@@ -32,7 +32,7 @@ function onKeydown(e: KeyboardEvent) {
             <!-- 顶部装饰条 -->
             <div
               class="absolute inset-x-0 top-0 h-1"
-              :class="state.danger ? 'bg-gradient-to-r from-rose-400 to-rose-600' : 'bg-gradient-to-r from-sky-400 to-indigo-500'"
+              :class="state.danger ? 'bg-gradient-to-r from-rose-400 to-rose-600' : 'ui-active-gradient'"
             />
           </Transition>
 
@@ -42,7 +42,7 @@ function onKeydown(e: KeyboardEvent) {
               class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
               :class="state.danger
                 ? 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400'
-                : 'bg-sky-100 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400'"
+                : 'ui-bg-accent-soft ui-text-accent'"
             >
               <AppIcon :name="state.danger ? 'trash' : 'alert-circle'" class="size-5" />
             </div>

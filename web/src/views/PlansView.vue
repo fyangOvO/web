@@ -40,7 +40,7 @@ function catLabel(c: PlanCategory): string {
   <div class="shell pb-16 pt-28 md:pt-36">
     <!-- 页头 -->
     <div class="mb-10 text-center">
-      <span class="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
+      <span class="text-sm font-semibold uppercase tracking-[0.2em] ui-text-accent">
         Plans
       </span>
       <h1 class="mt-2 text-3xl font-bold tracking-tight md:text-5xl">{{ $t('plan.title') }}</h1>
@@ -68,7 +68,7 @@ function catLabel(c: PlanCategory): string {
         class="rounded-full px-4 py-1.5 text-sm font-medium transition-all duration-200"
         :class="
           activeCat === null
-            ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/20'
+            ? 'ui-active-gradient text-white shadow-lg '
             : 'glass text-slate-600 hover:-translate-y-0.5 dark:text-slate-300'
         "
         @click="activeCat = null"
@@ -82,7 +82,7 @@ function catLabel(c: PlanCategory): string {
         class="rounded-full px-4 py-1.5 text-sm font-medium transition-all duration-200"
         :class="
           activeCat === c
-            ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/20'
+            ? 'ui-active-gradient text-white shadow-lg '
             : 'glass text-slate-600 hover:-translate-y-0.5 dark:text-slate-300'
         "
         @click="activeCat = c"
@@ -147,7 +147,7 @@ function catLabel(c: PlanCategory): string {
           </div>
 
           <div
-            class="mt-5 flex items-center gap-1.5 border-t border-slate-200 pt-4 text-sm font-medium text-cyan-600 transition-all duration-300 group-hover:gap-2.5 dark:border-slate-700 dark:text-cyan-400"
+            class="mt-5 flex items-center gap-1.5 border-t border-slate-200 pt-4 text-sm font-medium ui-text-accent transition-all duration-300 group-hover:gap-2.5 dark:border-slate-700 "
           >
             {{ $t('plan.viewDetail') }}
             <AppIcon name="arrow-right" class="size-3.5" />

@@ -12,6 +12,9 @@ export interface ShelfItem {
   progress: number; // 0~100
   addedAt: number;
   readAt: number;
+  sourceId?: string;
+  bookUrl?: string;
+  bookmarks?: { chapterId: string; title: string; createdAt: number }[];
 }
 
 const KEY = 'novel:shelf:v1';
@@ -68,6 +71,9 @@ export function useBookshelf() {
       progress: 0,
       addedAt: Date.now(),
       readAt: Date.now(),
+      sourceId: 'sourceId' in book ? book.sourceId : undefined,
+      bookUrl: 'bookUrl' in book ? book.bookUrl : undefined,
+      bookmarks: [],
     });
     return true;
   }
@@ -77,9 +83,20 @@ export function useBookshelf() {
     if (!item) return;
     item.chapterId = chapterId;
     item.chapterTitle = chapterTitle;
-    item.progress = Math.round((parseInt(chapterId.slice(1), 10) || 0) / Math.max(1, total) * 100);
+    item.progress = Math.round(Math.max(0, parseInt(chapterId.slice(1), 10) || 0) / Math.max(1, total) * 100);
     item.readAt = Date.now();
   }
 
-  return { shelf, count, has, get, toggle, progress, readerSettings };
+  function toggleBookmark(id: string, chapterId: string, title: string) {
+    const item = shelf.value.find((x) => x.id === id);
+    if (!item) return false;
+    item.bookmarks = item.bookmarks || [];
+    const index = item.bookmarks.findIndex((x) => x.chapterId === chapterId);
+    if (index >= 0) { item.bookmarks.splice(index, 1); return false; }
+    item.bookmarks.unshift({ chapterId, title, createdAt: Date.now() });
+    item.bookmarks = item.bookmarks.slice(0, 100);
+    return true;
+  }
+
+  return { shelf, count, has, get, toggle, progress, toggleBookmark, readerSettings };
 }

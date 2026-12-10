@@ -1,0 +1,23 @@
+{
+  "id": "yushimingyan",
+  "title": "喻世明言",
+  "author": "冯梦龙",
+  "category": "话本",
+  "desc": "三言之一，宋元明话本与拟话本精选，写市井人情与世态悲欢。",
+  "words": 300000,
+  "chapterCount": 0,
+  "cover": "",
+  "rating": 9.1,
+  "tags": [
+    "经典",
+    "公版",
+    "话本"
+  ],
+  "externalOnly": true,
+  "platforms": [
+    "weread",
+    "qidian",
+    "douban"
+  ],
+  "chapters": []
+}

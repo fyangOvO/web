@@ -11,7 +11,7 @@ const { $t } = useI18n();
 const year = new Date().getFullYear();
 const profile = ref<Profile | null>(null);
 const socials = computed(() => resolveSocials(profile.value?.socials));
-const { videoHidden } = useSettings();
+const { adminPageLinks } = useSettings();
 
 onMounted(async () => {
   try {
@@ -21,7 +21,13 @@ onMounted(async () => {
   }
 });
 
+// 前台页脚只认「启用」开关：enabled=false 的入口从页脚移除。
+const disabledPaths = computed(
+  () => new Set(adminPageLinks.value.filter((link) => !link.enabled).map((link) => link.path)),
+);
+
 const nav = computed(() => {
+  // 个人站页脚只放本站内容；娱乐中心入口由顶部导航/主题切换承担，不在这里重复堆链接
   const items = [
     { to: "/about", label: $t('nav.about') },
     { to: "/projects", label: $t('nav.projects') },
@@ -29,22 +35,19 @@ const nav = computed(() => {
     { to: "/guestbook", label: $t('nav.guestbook') },
     { to: "/contact", label: $t('contact.title') },
     { to: "/fx", label: "炫酷首页" },
-    { to: "/video", label: "视频研究所" },
-    { to: "/novel", label: "小说阅读室" },
-    { to: "/novel/shelf", label: "我的书架" },
   ];
-  return videoHidden.value ? items.filter((item) => item.to !== '/video') : items;
+  return items.filter((item) => !disabledPaths.value.has(item.to));
 });
 
 </script>
 
 <template>
-  <footer class="mt-24 border-t border-slate-200 dark:border-slate-800">
-    <div class="shell grid gap-10 py-14 md:grid-cols-3">
+  <footer class="safe-bottom mt-16 border-t border-slate-200 dark:border-slate-800 md:mt-24">
+    <div class="shell grid gap-8 py-10 md:grid-cols-3 md:gap-10 md:py-14">
       <div>
         <div class="flex items-center gap-2.5">
           <span
-            class="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 text-xs font-bold text-white"
+            class="grid size-8 place-items-center rounded-lg ui-icon-accent text-xs font-bold"
           >
             陽
           </span>
@@ -74,11 +77,11 @@ const nav = computed(() => {
         <h4 class="text-sm font-semibold">{{ $t('contact.title') }}</h4>
         <div class="mt-4 space-y-2 text-sm text-slate-500 dark:text-slate-400">
           <p class="flex items-center gap-2">
-            <AppIcon name="mail" class="size-4 text-cyan-500" />
+            <AppIcon name="mail" class="size-4 ui-text-accent" />
             {{ profile?.email || CONTACT_EMAIL }}
           </p>
           <p class="flex items-center gap-2">
-            <AppIcon name="map-pin" class="size-4 text-cyan-500" />
+            <AppIcon name="map-pin" class="size-4 ui-text-accent" />
             江苏 · 南京
           </p>
           <div class="flex items-center gap-3 pt-2">
@@ -89,7 +92,7 @@ const nav = computed(() => {
               target="_blank"
               rel="noopener"
               :aria-label="s.name"
-              class="grid size-9 place-items-center rounded-full border border-slate-200 text-slate-500 transition-colors hover:border-cyan-400 hover:text-cyan-500 dark:border-slate-700 dark:text-slate-400"
+              class="grid size-9 place-items-center rounded-full border border-slate-200 text-slate-500 transition-colors ui-border-accent-hover ui-hover-accent dark:border-slate-700 dark:text-slate-400"
             >
               <AppIcon :name="s.icon" class="size-4" />
             </a>
@@ -102,8 +105,8 @@ const nav = computed(() => {
       <div
         class="shell flex flex-col items-center justify-between gap-3 py-6 text-xs text-slate-500 dark:text-slate-500 sm:flex-row"
       >
-        <p>© {{ year }} 柳絮 · 保留所有权利</p>
-        <div class="flex items-center gap-4">
+        <p class="text-center sm:text-left">© {{ year }} 柳絮 · 保留所有权利</p>
+        <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:justify-start">
           <RouterLink to="/privacy" class="link-underline">隐私政策</RouterLink>
           <span class="flex items-center gap-1.5">
             <AppIcon name="shield" class="size-3.5" />

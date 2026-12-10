@@ -3,8 +3,9 @@ import { computed, defineComponent } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppIcon from '../components/ui/AppIcon.vue';
 import { useSettings } from '../composables/useSettings';
-import { initAdminLifecycle, useAdminCore } from '../composables/admin/useAdminCore';
+import { initAdminLifecycle, useAdminCore, type AdminDomain } from '../composables/admin/useAdminCore';
 import { toast } from '../composables/admin/adminToast';
+import { useSiteThemes } from '../composables/useSiteThemes';
 
 interface NavItem {
   key: string;
@@ -29,29 +30,45 @@ export default defineComponent({
     const core = useAdminCore();
     const router = useRouter();
     const route = useRoute();
-    const { adminPageLinks, videoHidden } = useSettings();
+    const { adminPageLinks } = useSettings();
+    const { themeForPath } = useSiteThemes();
 
-    // 后台侧栏额外的「前台页面」分组：来自后台可配置的页面登记表，
-    // 新页面登记并启用后这里自动出现，点击直达前台路由。
-    const pageNavGroup = computed<NavGroup>(() => ({
-      key: 'frontend-pages',
-      label: 'admin.group.pages',
-      icon: 'globe',
-      desc: 'admin.group.pages',
-      items: adminPageLinks.value
-        .filter((link) => link.enabled && !(videoHidden.value && link.key === 'video'))
-        .map((link) => ({
-          key: `page-${link.key}`,
-          label: link.label,
-          icon: link.icon,
-          desc: link.path,
-          path: link.path,
-        })),
-    }));
-    const NAV_GROUPS = computed<NavGroup[]>(() => [
-      ...core.TAB_GROUPS,
-      ...(pageNavGroup.value.items.length ? [pageNavGroup.value] : []),
-    ]);
+    // 后台侧栏「前台页面」入口：按主题归属拆成个人站页面 / 娱乐页面两组，
+    // 这样在个人网站大类只看个人站页面，娱乐中心大类只看娱乐页面。
+    const visiblePageLinks = computed(() =>
+      adminPageLinks.value
+        // 后台侧栏只看「显示」开关（hidden），与前台「启用」开关互不干扰。
+        .filter((link) => link.hidden !== true),
+    );
+    function pageLinkGroup(domain: AdminDomain, key: string, label: string): NavGroup {
+      return {
+        key,
+        label,
+        icon: 'globe',
+        desc: label,
+        items: visiblePageLinks.value
+          .filter((link) => themeForPath(link.path) === domain)
+          .map((link) => ({
+            key: `page-${link.key}`,
+            label: link.label,
+            icon: link.icon,
+            desc: link.path,
+            path: link.path,
+          })),
+      };
+    }
+    const personalPages = computed(() => pageLinkGroup('personal', 'pages-personal', 'admin.group.personalPages'));
+    const hubPages = computed(() => pageLinkGroup('hub', 'pages-hub', 'admin.group.hubPages'));
+
+    // 侧栏 = 当前大类的功能分组 + 该大类的前台页面入口
+    // 通用配置（common）不是任何网站主题，不显示前台页面入口，避免混入个人站页面
+    const NAV_GROUPS = computed<NavGroup[]>(() => {
+      const groups = [...core.domainGroups.value] as NavGroup[];
+      const domain = core.activeDomain.value;
+      const pageGroup = domain === 'personal' ? personalPages.value : domain === 'hub' ? hubPages.value : null;
+      if (pageGroup && pageGroup.items.length) groups.push(pageGroup);
+      return groups;
+    });
 
     function onNavClick(item: NavItem) {
       if (item.path) {
@@ -90,7 +107,7 @@ export default defineComponent({
       <div v-reveal class="glass rounded-3xl p-8 md:p-10">
         <div class="flex flex-col items-center text-center">
           <span
-            class="grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/30"
+            class="grid size-14 place-items-center rounded-2xl ui-icon-accent"
           >
             <AppIcon name="shield" class="size-7" />
           </span>
@@ -110,11 +127,11 @@ export default defineComponent({
                 :type="showPassword ? 'text' : 'password'"
                 autocomplete="new-password"
                 :placeholder="$t('admin.password')"
-                class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 pr-11 text-sm outline-none transition-colors focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+                class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 pr-11 text-sm outline-none transition-colors ui-focus-accent dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
               />
               <button
                 type="button"
-                class="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-slate-400 transition-colors hover:text-cyan-600 dark:hover:text-cyan-400"
+                class="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-slate-400 transition-colors ui-hover-accent"
                 :aria-label="showPassword ? '隐藏密码' : '显示密码'"
                 :title="showPassword ? '隐藏密码' : '显示密码'"
                 @click="showPassword = !showPassword"
@@ -137,7 +154,7 @@ export default defineComponent({
           </button>
         </form>
 
-        <p class="mt-6 rounded-xl bg-cyan-500/10 px-4 py-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+        <p class="mt-6 rounded-xl ui-bg-accent-soft px-4 py-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
           {{ $t('admin.passwordHint') }}
         </p>
       </div>
@@ -147,7 +164,7 @@ export default defineComponent({
     <div v-else>
       <div class="admin-hero mb-6 flex flex-wrap items-center justify-between gap-5 rounded-3xl p-5 md:p-6">
         <div class="flex min-w-0 items-center gap-4">
-          <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/25">
+          <span class="grid size-12 shrink-0 place-items-center rounded-2xl ui-icon-accent">
             <AppIcon name="shield" class="size-6" />
           </span>
           <div class="min-w-0">
@@ -156,7 +173,7 @@ export default defineComponent({
               <AppIcon name="chevron-right" class="size-3" />
               <span>{{ $t(currentGroup.label as any) }}</span>
               <AppIcon name="chevron-right" class="size-3" />
-              <span class="font-medium text-cyan-600 dark:text-cyan-400">{{ $t(currentTabMeta.label as any) }}</span>
+              <span class="font-medium ui-text-accent">{{ $t(currentTabMeta.label as any) }}</span>
             </div>
             <h1 class="mt-1 text-2xl font-bold md:text-3xl">后台管理</h1>
             <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -176,20 +193,43 @@ export default defineComponent({
         </div>
       </div>
 
+      <!-- 主题大类切换：个人网站 / 娱乐中心 / 通用配置（固定最后） -->
+      <div class="mb-5 flex flex-wrap gap-2 rounded-2xl glass p-2" role="tablist" :aria-label="$t('admin.domain.personal')">
+        <button
+          v-for="d in DOMAINS"
+          :key="d.key"
+          type="button"
+          role="tab"
+          :aria-selected="activeDomain === d.key"
+          class="flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all sm:flex-none sm:min-w-[150px]"
+          :class="activeDomain === d.key
+            ? 'ui-active-gradient shadow-md'
+            : 'text-slate-500 hover:bg-slate-500/8 ui-hover-accent dark:text-slate-400'"
+          @click="switchDomain(d.key)"
+        >
+          <AppIcon :name="d.icon" class="size-4 shrink-0" />
+          <span>{{ $t(d.label as any) }}</span>
+          <span
+            v-if="d.key === 'common'"
+            class="rounded-full bg-slate-500/15 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400"
+          >固定</span>
+        </button>
+      </div>
+
       <!-- 概览卡片：快速了解内容体量并直达对应管理页 -->
       <div class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <button
           v-for="card in overviewCards"
           :key="card.key"
           type="button"
-          class="glass group flex items-center gap-3 rounded-2xl px-4 py-4 text-left transition-all hover:-translate-y-0.5 hover:border-cyan-400/50 hover:shadow-lg"
+          class="glass group flex items-center gap-3 rounded-2xl px-4 py-4 text-left transition-all hover:-translate-y-0.5 ui-border-accent-hover hover:shadow-lg"
           @click="selectTab(card.key)"
         >
           <span
             class="grid size-10 shrink-0 place-items-center rounded-xl"
             :class="{
-              'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400': card.tone === 'cyan',
-              'bg-violet-500/10 text-violet-600 dark:text-violet-400': card.tone === 'violet',
+              'ui-bg-accent-soft ui-text-accent': card.tone === 'cyan',
+              'ui-progress-track ui-text-accent-2': card.tone === 'violet',
               'bg-amber-500/10 text-amber-600 dark:text-amber-400': card.tone === 'amber',
               'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400': card.tone === 'emerald',
             }"
@@ -200,7 +240,7 @@ export default defineComponent({
             <span class="block text-2xl font-bold leading-tight">{{ card.value }}</span>
             <span class="block truncate text-xs text-slate-500 dark:text-slate-400">{{ card.label }}</span>
           </span>
-          <AppIcon name="chevron-right" class="ml-auto size-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-cyan-500" />
+          <AppIcon name="chevron-right" class="ml-auto size-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 ui-group-hover-accent" />
         </button>
       </div>
 
@@ -213,7 +253,7 @@ export default defineComponent({
         <div class="modal-surface w-full max-w-md rounded-3xl p-6 md:p-8">
           <div class="mb-4 flex items-center justify-between border-b border-slate-200/70 pb-4 dark:border-slate-700/60">
             <h2 class="flex items-center gap-2 text-lg font-semibold">
-              <AppIcon name="key" class="size-5 text-cyan-600 dark:text-cyan-400" />
+              <AppIcon name="key" class="size-5 ui-text-accent" />
               修改后台密码
             </h2>
             <button type="button" class="text-slate-400 hover:text-slate-600" @click="closePwd">
@@ -228,7 +268,7 @@ export default defineComponent({
                 v-model="pwdForm.old"
                 type="password"
                 autocomplete="current-password"
-                class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+                class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none ui-focus-accent dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
                 placeholder="输入当前密码"
               />
             </div>
@@ -238,7 +278,7 @@ export default defineComponent({
                 v-model="pwdForm.next"
                 type="password"
                 autocomplete="new-password"
-                class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+                class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none ui-focus-accent dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
                 placeholder="6-64 位"
               />
             </div>
@@ -248,7 +288,7 @@ export default defineComponent({
                 v-model="pwdForm.confirm"
                 type="password"
                 autocomplete="new-password"
-                class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+                class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none ui-focus-accent dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
                 placeholder="再次输入新密码"
               />
             </div>
@@ -275,7 +315,7 @@ export default defineComponent({
           class="glass inline-flex flex-1 items-center gap-2.5 rounded-xl px-3.5 py-3 text-left"
           @click="mobileNavOpen = true"
         >
-          <AppIcon :name="currentTabMeta.icon" class="size-4 shrink-0 text-cyan-600 dark:text-cyan-400" />
+          <AppIcon :name="currentTabMeta.icon" class="size-4 shrink-0 ui-text-accent" />
           <span class="min-w-0 flex-1">
             <span class="block truncate text-sm font-semibold">{{ $t(currentTabMeta.label as any) }}</span>
             <span class="block truncate text-xs text-slate-500 dark:text-slate-400">{{ $t(currentTabMeta.desc as any) }}</span>
@@ -294,10 +334,26 @@ export default defineComponent({
               <AppIcon name="x" class="size-5" />
             </button>
           </div>
-          <nav class="space-y-4">
+          <nav class="space-y-1">
             <div v-for="g in NAV_GROUPS" :key="g.key">
-              <p class="mb-1.5 px-2 text-xs font-semibold tracking-wide text-slate-400 uppercase">{{ $t(g.label as any) }}</p>
-              <div class="space-y-1">
+              <!-- 分组头：点击折叠/展开，与桌面端共用状态 -->
+              <button
+                type="button"
+                class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2.5 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
+                @click="toggleGroup(g.key)"
+              >
+                <AppIcon :name="g.icon" class="size-4 shrink-0 text-slate-400" />
+                <span class="flex-1 text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+                  {{ $t(g.label as any) }}
+                </span>
+                <span class="text-[10px] text-slate-400">{{ g.items.length }}</span>
+                <AppIcon
+                  name="chevron-down"
+                  class="size-3.5 shrink-0 text-slate-400 transition-transform duration-200"
+                  :class="expandedGroups[g.key] ? '' : '-rotate-90'"
+                />
+              </button>
+              <div v-show="expandedGroups[g.key]" class="mt-0.5 space-y-1 pl-2">
                 <button
                   v-for="t in g.items"
                   :key="t.key"
@@ -377,13 +433,13 @@ export default defineComponent({
               <button
                 v-if="sidebarCollapsed"
                 type="button"
-                class="glass hidden size-9 shrink-0 place-items-center rounded-xl text-slate-500 transition-colors hover:text-cyan-600 lg:grid dark:text-slate-400"
+                class="glass hidden size-9 shrink-0 place-items-center rounded-xl text-slate-500 transition-colors ui-hover-accent lg:grid dark:text-slate-400"
                 title="展开导航栏"
                 @click="sidebarCollapsed = false"
               >
                 <AppIcon name="menu" class="size-4" />
               </button>
-              <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-cyan-500/10 text-cyan-600 dark:bg-cyan-400/10 dark:text-cyan-400">
+              <span class="grid size-10 shrink-0 place-items-center rounded-xl ui-bg-accent-soft ui-text-accent ui-bg-accent-soft ui-text-accent">
                 <AppIcon :name="currentTabMeta.icon" class="size-5" />
               </span>
               <div class="min-w-0">
@@ -400,7 +456,7 @@ export default defineComponent({
               <button
                 v-if="!sidebarCollapsed"
                 type="button"
-                class="glass hidden size-9 place-items-center rounded-xl text-slate-500 transition-colors hover:text-cyan-600 lg:grid dark:text-slate-400"
+                class="glass hidden size-9 place-items-center rounded-xl text-slate-500 transition-colors ui-hover-accent lg:grid dark:text-slate-400"
                 title="收起导航栏"
                 @click="sidebarCollapsed = true"
               >
@@ -409,13 +465,17 @@ export default defineComponent({
               <!-- 快速切换：直达其他页面，不用回左侧找 -->
               <div class="relative">
                 <select
-                  class="glass cursor-pointer appearance-none rounded-xl py-2 pr-8 pl-3.5 text-sm font-medium text-slate-600 outline-none transition-colors hover:text-cyan-600 dark:text-slate-300"
+                  class="glass cursor-pointer appearance-none rounded-xl py-2 pr-8 pl-3.5 text-sm font-medium text-slate-600 outline-none transition-colors ui-hover-accent dark:text-slate-300"
                   :value="tab"
                   @change="selectTab(($event.target as HTMLSelectElement).value as any)"
                 >
-                  <optgroup v-for="g in TAB_GROUPS" :key="g.key" :label="$t(g.label as any)">
-                    <option v-for="t in g.items" :key="t.key" :value="t.key">{{ $t(t.label as any) }}</option>
-                  </optgroup>
+                  <template v-for="g in NAV_GROUPS" :key="g.key">
+                    <optgroup v-if="g.items.some((i) => !i.path)" :label="$t(g.label as any)">
+                      <option v-for="t in g.items.filter((i) => !i.path)" :key="t.key" :value="t.key">
+                        {{ $t(t.label as any) }}
+                      </option>
+                    </optgroup>
+                  </template>
                 </select>
                 <AppIcon
                   name="chevron-down"

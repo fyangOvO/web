@@ -80,7 +80,7 @@ export default defineComponent({
                 <div class="flex gap-1">
                   <button
                     type="button"
-                    class="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-cyan-600 dark:hover:bg-slate-700"
+                    class="rounded p-1 text-slate-400 hover:bg-slate-100 ui-hover-accent dark:hover:bg-slate-700"
                     title="编辑"
                     @click.stop="openAlbumCatForm(cat)"
                   >
@@ -111,7 +111,7 @@ export default defineComponent({
         <div
           v-else
           class="album-dropzone relative min-h-[300px] rounded-xl border-2 transition-colors"
-          :class="albumDragActive ? 'border-cyan-400 bg-cyan-50/50 dark:bg-cyan-900/20' : 'border-transparent'"
+          :class="albumDragActive ? 'ui-border-accent ui-bg-accent-soft' : 'border-transparent'"
           @dragenter="onAlbumDragEnter"
           @dragover="onAlbumDragEnter"
           @dragleave="onAlbumDragLeave"
@@ -121,11 +121,11 @@ export default defineComponent({
           <Transition name="fade">
             <div
               v-if="albumDragActive"
-              class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center rounded-xl bg-cyan-500/10 backdrop-blur-sm"
+              class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center rounded-xl ui-bg-accent-soft backdrop-blur-sm"
             >
-              <AppIcon name="upload" class="mb-2 size-10 text-cyan-500" />
-              <p class="text-base font-medium text-cyan-600 dark:text-cyan-400">松开鼠标上传图片</p>
-              <p class="mt-1 text-xs text-cyan-500/70">支持多张图片，最大 8MB/张</p>
+              <AppIcon name="upload" class="mb-2 size-10 ui-text-accent" />
+              <p class="text-base font-medium ui-text-accent">松开鼠标上传图片</p>
+              <p class="mt-1 text-xs ui-text-accent/70">支持多张图片，最大 8MB/张</p>
             </div>
           </Transition>
 
@@ -214,7 +214,7 @@ export default defineComponent({
           >
             <div class="modal-surface w-full max-w-md rounded-2xl p-6 shadow-2xl">
               <h3 class="mb-4 flex items-center gap-2 border-b border-slate-200/70 pb-4 text-lg font-semibold text-slate-900 dark:border-slate-700/60 dark:text-white">
-                <AppIcon :name="albumEditingCat ? 'pen' : 'plus'" class="size-5 text-cyan-600 dark:text-cyan-400" />
+                <AppIcon :name="albumEditingCat ? 'pen' : 'plus'" class="size-5 ui-text-accent" />
                 {{ albumEditingCat ? '编辑相册分类' : '新建相册分类' }}
               </h3>
               <form class="space-y-4" @submit.prevent="saveAlbumCategory">
@@ -234,7 +234,7 @@ export default defineComponent({
                     v-model="albumForm.desc"
                     maxlength="120"
                     rows="2"
-                    class="w-full resize-none rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                    class="w-full resize-none rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm outline-none ui-focus-accent dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
                     placeholder="可选"
                   />
                 </div>
@@ -251,7 +251,7 @@ export default defineComponent({
                       移除
                     </button>
                   </div>
-                  <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-500 hover:border-cyan-400 hover:text-cyan-500 dark:border-slate-600 dark:text-slate-400">
+                  <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-500 ui-border-accent-hover ui-hover-accent dark:border-slate-600 dark:text-slate-400">
                     <input
                       type="file"
                       accept="image/*"
@@ -285,7 +285,7 @@ export default defineComponent({
                       v-model="albumForm.clearPassword"
                       type="checkbox"
                       id="clearPwd"
-                      class="h-3.5 w-3.5 rounded border-slate-300 accent-cyan-500 dark:border-slate-500"
+                      class="h-3.5 w-3.5 rounded border-slate-300 ui-accent-control dark:border-slate-500"
                     />
                     <label for="clearPwd" class="text-xs text-slate-500 dark:text-slate-400">清除密碼保護</label>
                   </div>
@@ -348,7 +348,7 @@ export default defineComponent({
           >
             <div class="modal-surface w-full max-w-sm rounded-2xl p-6 shadow-2xl">
               <h3 class="mb-4 flex items-center gap-2 border-b border-slate-200/70 pb-4 text-lg font-semibold text-slate-900 dark:border-slate-700/60 dark:text-white">
-                <AppIcon name="pen" class="size-5 text-cyan-600 dark:text-cyan-400" />
+                <AppIcon name="pen" class="size-5 ui-text-accent" />
                 编辑照片
               </h3>
               <form class="space-y-4" @submit.prevent="savePhotoForm">

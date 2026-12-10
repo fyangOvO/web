@@ -32,7 +32,7 @@ onMounted(async () => {
   <div class="shell pb-10 pt-28 md:pt-36">
     <!-- 页头 -->
     <div class="mb-14 text-center">
-      <span class="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
+      <span class="text-sm font-semibold uppercase tracking-[0.2em] ui-text-accent">
         About
       </span>
       <h1 class="mt-2 text-3xl font-bold tracking-tight md:text-5xl">{{ $t('about.title') }}</h1>
@@ -52,7 +52,7 @@ onMounted(async () => {
         <div class="flex flex-col items-center text-center">
           <AvatarBadge :text="profile.avatarText" :image="profile.avatar" size="lg" />
           <h2 class="mt-4 text-2xl font-bold">{{ profile.name }}</h2>
-          <p class="mt-1 text-sm text-cyan-600 dark:text-cyan-400">{{ profile.title }}</p>
+          <p class="mt-1 text-sm ui-text-accent">{{ profile.title }}</p>
           <p class="mt-3 flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
             <AppIcon name="map-pin" class="size-4" />
             {{ profile.location }}
@@ -64,7 +64,7 @@ onMounted(async () => {
               :href="s.url"
               target="_blank"
               rel="noopener"
-              class="grid size-10 place-items-center rounded-full border border-slate-200 text-slate-500 transition-colors hover:border-cyan-400 hover:text-cyan-500 dark:border-slate-700 dark:text-slate-400"
+              class="grid size-10 place-items-center rounded-full border border-slate-200 text-slate-500 transition-colors ui-border-accent-hover ui-hover-accent dark:border-slate-700 dark:text-slate-400"
               :aria-label="s.name"
               :title="s.name"
             >
@@ -102,14 +102,14 @@ onMounted(async () => {
         <!-- 兴趣爱好 -->
         <div v-reveal class="glass rounded-3xl p-8">
           <h3 class="flex items-center gap-2 text-lg font-semibold">
-            <AppIcon name="heart" class="size-5 text-cyan-500" />
+            <AppIcon name="heart" class="size-5 ui-text-accent" />
             {{ $t('about.skills') }}
           </h3>
           <div class="mt-4 flex flex-wrap gap-2.5">
             <span
               v-for="h in profile.hobbies"
               :key="h"
-              class="rounded-full border border-slate-200 bg-slate-50 px-4 py-1.5 text-sm text-slate-600 transition-colors hover:border-cyan-400 hover:text-cyan-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:text-cyan-400"
+              class="rounded-full border border-slate-200 bg-slate-50 px-4 py-1.5 text-sm text-slate-600 transition-colors ui-border-accent-hover ui-hover-accent dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 "
             >
               {{ h }}
             </span>
@@ -119,15 +119,15 @@ onMounted(async () => {
         <!-- 时间线 -->
         <div v-reveal class="glass rounded-3xl p-8">
           <h3 class="flex items-center gap-2 text-lg font-semibold">
-            <AppIcon name="briefcase" class="size-5 text-cyan-500" />
+            <AppIcon name="briefcase" class="size-5 ui-text-accent" />
             {{ $t('about.timeline') }}
           </h3>
           <ol class="relative mt-6 space-y-8 border-l-2 border-slate-200 pl-6 dark:border-slate-700">
             <li v-for="item in timeline" :key="item.period" class="relative">
               <span
-                class="absolute -left-[31px] top-1 size-3 rounded-full border-2 border-white bg-cyan-500 shadow dark:border-slate-900"
+                class="absolute -left-[31px] top-1 size-3 rounded-full border-2 border-white ui-bg-accent shadow dark:border-slate-900"
               />
-              <div class="text-sm font-medium text-cyan-600 dark:text-cyan-400">
+              <div class="text-sm font-medium ui-text-accent">
                 {{ item.period }}
               </div>
               <h4 class="mt-1 font-semibold">

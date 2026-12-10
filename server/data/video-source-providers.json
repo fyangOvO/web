@@ -1,0 +1,174 @@
+[
+  {
+    "id": "p1",
+    "label": "光速资源",
+    "api": "https://api.guangsuapi.com",
+    "apiPrefix": "/api.php/provide/vod/",
+    "pageParam": "pg",
+    "catAc": "?ac=list",
+    "siteDomains": [
+      "https://guangsuziyuan.com",
+      "https://guangsuzy.net",
+      "https://guangsuziyuan.net"
+    ]
+  },
+  {
+    "id": "p2",
+    "label": "豪华资源",
+    "api": "https://hhzyapi.com",
+    "apiPrefix": "/api.php/provide/vod/",
+    "pageParam": "pg",
+    "catAc": "?ac=list",
+    "siteDomains": [
+      "https://www.haohuazy.com",
+      "https://www.haohuaziyuan.com"
+    ]
+  },
+  {
+    "id": "p3",
+    "label": "速播资源",
+    "api": "https://subocj.com",
+    "apiPrefix": "/api.php/provide/vod/",
+    "pageParam": "pg",
+    "catAc": "?ac=list",
+    "siteDomains": [
+      "https://www.subozy.com",
+      "https://www.suboziyuan.com",
+      "https://suboziyuan.net"
+    ]
+  },
+  {
+    "id": "p4",
+    "label": "虎牙资源",
+    "api": "https://www.huyaapi.com",
+    "apiPrefix": "/api.php/provide/vod/",
+    "pageParam": "pg",
+    "catAc": "?ac=list",
+    "siteDomains": [
+      "https://huyazy.com",
+      "https://huyaziyuan.com",
+      "https://huyazy.net/"
+    ]
+  },
+  {
+    "id": "p6",
+    "label": "金鹰资源",
+    "api": "https://jyzyapi.com",
+    "apiPrefix": "/provide/vod",
+    "pageParam": "pg",
+    "catAc": "?ac=list",
+    "siteDomains": [
+      "https://jinyingziyuan.com",
+      "https://jyzy1.com",
+      "https://jyzy2.com",
+      "https://jyzy3.com",
+      "https://jinyingzy.com"
+    ]
+  },
+  {
+    "id": "p7",
+    "label": "360资源",
+    "api": "https://360zyzz.com",
+    "apiPrefix": "/api.php/provide/vod/",
+    "pageParam": "pg",
+    "catAc": "?ac=list",
+    "siteDomains": [
+      "https://360zy.com",
+      "https://360zy.net",
+      "https://360zy.vip",
+      "https://360zy.top",
+      "https://360zy.tv",
+      "https://360zy1.com",
+      "https://360zy2.com",
+      "https://360zy3.com",
+      "https://360zy4.com",
+      "https://360zy5.com",
+      "https://360zy6.com",
+      "https://360zy7.com",
+      "https://360zy8.com",
+      "https://360zy9.com",
+      "https://360zy10.com"
+    ]
+  },
+  {
+    "id": "p8",
+    "label": "最大资源",
+    "api": "https://api.zuidapi.com",
+    "apiPrefix": "/api.php/provide/vod/",
+    "pageParam": "pg",
+    "catAc": "?ac=list",
+    "siteDomains": [
+      "https://zuidazy.co",
+      "https://zuidazy.me",
+      "https://zuida.xyz"
+    ]
+  },
+  {
+    "id": "p10",
+    "label": "西瓜资源",
+    "api": "https://caiji.xgzyapi.com",
+    "apiPrefix": "/api.php/provide/vod/",
+    "pageParam": "pg",
+    "catAc": "?ac=list",
+    "siteDomains": [
+      "https://xiguazy.tv",
+      "https://xgzy1.tv",
+      "https://xgzy2.tv",
+      "https://xgzy3.tv",
+      "https://xgzy4.tv",
+      "https://xgzy5.tv",
+      "https://xgzy6.tv",
+      "https://xgzy7.tv",
+      "https://xgzy8.tv",
+      "https://xgzy9.tv",
+      "https://xgzy10.tv"
+    ]
+  },
+  {
+    "id": "p12",
+    "label": "非凡资源",
+    "api": "http://api.ffzyapi.com",
+    "apiPrefix": "/api.php/provide/vod/",
+    "pageParam": "pg",
+    "catAc": "?ac=list",
+    "siteDomains": [
+      "https://ffzy1.tv",
+      "https://ffzy2.tv",
+      "https://ffzy3.tv",
+      "https://ffzy4.tv",
+      "https://ffzy5.tv"
+    ]
+  },
+  {
+    "id": "p17",
+    "label": "猫眼资源",
+    "api": "https://api.maoyanapi.top/",
+    "apiPrefix": "/api.php/provide/vod/",
+    "pageParam": "pg",
+    "catAc": "?ac=list",
+    "siteDomains": [
+      "https://maoyanzy.com",
+      "https://maoyanzy.cc",
+      "https://maoyanzy.xyz",
+      "https://maoyanzy.top",
+      "https://maoyanzy.vip"
+    ]
+  },
+  {
+    "id": "p21",
+    "label": "优质资源",
+    "api": "https://api.yyzy-tv.vip/inc/apijson.php",
+    "apiPrefix": "",
+    "pageParam": "pg",
+    "catAc": "?ac=list",
+    "siteDomains": [
+      "http://www.yzzy.tv",
+      "http://www.yzzy.me",
+      "http://1080zyk1.com",
+      "https://www.1080zyk2.com",
+      "https://www.1080zyk3.com",
+      "https://www.1080zyk15.com",
+      "http://1080zyk18.com"
+    ]
+  }
+]

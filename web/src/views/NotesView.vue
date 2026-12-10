@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { getNotes, likeNote, getNoteComments, postNoteComment, getAdminToken } from '../api';
-import type { Note, Comment } from '../types';
+import { getNotes, getProfile, likeNote, getNoteComments, postNoteComment } from '../api';
+import type { Note, Comment, Profile } from '../types';
 import NoteComposer from '../components/NoteComposer.vue';
 import AppIcon from '../components/ui/AppIcon.vue';
 import AvatarBadge from '../components/ui/AvatarBadge.vue';
 import { useI18n } from '../composables/useI18n';
+import { useSettings } from '../composables/useSettings';
 
 const { $t, $tFmt, lang } = useI18n();
+const { notesLayout } = useSettings();
 
 const notes = ref<Note[]>([]);
+const profile = ref<Profile | null>(null);
 const activeTag = ref('');
 const loading = ref(true);
 const composerOpen = ref(false);
@@ -39,6 +42,48 @@ const filtered = computed(() =>
   activeTag.value ? notes.value.filter((n) => (n.tags || []).includes(activeTag.value)) : notes.value
 );
 
+// 版面类必须用字面量，Tailwind 才能扫描到；列数/间距/比例全部由后台配置控制
+const columnClasses: Record<string, string> = {
+  auto: 'columns-2 md:columns-3 xl:columns-4',
+  2: 'columns-2',
+  3: 'columns-2 md:columns-3',
+  4: 'columns-2 md:columns-3 xl:columns-4',
+};
+const gridColumnClasses: Record<string, string> = {
+  auto: 'grid-cols-2 md:grid-cols-3 xl:grid-cols-4',
+  2: 'grid-cols-2',
+  3: 'grid-cols-2 md:grid-cols-3',
+  4: 'grid-cols-2 md:grid-cols-3 xl:grid-cols-4',
+};
+const gapClasses: Record<string, string> = { sm: 'gap-2', md: 'gap-4', lg: 'gap-6' };
+const ratioClasses: Record<string, string> = {
+  original: '',
+  square: 'aspect-square',
+  '4:3': 'aspect-[4/3]',
+  '3:4': 'aspect-[3/4]',
+  '16:9': 'aspect-video',
+};
+
+const layoutClass = computed(() => {
+  const cfg = notesLayout.value;
+  const cols = String(cfg.columns);
+  if (cfg.layout === 'grid') {
+    return ['grid', gridColumnClasses[cols] ?? gridColumnClasses.auto, gapClasses[cfg.gap] ?? 'gap-4'].join(' ');
+  }
+  return [columnClasses[cols] ?? columnClasses.auto, gapClasses[cfg.gap] ?? 'gap-4'].join(' ');
+});
+const cardClass = computed(() => (notesLayout.value.layout === 'grid' ? '' : 'mb-4 break-inside-avoid'));
+const coverClass = computed(() => {
+  const cfg = notesLayout.value;
+  if (cfg.layout === 'grid' && cfg.ratio === 'original') return 'aspect-[3/4]';
+  return ratioClasses[cfg.ratio] ?? '';
+});
+const authorAvatar = computed(() => profile.value?.avatar || '');
+function authorName(note: Note) {
+  if (note.author && note.author !== '林一舟') return note.author;
+  return profile.value?.name || note.author || '作者';
+}
+
 async function load() {
   loading.value = true;
   try {
@@ -47,6 +92,14 @@ async function load() {
     showToast($t('notes.loadError'));
   } finally {
     loading.value = false;
+  }
+}
+
+async function loadProfile() {
+  try {
+    profile.value = await getProfile();
+  } catch {
+    // 头像/署名回退到笔记自身字段，不影响列表展示
   }
 }
 
@@ -135,6 +188,7 @@ function fmtTime(iso: string) {
 
 onMounted(async () => {
   load();
+  loadProfile();
   try {
     liked.value = new Set(JSON.parse(localStorage.getItem('liked_notes') ?? '[]'));
   } catch {
@@ -148,7 +202,7 @@ onMounted(async () => {
     <!-- 头部 -->
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p class="text-sm font-semibold tracking-widest text-red-500">NOTE · {{ $t('nav.notes') }}</p>
+        <p class="text-sm font-semibold tracking-widest ui-text-accent">NOTE · {{ $t('nav.notes') }}</p>
         <h1 class="mt-1 text-2xl font-bold md:text-3xl">{{ $t('notes.title') }}</h1>
         <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
           {{ $t('notes.subtitle') }}
@@ -156,7 +210,7 @@ onMounted(async () => {
       </div>
       <button
         type="button"
-        class="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-red-500 to-orange-500 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-red-500/25 transition-transform hover:scale-105"
+        class="btn-primary"
         @click="composerOpen = true"
       >
         <AppIcon name="camera" class="size-4" />
@@ -171,8 +225,8 @@ onMounted(async () => {
         class="rounded-full px-4 py-1.5 text-sm font-medium transition-all"
         :class="
           activeTag === ''
-            ? 'bg-gradient-to-r from-red-500 to-orange-500 text-white shadow-lg shadow-red-500/25'
-            : 'glass text-slate-600 hover:text-red-500 dark:text-slate-300 dark:hover:text-red-400'
+            ? 'ui-active-gradient'
+            : 'glass text-slate-600 ui-hover-accent dark:text-slate-300'
         "
         @click="activeTag = ''"
       >
@@ -185,8 +239,8 @@ onMounted(async () => {
         class="rounded-full px-4 py-1.5 text-sm font-medium transition-all"
         :class="
           activeTag === t
-            ? 'bg-gradient-to-r from-red-500 to-orange-500 text-white shadow-lg shadow-red-500/25'
-            : 'glass text-slate-600 hover:text-red-500 dark:text-slate-300 dark:hover:text-red-400'
+            ? 'ui-active-gradient'
+            : 'glass text-slate-600 ui-hover-accent dark:text-slate-300'
         "
         @click="activeTag = t"
       >
@@ -195,26 +249,26 @@ onMounted(async () => {
     </div>
 
     <!-- 加载骨架 -->
-    <div v-if="loading" class="mt-8 columns-2 gap-4 lg:columns-3 xl:columns-4">
-      <div v-for="i in 6" :key="i" class="mb-4 break-inside-avoid">
+    <div v-if="loading" :class="['mt-8', layoutClass]">
+      <div v-for="i in 6" :key="i" :class="cardClass">
         <div class="skeleton aspect-[3/4] rounded-2xl" />
         <div class="skeleton mt-3 h-4 w-4/5 rounded-md" />
       </div>
     </div>
 
     <!-- 瀑布流 -->
-    <div v-else-if="filtered.length" class="mt-8 columns-2 gap-4 lg:columns-3 xl:columns-4">
+    <div v-else-if="filtered.length" :class="['mt-8', layoutClass]">
       <article
         v-for="n in filtered"
         :key="n.id"
-        class="group mb-4 cursor-pointer break-inside-avoid"
+        :class="['group cursor-pointer', cardClass]"
         @click="openDetail(n)"
       >
         <div class="relative overflow-hidden rounded-2xl bg-slate-100 shadow-sm dark:bg-slate-800">
           <img
             :src="n.images[0]"
             :alt="n.title"
-            class="w-full transition-transform duration-500 group-hover:scale-105"
+            :class="['w-full object-cover transition-transform duration-500 group-hover:scale-105', coverClass]"
             loading="lazy"
           />
           <span
@@ -229,12 +283,24 @@ onMounted(async () => {
         <p v-if="n.content" class="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
           {{ n.content }}
         </p>
-        <div class="mt-2.5 flex items-center justify-between gap-2">
-          <span class="flex min-w-0 items-center gap-1.5">
-            <AvatarBadge :text="n.author" size="sm" />
-            <span class="truncate text-xs text-slate-500 dark:text-slate-400">{{ n.author }}</span>
+        <div
+          v-if="notesLayout.showAuthor || notesLayout.showLikes || notesLayout.showDate"
+          class="mt-2.5 flex items-center justify-between gap-2"
+        >
+          <span v-if="notesLayout.showAuthor || notesLayout.showDate" class="flex min-w-0 items-center gap-1.5">
+            <AvatarBadge
+              v-if="notesLayout.showAuthor"
+              :text="authorName(n)"
+              :image="authorAvatar"
+              size="sm"
+            />
+            <span v-if="notesLayout.showAuthor" class="truncate text-xs text-slate-500 dark:text-slate-400">
+              {{ authorName(n) }}
+            </span>
+            <span v-if="notesLayout.showDate" class="text-xs text-slate-400">{{ n.date }}</span>
           </span>
           <button
+            v-if="notesLayout.showLikes"
             type="button"
             class="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs text-slate-500 transition-colors hover:text-red-500 dark:text-slate-400"
             :aria-label="liked.has(n.id) ? $t('notes.unlike') : $t('notes.like')"
@@ -253,7 +319,7 @@ onMounted(async () => {
 
     <!-- 空状态 -->
     <div v-else class="mt-16 flex flex-col items-center py-16 text-center">
-      <span class="grid size-20 place-items-center rounded-3xl bg-gradient-to-br from-red-400/15 to-orange-400/15 text-red-400">
+      <span class="grid size-20 place-items-center rounded-3xl ui-bg-accent-gradient ui-text-accent">
         <AppIcon name="camera" class="size-9" />
       </span>
       <p class="mt-5 font-semibold">{{ activeTag ? $t('notes.noNotesTag') : $t('notes.noNotes') }}</p>
@@ -275,22 +341,22 @@ onMounted(async () => {
         class="modal-backdrop fixed inset-0 z-50 overflow-y-auto p-4"
         @click.self="detail = null"
       >
-        <div class="modal-surface mx-auto my-6 w-full max-w-3xl overflow-hidden rounded-3xl shadow-2xl">
+        <div class="modal-surface mx-auto my-6 w-full max-w-5xl overflow-hidden rounded-3xl shadow-2xl">
           <div class="flex items-center justify-between border-b border-slate-200/60 px-5 py-3.5 dark:border-slate-800">
             <div class="flex items-center gap-2.5">
-              <AvatarBadge :text="detail.author" size="sm" />
+              <AvatarBadge :text="authorName(detail)" :image="authorAvatar" size="sm" />
               <div>
-                <p class="text-sm font-semibold leading-tight">{{ detail.author }}</p>
+                <p class="text-sm font-semibold leading-tight">{{ authorName(detail) }}</p>
                 <p class="text-xs text-slate-400">{{ detail.date }}</p>
               </div>
             </div>
             <div class="flex items-center gap-2">
               <button
-                v-if="getAdminToken()"
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-full border border-slate-300/60 px-3.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-red-400 hover:text-red-500 dark:border-slate-700 dark:text-slate-300"
+                class="inline-flex items-center gap-1.5 rounded-full border ui-border-accent ui-bg-accent-soft ui-text-accent px-3.5 py-1.5 text-xs font-semibold transition-colors hover:ui-bg-accent-gradient"
                 @click="editTarget = detail"
               >
+                <AppIcon name="lock" class="size-3.5" />
                 <AppIcon name="edit" class="size-3.5" />
                 {{ $t('notes.edit') }}
               </button>
@@ -306,20 +372,21 @@ onMounted(async () => {
           </div>
 
           <div class="max-h-[70vh] overflow-y-auto p-5">
-            <div v-if="detail.images.length > 1" class="grid gap-2 sm:grid-cols-2">
+            <div v-if="detail.images.length > 1" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <img
                 v-for="(img, i) in detail.images"
                 :key="img"
                 :src="img"
                 :alt="`${detail!.title} ${i + 1}`"
-                class="w-full rounded-xl"
+                class="aspect-[4/3] w-full rounded-xl object-cover"
+                loading="lazy"
               />
             </div>
             <img
               v-else
               :src="detail.images[0]"
               :alt="detail.title"
-              class="w-full rounded-xl"
+              class="mx-auto max-h-[60vh] w-full rounded-2xl object-contain"
             />
 
             <h2 class="mt-4 text-lg font-bold">{{ detail.title }}</h2>
@@ -327,7 +394,7 @@ onMounted(async () => {
               <span
                 v-for="t in detail.tags"
                 :key="t"
-                class="rounded-full bg-red-500/10 px-2.5 py-1 text-xs font-medium text-red-500"
+                class="rounded-full ui-bg-accent-soft ui-text-accent px-2.5 py-1 text-xs font-medium"
               >
                 #{{ t }}
               </span>
@@ -338,7 +405,7 @@ onMounted(async () => {
 
             <button
               type="button"
-              class="mt-5 inline-flex items-center gap-1.5 rounded-full border border-red-300/60 px-5 py-2 text-sm font-medium text-red-500 transition-colors hover:bg-red-500/10"
+              class="mt-5 inline-flex items-center gap-1.5 rounded-full border ui-border-accent ui-text-accent px-5 py-2 text-sm font-medium transition-colors hover:ui-bg-accent-soft"
               @click="toggleLike(detail)"
             >
               <AppIcon name="heart" class="size-4" :class="liked.has(detail.id) ? 'fill-red-500 stroke-red-500' : ''" />
@@ -348,9 +415,9 @@ onMounted(async () => {
             <!-- 评论区 -->
             <div class="mt-8 border-t border-slate-200/70 pt-6 dark:border-slate-800">
               <h3 class="flex items-center gap-2 text-sm font-semibold">
-                <AppIcon name="message" class="size-4 text-red-500" />
+                <AppIcon name="message" class="ui-text-accent size-4" />
                 {{ $t('notes.comment') }}
-                <span class="rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-medium text-red-500">{{ comments.length }}</span>
+                <span class="rounded-full ui-bg-accent-soft ui-text-accent px-2 py-0.5 text-xs font-medium">{{ comments.length }}</span>
               </h3>
 
               <div class="mt-4 space-y-4">
@@ -404,7 +471,7 @@ onMounted(async () => {
                   <span v-else class="text-xs text-slate-400">{{ $t('notes.commentMax') }}</span>
                   <button
                     type="button"
-                    class="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-red-500 to-orange-500 px-5 py-2 text-xs font-semibold text-white shadow-lg shadow-red-500/20 transition-transform hover:scale-105 disabled:opacity-60"
+                    class="btn-primary ui-btn--compact disabled:opacity-60"
                     :disabled="commentBusy"
                     @click="submitComment"
                   >

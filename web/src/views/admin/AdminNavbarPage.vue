@@ -30,7 +30,8 @@ export default defineComponent({
   <section class="admin-page">
         <h2 class="mb-1 font-semibold">导航栏配置</h2>
         <p class="mb-4 text-xs text-slate-500 dark:text-slate-400">
-          左侧 Logo · 中间导航（居中） · 右侧搜索 + 联系。建议文字精简为文艺单字。修改后刷新前台即可生效。
+          左侧 Logo · 中间导航（居中） · 右侧搜索 + 联系。建议文字精简为文艺单字。
+          每项开关与「页面管理」里对应页面的「启用」是同一份设置，亮起＝前台显示，改任一处即时生效。
         </p>
 
         <div
@@ -51,7 +52,7 @@ export default defineComponent({
                 <button
                   type="button"
                   :disabled="i === 0"
-                  class="grid size-6 place-items-center rounded text-slate-400 hover:bg-slate-100 hover:text-cyan-600 disabled:opacity-30 dark:hover:bg-slate-700"
+                  class="grid size-6 place-items-center rounded text-slate-400 hover:bg-slate-100 ui-hover-accent disabled:opacity-30 dark:hover:bg-slate-700"
                   @click="navMove(i, -1)"
                 >
                   <AppIcon name="chevron-up" class="size-3" />
@@ -59,7 +60,7 @@ export default defineComponent({
                 <button
                   type="button"
                   :disabled="i === navDraft.length - 1"
-                  class="grid size-6 place-items-center rounded text-slate-400 hover:bg-slate-100 hover:text-cyan-600 disabled:opacity-30 dark:hover:bg-slate-700"
+                  class="grid size-6 place-items-center rounded text-slate-400 hover:bg-slate-100 ui-hover-accent disabled:opacity-30 dark:hover:bg-slate-700"
                   @click="navMove(i, 1)"
                 >
                   <AppIcon name="chevron-down" class="size-3" />
@@ -70,7 +71,7 @@ export default defineComponent({
               <span class="w-6 text-center text-xs font-mono text-slate-400">{{ i + 1 }}</span>
 
               <!-- 图标 -->
-              <label class="group relative grid size-9 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg border border-dashed border-slate-300 text-slate-400 transition-colors hover:border-cyan-400 hover:text-cyan-500 dark:border-slate-600">
+              <label class="group relative grid size-9 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg border border-dashed border-slate-300 text-slate-400 transition-colors ui-border-accent-hover ui-hover-accent dark:border-slate-600">
                 <img v-if="item.icon" :src="item.icon" class="size-full object-cover" />
                 <AppIcon v-else name="image" class="size-3.5" />
                 <input
@@ -103,7 +104,7 @@ export default defineComponent({
                 type="text"
                 maxlength="10"
                 placeholder="文字"
-                class="w-16 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-center text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                class="w-16 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-center text-sm outline-none ui-focus-accent dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               />
 
               <!-- 预览 -->
@@ -115,7 +116,7 @@ export default defineComponent({
                 type="text"
                 maxlength="100"
                 placeholder="/ 或 https://..."
-                class="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm outline-none focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                class="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm outline-none ui-focus-accent dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               />
 
               <!-- 显示/隐藏 -->

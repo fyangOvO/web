@@ -1,5 +1,6 @@
 import axios from 'axios';
-import type { AlbumLayout } from './index';
+import { getAdminToken, sentTokenOf, notifyAdminUnauthorized, type AlbumLayout } from './index';
+import { attachGlobalLoading } from '../composables/useGlobalLoading';
 
 const api = axios.create({ baseURL: '/api' });
 
@@ -15,6 +16,7 @@ function rewriteUploadsUrl(obj: unknown): unknown {
   return obj;
 }
 api.interceptors.response.use((r) => { if (r.data && typeof r.data === 'object') r.data = rewriteUploadsUrl(r.data); return r; });
+attachGlobalLoading(api);
 
 export interface AlbumCategory {
   id: string;
@@ -74,18 +76,23 @@ export async function getAlbumPhotos(categoryId: string): Promise<AlbumPhoto[]> 
 
 /* ================= 後台管理 API（需 admin token） ================= */
 
-let adminToken = '';
-try {
-  const raw = localStorage.getItem('admin_token');
-  adminToken = raw && /^[0-9a-f]{32,}$/.test(raw) ? raw : '';
-} catch {}
-
+// token 统一从 api/index.ts 读取（模块级单例），避免登录后本模块的快照 token 过期导致 401
 const adminApi = axios.create({ baseURL: '/api/admin', timeout: 15000 });
 adminApi.interceptors.request.use((config) => {
-  if (adminToken) config.headers.Authorization = `Bearer ${adminToken}`;
+  const token = getAdminToken();
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
-adminApi.interceptors.response.use((r) => { if (r.data && typeof r.data === 'object') r.data = rewriteUploadsUrl(r.data); return r; });
+adminApi.interceptors.response.use(
+  (r) => { if (r.data && typeof r.data === 'object') r.data = rewriteUploadsUrl(r.data); return r; },
+  (error) => {
+    if ((error as { response?: { status?: number } })?.response?.status === 401) {
+      notifyAdminUnauthorized(sentTokenOf(error));
+    }
+    return Promise.reject(error);
+  },
+);
+attachGlobalLoading(adminApi);
 
 export async function adminGetAlbumCategories(): Promise<AlbumCategory[]> {
   const r = await adminApi.get('/album/categories');

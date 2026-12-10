@@ -3,6 +3,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppIcon from '../components/ui/AppIcon.vue';
+import GeneratedCover from '../components/GeneratedCover.vue';
 import DanmakuLayer from '../components/ui/DanmakuLayer.vue';
 import {
   getDanmaku,
@@ -21,10 +22,24 @@ import {
   isDirectVideoUrl,
   type VideoPlatformKey,
 } from '../composables/useVideoPlatforms';
-import type Hls from 'hls.js';
+import { useHlsPlayer } from '../composables/useHlsPlayer';
+import { parseVideoPage, type ResolvedMedia } from '../api/videoResolver';
+import { useFavorites } from '../composables/useFavorites';
 
 const route = useRoute();
 const router = useRouter();
+const { has: hasFav, toggle: toggleFav } = useFavorites();
+/** 收藏当前视频：带上完整 query，收藏页点开可回到同一个播放页 */
+function favId() { return id.value || route.fullPath; }
+function onFav() {
+  toggleFav('video', {
+    id: favId(),
+    title: video.value?.title || externalTitle.value || '视频',
+    subtitle: video.value?.author || externalAuthor.value || '',
+    cover: video.value?.cover || '',
+    path: route.fullPath,
+  });
+}
 const id = computed(() => String(route.params.id || ''));
 const host = computed(() => String(route.query.host || ''));
 
@@ -41,8 +56,22 @@ const externalAuthor = computed(() => String(route.query.author || externalPlatf
 /** 片源直连：用户自备的 mp4/webm/m3u8 直链，本站不解析第三方页面 */
 const isDirect = computed(() => sourceKey.value === 'direct');
 const directUrl = computed(() => (isDirectVideoUrl(externalUrl.value) ? externalUrl.value : ''));
+
+/** 网页解析：把播放页网址交给服务端提取媒体地址，再走同一个播放器 */
+const isWebParse = computed(() => sourceKey.value === 'webparse');
+const parseUrl = computed(() => (isDirectVideoUrl(externalUrl.value) ? externalUrl.value : ''));
+const parseState = ref<'idle' | 'loading' | 'done' | 'failed'>('idle');
+const parsed = ref<ResolvedMedia | null>(null);
+const parseError = ref('');
+const activeEpisode = ref(0);
+const resolvedUrl = computed(() => parsed.value?.url || '');
+
+/** 實際要播的地址：直連模式用貼上的鏈接，解析模式用服務端解出的地址 */
+const playableUrl = computed(() => (isWebParse.value ? resolvedUrl.value : directUrl.value));
+const hasPlayer = computed(() => Boolean(playableUrl.value));
+
 const videoEl = ref<HTMLVideoElement | null>(null);
-let hlsInstance: InstanceType<typeof Hls> | null = null;
+const hls = useHlsPlayer();
 
 const video = ref<VideoItem | null>(null);
 const loading = ref(true);
@@ -69,7 +98,7 @@ const commentSuccess = ref('');
 
 let pollTimer = 0;
 
-const VIEW_COLORS = ['from-cyan-500 to-blue-600', 'from-fuchsia-500 to-purple-600', 'from-amber-500 to-rose-500'];
+const VIEW_COLORS = ['ui-tone-1', 'ui-tone-2', 'ui-tone-3'];
 
 function formatViews(n: number) {
   if (n >= 100000000) return `${(n / 100000000).toFixed(1)}亿`;
@@ -154,33 +183,66 @@ function open(v: VideoItem) {
   router.push({ name: 'video-watch', params: { id: v.id }, query: { host: v.host } });
 }
 
-/** HLS 用 hls.js 挂在原生 video 上；不支持的浏览器交给系统原生播放。 */
-async function initDirectPlayer() {
+/** 把解析出/粘貼的地址綁到播放器上；HLS 走 hls.js，其餘交給原生播放 */
+async function initPlayer() {
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   const el = videoEl.value;
-  if (!el || !directUrl.value) return;
-  if (!/\.m3u8(?:[?#]|$)/i.test(directUrl.value)) {
-    el.src = directUrl.value;
-    return;
-  }
+  if (!el || !playableUrl.value) return;
+  loadError.value = '';
+  await hls.attach(el, playableUrl.value, (message) => { loadError.value = message; });
+}
+
+/** 網頁解析：貼上播放頁 → 服務端辨識架構並提取地址 → 綁播放器 */
+async function runParse() {
+  if (!isWebParse.value || !parseUrl.value) return;
+  parseState.value = 'loading';
+  parseError.value = '';
+  parsed.value = null;
+  activeEpisode.value = 0;
   try {
-    const { default: HlsCtor } = await import('hls.js');
-    if (HlsCtor.isSupported()) {
-      hlsInstance = new HlsCtor({ enableWorker: true, lowLatencyMode: false });
-      hlsInstance.loadSource(directUrl.value);
-      hlsInstance.attachMedia(el);
-      hlsInstance.on(HlsCtor.Events.ERROR, (_evt, data) => {
-        if (data?.fatal) {
-          loadError.value = 'HLS 片源加载失败，请检查地址是否可公开访问';
-          hlsInstance?.destroy();
-          hlsInstance = null;
-        }
-      });
-    } else {
-      el.src = directUrl.value;
+    const result = await parseVideoPage(parseUrl.value);
+    parsed.value = result;
+    if (result.title && video.value) video.value.title = result.title;
+
+    // 貼的是劇集目錄頁：本身沒有播放地址，直接解析第一集，避免停在錯誤畫面
+    if (!result.url && result.episodes?.length) {
+      await selectEpisode(0);
+      return;
     }
-  } catch {
-    el.src = directUrl.value;
+
+    parseState.value = result.url ? 'done' : 'failed';
+    if (!result.url) parseError.value = result.note || '未找到播放地址';
+    if (result.url) await initPlayer();
+  } catch (e: any) {
+    parseState.value = 'failed';
+    parseError.value = e?.response?.data?.error ?? '解析失敗，請稍後重試';
+  }
+}
+
+/** 切換分集：分集連結仍是頁面網址，逐個交給服務端解析 */
+async function selectEpisode(index: number) {
+  const episode = parsed.value?.episodes?.[index];
+  if (!episode) return;
+  activeEpisode.value = index;
+  parseState.value = 'loading';
+  parseError.value = '';
+  // 先清掉舊地址，讓播放器換成「解析中」而不是繼續播上一集
+  hls.destroy();
+  parsed.value = { ...(parsed.value as ResolvedMedia), url: '' };
+  try {
+    const result = await parseVideoPage(episode.pageUrl);
+    if (!result.url) {
+      parseState.value = 'failed';
+      parseError.value = result.note || '這一集沒解析到播放地址';
+      return;
+    }
+    parsed.value = { ...result, episodes: parsed.value?.episodes ?? [] };
+    if (result.title && video.value) video.value.title = result.title;
+    parseState.value = 'done';
+    await initPlayer();
+  } catch (e: any) {
+    parseState.value = 'failed';
+    parseError.value = e?.response?.data?.error ?? '這一集解析失敗';
   }
 }
 
@@ -194,9 +256,11 @@ onMounted(async () => {
       title: externalTitle.value,
       desc: isDirect.value
         ? '片源由你提供，本站直接播放；弹幕与评论保存在本站。'
-        : embedUrl.value
-          ? '使用平台官方播放器播放，弹幕与评论保存在本站。'
-          : '该平台未提供公开嵌入，请通过下方官方入口观看；弹幕与评论保存在本站。',
+        : isWebParse.value
+          ? '播放地址由服务端从你粘贴的页面解析得到，本站不代理视频流；弹幕与评论保存在本站。'
+          : embedUrl.value
+            ? '使用平台官方播放器播放，弹幕与评论保存在本站。'
+            : '该平台未提供公开嵌入，请通过下方官方入口观看；弹幕与评论保存在本站。',
       duration: 0,
       views: 0,
       likes: 0,
@@ -226,7 +290,10 @@ onMounted(async () => {
   }
 
   if (isDirect.value && directUrl.value) {
-    await initDirectPlayer();
+    await initPlayer();
+  }
+  if (isWebParse.value && parseUrl.value) {
+    await runParse();
   }
   await Promise.all([loadDanmaku(), loadComments()]);
   if (video.value && !isExternal.value) {
@@ -240,8 +307,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.clearInterval(pollTimer);
-  hlsInstance?.destroy();
-  hlsInstance = null;
+  hls.destroy();
 });
 </script>
 
@@ -271,9 +337,9 @@ onUnmounted(() => {
         <div class="min-w-0">
           <!-- 播放器 + 弹幕层 -->
           <div class="relative aspect-video overflow-hidden rounded-2xl bg-black shadow-2xl ring-1 ring-slate-200 dark:ring-slate-700">
-            <!-- 片源直连：用户自备可公开访问的 mp4/webm/m3u8 直链 -->
+            <!-- 片源直连 / 网页解析：解析出可播放地址后由本站播放器播放 -->
             <video
-              v-if="isDirect && directUrl"
+              v-if="hasPlayer"
               ref="videoEl"
               class="absolute inset-0 size-full bg-black"
               controls
@@ -281,6 +347,42 @@ onUnmounted(() => {
               preload="metadata"
               :title="video.title"
             />
+            <!-- 網頁解析中 -->
+            <div
+              v-else-if="isWebParse && parseState === 'loading'"
+              class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-900 px-6 text-center text-sm text-slate-300"
+            >
+              <AppIcon name="refresh-cw" class="size-8 animate-spin text-[rgb(var(--accent-1-rgb))]" />
+              正在識別站點並提取播放地址…
+            </div>
+            <!-- 網頁解析失敗 -->
+            <div
+              v-else-if="isWebParse && parseState === 'failed'"
+              class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-900 px-6 text-center text-sm text-slate-300"
+            >
+              <AppIcon name="alert-circle" class="size-8 text-rose-400" />
+              <p class="max-w-md">{{ parseError || '未找到播放地址' }}</p>
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/20"
+                  @click="runParse"
+                >
+                  <AppIcon name="refresh-cw" class="size-3.5" />
+                  重試
+                </button>
+                <a
+                  :href="parseUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/20"
+                >
+                  <AppIcon name="external" class="size-3.5" />
+                  前往源站观看
+                </a>
+              </div>
+              <p v-if="parsed?.stack" class="text-[11px] text-slate-500">辨識結果：{{ parsed.stack }}</p>
+            </div>
             <iframe
               v-else-if="video.embedUrl"
               :src="video.embedUrl"
@@ -363,9 +465,48 @@ onUnmounted(() => {
           </div>
           <p v-if="danmakuError" class="mt-2 text-xs text-rose-500">{{ danmakuError }}</p>
 
+          <!-- 網頁解析：分集列表 -->
+          <section
+            v-if="isWebParse && parsed?.episodes?.length"
+            class="glass mt-3 rounded-xl p-3"
+          >
+            <div class="mb-2 flex items-center justify-between gap-2">
+              <h2 class="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <AppIcon name="layers" class="size-3.5 text-[rgb(var(--accent-1-rgb))]" />
+                选集 <span class="font-normal text-slate-400">共 {{ parsed.episodes.length }} 集</span>
+              </h2>
+              <span v-if="parsed.stack" class="text-[11px] text-slate-400">{{ parsed.stack }}</span>
+            </div>
+            <div class="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
+              <button
+                v-for="(ep, i) in parsed.episodes"
+                :key="ep.pageUrl"
+                type="button"
+                class="rounded-lg px-2.5 py-1 text-xs transition-colors"
+                :class="i === activeEpisode
+                  ? 'bg-[rgb(var(--accent-1-rgb))] text-white'
+                  : 'bg-slate-200/70 text-slate-600 hover:bg-slate-300/70 dark:bg-slate-700/70 dark:text-slate-200 dark:hover:bg-slate-600/70'"
+                @click="selectEpisode(i)"
+              >
+                {{ ep.label }}
+              </button>
+            </div>
+          </section>
+
           <!-- 视频信息 -->
           <section class="mt-8">
-            <h1 class="text-xl font-bold leading-snug text-slate-900 dark:text-white md:text-2xl">{{ video.title }}</h1>
+            <div class="flex items-start justify-between gap-4">
+              <h1 class="text-xl font-bold leading-snug text-slate-900 dark:text-white md:text-2xl">{{ video.title }}</h1>
+              <button
+                type="button"
+                class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-300/60 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-600 transition-colors hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300"
+                :title="hasFav('video', favId()) ? '取消收藏' : '收藏到我的收藏'"
+                @click="onFav"
+              >
+                <AppIcon name="star" class="size-4" :class="hasFav('video', favId()) ? 'text-amber-500' : ''" />
+                {{ hasFav('video', favId()) ? '已收藏' : '收藏' }}
+              </button>
+            </div>
             <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500 dark:text-slate-400">
               <span class="flex items-center gap-1.5">
                 <img v-if="video.avatar" :src="video.avatar" :alt="video.author" class="size-6 rounded-full object-cover" />
@@ -468,7 +609,7 @@ onUnmounted(() => {
                 @click="open(v)"
               >
                 <div class="relative size-24 shrink-0 overflow-hidden rounded-lg bg-slate-200 dark:bg-slate-800">
-                  <img v-if="v.cover" :src="v.cover" :alt="v.title" class="size-full object-cover" />
+                  <GeneratedCover :seed="v.id" :title="v.title" :image="v.cover" variant="wide" icon="" :show-title="false" />
                   <span class="absolute bottom-1 right-1 rounded bg-black/70 px-1 text-[10px] text-white">
                     {{ formatDuration(v.duration) }}
                   </span>

@@ -13,6 +13,7 @@
     "@types/leaflet": "^1.9.22",
     "axios": "^1.7.9",
     "hls.js": "^1.7.4",
+    "jszip": "^3.10.2",
     "leaflet": "^1.9.4",
     "lunar-javascript": "^1.7.7",
     "photoswipe": "^5.4.4",
@@ -23,6 +24,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
+    "@types/jszip": "^3.4.0",
     "@types/node": "^26.4.1",
     "@vitejs/plugin-vue": "^5.2.1",
     "tailwindcss": "^4.0.0",

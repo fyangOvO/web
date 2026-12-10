@@ -3,7 +3,9 @@
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import AppIcon from '../components/ui/AppIcon.vue';
+import GeneratedCover from '../components/GeneratedCover.vue';
 import { useBookshelf, type ShelfItem } from '../composables/useBookshelf';
+import { useNovelCovers } from '../composables/useNovelCovers';
 
 const router = useRouter();
 const { shelf, toggle } = useBookshelf();
@@ -15,19 +17,17 @@ const SORTS = [
   { value: 'progress', label: '阅读进度' },
 ];
 
+/** 合法书目 API 补全的封面外链（仅 URL 字符串，不落盘）；与书库共享会话内缓存。
+ *  只补全内置公版书（简单 id），跳过 wanted-/source: 等外部条目，避免无谓的上游请求。 */
+const { covers: bookCovers } = useNovelCovers(() =>
+  shelf.value.filter((item) => !item.id.startsWith('wanted-') && !item.id.includes(':')));
+
 const sortedShelf = computed(() => {
   const list = [...shelf.value];
   if (sort.value === 'added') return list.sort((a, b) => b.addedAt - a.addedAt);
   if (sort.value === 'progress') return list.sort((a, b) => b.progress - a.progress);
   return list.sort((a, b) => b.readAt - a.readAt);
 });
-
-function coverTone(id: string) {
-  const tones = ['from-amber-500 to-rose-600', 'from-cyan-500 to-blue-700', 'from-violet-500 to-fuchsia-600', 'from-emerald-500 to-teal-700'];
-  let h = 0;
-  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return tones[h % tones.length];
-}
 
 function formatTime(ts: number) {
   if (!ts) return '未开始阅读';
@@ -39,8 +39,29 @@ function formatTime(ts: number) {
   return new Date(ts).toLocaleDateString('zh-CN');
 }
 
+function isWanted(item: ShelfItem): boolean {
+  return item.id.startsWith('wanted-');
+}
+
 function continueRead(item: ShelfItem) {
+  if (isWanted(item)) {
+    // 外部书目没有正文，回到书库用正版找书入口
+    void router.push({ name: 'novel' });
+    return;
+  }
+  if (item.sourceId && item.bookUrl) {
+    void router.push({ name: 'novel-source-book', query: { sourceId: item.sourceId, bookUrl: item.bookUrl, chapter: item.chapterId || 'c001' } });
+    return;
+  }
   router.push({ name: 'novel-read', params: { id: item.id, chapterId: item.chapterId || 'c001' } });
+}
+
+function openBookmark(item: ShelfItem, chapterId: string) {
+  if (item.sourceId && item.bookUrl) {
+    void router.push({ name: 'novel-source-book', query: { sourceId: item.sourceId, bookUrl: item.bookUrl, chapter: chapterId } });
+  } else {
+    void router.push({ name: 'novel-read', params: { id: item.id, chapterId } });
+  }
 }
 </script>
 
@@ -48,7 +69,7 @@ function continueRead(item: ShelfItem) {
   <div class="shell pb-16 pt-24 md:pt-32">
     <section v-reveal class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p class="text-xs font-semibold uppercase tracking-[0.3em] text-cyan-600 dark:text-cyan-400">
+        <p class="text-xs font-semibold uppercase tracking-[0.3em] ui-text-accent">
           My Bookshelf
         </p>
         <h1 class="mt-3 text-3xl font-bold tracking-tight text-slate-900 dark:text-white md:text-4xl">
@@ -89,17 +110,17 @@ function continueRead(item: ShelfItem) {
         class="glass overflow-hidden rounded-2xl ring-1 ring-slate-200/70 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl dark:ring-slate-700/70"
       >
         <div class="flex gap-4 p-4">
-          <div class="relative size-20 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br shadow-md" :class="coverTone(item.id)">
-            <div class="flex size-full flex-col items-center justify-center px-2 text-center text-white">
-              <AppIcon name="book" class="size-6 opacity-80" />
-              <span class="mt-1.5 line-clamp-2 text-xs font-semibold leading-tight">{{ item.title }}</span>
-            </div>
+          <div class="relative size-20 shrink-0 overflow-hidden rounded-xl shadow-md">
+            <GeneratedCover :seed="item.id" :title="item.title" :image="bookCovers[item.id]" variant="book" icon="book" />
           </div>
           <div class="min-w-0 flex-1">
             <h2 class="truncate text-base font-semibold text-slate-900 dark:text-white">{{ item.title }}</h2>
             <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ item.author }} · {{ item.category }}</p>
             <p class="mt-2 truncate text-[11px] text-slate-400">{{ item.chapterTitle || '尚未开始阅读' }}</p>
             <p class="mt-1 text-[11px] text-slate-400">{{ formatTime(item.readAt) }}</p>
+            <div v-if="item.bookmarks?.length" class="mt-2 flex flex-wrap gap-1">
+              <button v-for="mark in item.bookmarks.slice(0, 3)" :key="mark.chapterId" type="button" class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" @click="openBookmark(item, mark.chapterId)">書籤 · {{ mark.title }}</button>
+            </div>
           </div>
         </div>
         <div class="px-4">
@@ -120,8 +141,8 @@ function continueRead(item: ShelfItem) {
             移出
           </button>
           <button type="button" class="btn-primary ui-btn--xs" @click="continueRead(item)">
-            <AppIcon name="book" class="size-3.5" />
-            {{ item.progress > 0 ? '继续阅读' : '开始阅读' }}
+            <AppIcon :name="isWanted(item) ? 'external' : 'book'" class="size-3.5" />
+            {{ isWanted(item) ? '去正版找书' : (item.progress > 0 ? '继续阅读' : '开始阅读') }}
           </button>
         </div>
       </article>

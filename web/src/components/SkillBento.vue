@@ -16,7 +16,7 @@ defineProps<{ skills: Skill[] }>();
     >
       <div class="flex h-full flex-col gap-4">
         <div
-          class="grid size-11 place-items-center rounded-xl bg-gradient-to-br from-cyan-500/15 to-blue-600/15 text-cyan-600 dark:text-cyan-400"
+          class="grid size-11 place-items-center rounded-xl bg-gradient-to-br ui-bg-accent-gradient ui-text-accent"
         >
           <AppIcon :name="s.icon" class="size-5" />
         </div>
@@ -30,7 +30,7 @@ defineProps<{ skills: Skill[] }>();
           <span
             v-for="item in s.items"
             :key="item"
-            class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-cyan-400 hover:text-cyan-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:text-cyan-400"
+            class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors ui-border-accent-hover ui-hover-accent dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 "
           >
             {{ item }}
           </span>

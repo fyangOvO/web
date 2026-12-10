@@ -62,7 +62,7 @@ async function submit() {
 <template>
   <div class="shell pb-10 pt-28 md:pt-36">
     <div class="mb-10 text-center">
-      <span class="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
+      <span class="text-sm font-semibold uppercase tracking-[0.2em] ui-text-accent">
         Guestbook
       </span>
       <h1 class="mt-2 text-3xl font-bold tracking-tight md:text-5xl">{{ $t('guestbook.title') }}</h1>
@@ -85,7 +85,7 @@ async function submit() {
               type="text"
               maxlength="20"
               :placeholder="$t('guestbook.nicknamePlaceholder')"
-              class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-slate-400 focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+              class="w-full rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-slate-400 ui-focus-accent dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
             />
           </div>
           <div>
@@ -96,7 +96,7 @@ async function submit() {
               rows="5"
               maxlength="500"
               :placeholder="$t('guestbook.contentPlaceholder')"
-              class="w-full resize-none rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-slate-400 focus:border-cyan-400 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+              class="w-full resize-none rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-slate-400 ui-focus-accent dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
             />
             <p class="mt-1 text-right text-xs text-slate-400">{{ content.length }}/500</p>
           </div>

@@ -20,7 +20,7 @@ export default defineComponent({
           <div class="flex flex-wrap items-start justify-between gap-4">
             <div class="min-w-0">
               <h3 class="flex items-center gap-2 text-sm font-semibold">
-                <AppIcon name="compass" class="size-4 text-cyan-500" />
+                <AppIcon name="compass" class="size-4 ui-text-accent" />
                 计划管理
               </h3>
               <p class="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500 dark:text-slate-400">
@@ -63,6 +63,36 @@ export default defineComponent({
                 <AppIcon name="layers" class="size-4" />
                 {{ planImporting ? '导入中…' : `导入内置 ${builtinPlans.length} 个计划` }}
               </button>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="planParsedPreview" class="glass mb-5 overflow-hidden rounded-2xl border border-sky-300/50">
+          <div class="flex flex-wrap items-start justify-between gap-4 p-5">
+            <div class="min-w-0 flex-1">
+              <div class="mb-2 flex items-center gap-2 text-xs font-medium ui-text-accent">
+                <AppIcon name="check" class="size-4" />
+                已解析：{{ planUploadName }}
+              </div>
+              <h3 class="text-lg font-bold">{{ planParsedPreview.title || '未命名計劃' }}</h3>
+              <p v-if="planParsedPreview.subtitle" class="mt-1 text-sm text-slate-500">{{ planParsedPreview.subtitle }}</p>
+              <p v-if="planParsedPreview.summary" class="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-600 dark:text-slate-300">{{ planParsedPreview.summary }}</p>
+              <div class="mt-3 flex flex-wrap gap-2 text-xs text-slate-500">
+                <span class="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-slate-800">{{ (planParsedPreview.sections ?? []).length }} 個區塊</span>
+                <span class="rounded-full bg-slate-100 px-2.5 py-1 dark:bg-slate-800">{{ planEntryCount(planParsedPreview as any) }} 條內容</span>
+                <span v-if="(planParsedPreview.tips ?? []).length" class="rounded-full bg-amber-100 px-2.5 py-1 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">{{ planParsedPreview.tips?.length }} 組提醒</span>
+              </div>
+              <div v-if="(planParsedPreview.sections ?? []).length" class="mt-4 grid gap-2 sm:grid-cols-2">
+                <div v-for="(s, i) in planParsedPreview.sections" :key="i" class="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200/70 px-3 py-2 text-sm dark:border-slate-700">
+                  <AppIcon :name="planSectionIcon(s)" class="size-4 shrink-0 ui-text-accent" />
+                  <span class="truncate font-medium">{{ s.title || '未命名區塊' }}</span>
+                  <span class="ml-auto shrink-0 text-xs text-slate-400">{{ PLAN_SECTION_LABELS[s.kind] }} · {{ sectionSummary(s) }}</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex shrink-0 gap-2">
+              <button type="button" class="btn-primary ui-btn--sm" @click="openParsedPlan">編輯並保存</button>
+              <button type="button" class="btn-ghost ui-btn--sm" @click="dismissParsedPlan">捨棄</button>
             </div>
           </div>
         </div>
@@ -129,7 +159,7 @@ export default defineComponent({
               <div class="mt-3 flex items-center gap-1 border-t border-slate-200 pt-3 dark:border-slate-700">
                 <button
                   type="button"
-                  class="grid size-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-cyan-600 dark:hover:bg-slate-800"
+                  class="grid size-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 ui-hover-accent dark:hover:bg-slate-800"
                   title="编辑"
                   @click="openPlanForm(p)"
                 >
@@ -137,7 +167,7 @@ export default defineComponent({
                 </button>
                 <button
                   type="button"
-                  class="grid size-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-cyan-600 dark:hover:bg-slate-800"
+                  class="grid size-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 ui-hover-accent dark:hover:bg-slate-800"
                   :title="p.visible ? '隐藏' : '显示'"
                   @click="togglePlanVisible(p)"
                 >
@@ -145,7 +175,7 @@ export default defineComponent({
                 </button>
                 <button
                   type="button"
-                  class="grid size-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-cyan-600 disabled:opacity-30 dark:hover:bg-slate-800"
+                  class="grid size-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 ui-hover-accent disabled:opacity-30 dark:hover:bg-slate-800"
                   title="上移"
                   :disabled="i === 0"
                   @click="movePlan(p, -1)"
@@ -154,7 +184,7 @@ export default defineComponent({
                 </button>
                 <button
                   type="button"
-                  class="grid size-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-cyan-600 disabled:opacity-30 dark:hover:bg-slate-800"
+                  class="grid size-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 ui-hover-accent disabled:opacity-30 dark:hover:bg-slate-800"
                   title="下移"
                   :disabled="i === planItems.length - 1"
                   @click="movePlan(p, 1)"
@@ -165,7 +195,7 @@ export default defineComponent({
                 <RouterLink
                   :to="`/plans/${p.id}`"
                   target="_blank"
-                  class="grid size-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-cyan-600 dark:hover:bg-slate-800"
+                  class="grid size-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 ui-hover-accent dark:hover:bg-slate-800"
                   title="前台预览"
                 >
                   <AppIcon name="external" class="size-4" />
@@ -196,7 +226,7 @@ export default defineComponent({
                   <h4 class="flex items-center gap-2 text-base font-bold">
                     <AppIcon
                       :name="planEditingId ? 'pen' : 'plus'"
-                      class="size-4 text-cyan-600 dark:text-cyan-400"
+                      class="size-4 ui-text-accent"
                     />
                     {{ planEditingId ? '编辑计划' : '新增计划' }}
                   </h4>
@@ -298,7 +328,7 @@ export default defineComponent({
                         :key="g"
                         type="button"
                         class="h-8 w-14 rounded-lg bg-gradient-to-br ring-offset-2 transition"
-                        :class="[g, planForm.gradient === g ? 'ring-2 ring-cyan-400' : 'opacity-70 hover:opacity-100']"
+                        :class="[g, planForm.gradient === g ? 'ring-2 ui-ring-accent' : 'opacity-70 hover:opacity-100']"
                         @click="planForm.gradient = g"
                       />
                     </div>
@@ -331,7 +361,7 @@ export default defineComponent({
                       <label class="block text-xs text-slate-500">封面关键数字（最多 6 个）</label>
                       <button
                         type="button"
-                        class="text-xs text-cyan-600 hover:underline dark:text-cyan-400"
+                        class="text-xs ui-text-accent hover:underline "
                         @click="planForm.meta = [...(planForm.meta ?? []), { label: '', value: '' }].slice(0, 6)"
                       >
                         + 添加
@@ -349,14 +379,14 @@ export default defineComponent({
                           type="text"
                           maxlength="20"
                           placeholder="名称，如 日期"
-                          class="w-32 rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-1.5 text-xs outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                          class="w-32 rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-1.5 text-xs outline-none ui-focus-accent dark:border-slate-600 dark:bg-slate-800"
                         />
                         <input
                           v-model="m.value"
                           type="text"
                           maxlength="40"
                           placeholder="数值，如 10.1 – 10.6"
-                          class="flex-1 rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-1.5 text-xs outline-none focus:border-cyan-400 dark:border-slate-600 dark:bg-slate-800"
+                          class="flex-1 rounded-lg border border-slate-300 bg-slate-50/80 px-3 py-1.5 text-xs outline-none ui-focus-accent dark:border-slate-600 dark:bg-slate-800"
                         />
                         <button
                           type="button"
@@ -374,7 +404,7 @@ export default defineComponent({
                 <div class="mt-6 border-t border-slate-200 pt-5 dark:border-slate-700">
                   <div class="mb-3 flex items-center justify-between">
                     <h5 class="flex items-center gap-2 text-sm font-bold">
-                      <AppIcon name="layers" class="size-4 text-cyan-600 dark:text-cyan-400" />
+                      <AppIcon name="layers" class="size-4 ui-text-accent" />
                       内容区块
                       <span class="text-xs font-normal text-slate-400">
                         共 {{ (planForm.sections ?? []).length }} 个
@@ -395,7 +425,7 @@ export default defineComponent({
                       :key="i"
                       class="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2 dark:border-slate-700 dark:bg-slate-800/50"
                     >
-                      <AppIcon :name="planSectionIcon(s)" class="size-4 shrink-0 text-cyan-600 dark:text-cyan-400" />
+                      <AppIcon :name="planSectionIcon(s)" class="size-4 shrink-0 ui-text-accent" />
                       <span
                         class="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-700 dark:text-slate-300"
                       >
@@ -405,12 +435,12 @@ export default defineComponent({
                         v-model="s.title"
                         type="text"
                         maxlength="80"
-                        class="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm outline-none hover:border-slate-300 focus:border-cyan-400 focus:bg-white dark:hover:border-slate-600 dark:focus:bg-slate-900"
+                        class="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm outline-none hover:border-slate-300 ui-focus-accent focus:bg-white dark:hover:border-slate-600 dark:focus:bg-slate-900"
                       />
                       <span class="shrink-0 text-[11px] text-slate-400">{{ sectionSummary(s) }}</span>
                       <button
                         type="button"
-                        class="grid size-7 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-white hover:text-cyan-600 disabled:opacity-30 dark:hover:bg-slate-700"
+                        class="grid size-7 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-white ui-hover-accent disabled:opacity-30 dark:hover:bg-slate-700"
                         :disabled="i === 0"
                         title="上移"
                         @click="movePlanSection(i, -1)"
@@ -419,7 +449,7 @@ export default defineComponent({
                       </button>
                       <button
                         type="button"
-                        class="grid size-7 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-white hover:text-cyan-600 disabled:opacity-30 dark:hover:bg-slate-700"
+                        class="grid size-7 shrink-0 place-items-center rounded-lg text-slate-400 transition hover:bg-white ui-hover-accent disabled:opacity-30 dark:hover:bg-slate-700"
                         :disabled="i === (planForm.sections ?? []).length - 1"
                         title="下移"
                         @click="movePlanSection(i, 1)"
@@ -445,7 +475,7 @@ export default defineComponent({
                 <!-- 底部操作 -->
                 <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 dark:border-slate-700">
                   <label class="flex items-center gap-2 text-xs text-slate-500">
-                    <input v-model="planForm.visible" type="checkbox" class="size-4 accent-cyan-500" />
+                    <input v-model="planForm.visible" type="checkbox" class="size-4 ui-accent-control" />
                     在前台显示
                   </label>
                   <div class="flex gap-3">

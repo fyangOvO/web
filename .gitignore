@@ -3,9 +3,24 @@ node_modules/
 
 # 建置產物
 web/dist/
+web/dist-admin/
+web/dist-user/
+
+# 部署目錄（含 node_modules 與資料副本，不進版本庫）
+.deploy-admin/
+.deploy-site/
+.deploy-liuxu/
 
 # 執行期資料備份
 server/data/*.bak-*
+server/src/*.bak-*
+
+# 爬取 / 除錯暫存檔
+server/.search-*.html
+server/.show*.html
+server/.type_*.html
+server/.backup-and-delete.js
+.tmp-decoded.json
 
 # 日誌
 *.log

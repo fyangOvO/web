@@ -102,12 +102,12 @@ onMounted(async () => {
 <template>
   <div class="shell pb-12 pt-28 md:pt-36">
     <div class="mb-8 text-center">
-      <span class="text-sm font-semibold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
+      <span class="text-sm font-semibold uppercase tracking-[0.2em] ui-text-accent">
         Web Navigation
       </span>
       <h1 class="mt-2 text-3xl font-bold tracking-tight md:text-5xl">
         {{ $t('navPage.title') }}
-        <span class="bg-gradient-to-r from-cyan-500 to-blue-600 bg-clip-text text-transparent">·</span>
+        <span class="text-gradient">·</span>
       </h1>
       <p class="mx-auto mt-4 max-w-xl text-slate-600 dark:text-slate-400">
         {{ $t('navPage.subtitle') }}
@@ -124,7 +124,7 @@ onMounted(async () => {
           v-model="keyword"
           type="text"
           :placeholder="$t('navPage.searchPlaceholder')"
-          class="glass w-full rounded-full py-3 pl-11 pr-4 text-sm outline-none transition-colors focus:border-cyan-400 dark:text-slate-200"
+          class="glass w-full rounded-full py-3 pl-11 pr-4 text-sm outline-none transition-colors ui-focus-accent dark:text-slate-200"
         />
       </div>
 
@@ -170,7 +170,7 @@ onMounted(async () => {
       <section v-for="g in groups" :id="`cat-${g.category}`" :key="g.category" v-reveal>
         <div class="mb-4 flex items-center gap-3">
           <span
-            class="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 text-sm font-bold text-white shadow-md shadow-cyan-500/25"
+            class="grid size-8 place-items-center rounded-lg ui-icon-accent text-sm font-bold shadow-md "
           >
             <AppIcon :name="categoryIcon(g.category)" class="size-4" />
           </span>
@@ -188,10 +188,10 @@ onMounted(async () => {
             :href="l.url"
             target="_blank"
             rel="noopener noreferrer"
-            class="group glass flex items-center gap-3 rounded-2xl p-3.5 transition-all duration-300 hover:-translate-y-1 hover:border-cyan-400/60 hover:shadow-xl hover:shadow-cyan-500/10"
+            class="group glass flex items-center gap-3 rounded-2xl p-3.5 transition-all duration-300 hover:-translate-y-1 ui-border-accent-hover hover:shadow-xl hover:"
           >
             <span
-              class="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-cyan-500/15 to-blue-600/15 text-sm font-bold text-cyan-600 transition-transform duration-300 ease-out will-change-transform group-hover:rotate-[8deg] group-hover:scale-110 dark:text-cyan-400"
+              class="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-gradient-to-br ui-bg-accent-gradient text-sm font-bold ui-text-accent transition-transform duration-300 ease-out will-change-transform group-hover:rotate-[8deg] group-hover:scale-110 "
             >
               {{ l.name.slice(0, 1) }}
               <img
@@ -206,7 +206,7 @@ onMounted(async () => {
             </span>
             <span class="min-w-0">
               <span
-                class="block truncate text-sm font-semibold transition-colors group-hover:text-cyan-600 dark:group-hover:text-cyan-400"
+                class="block truncate text-sm font-semibold transition-colors ui-group-hover-accent"
               >
                 {{ l.name }}
               </span>
