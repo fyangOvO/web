@@ -18,6 +18,7 @@ const { filterSensitive, validateMessage, validateContact } = require('./validat
 const musicRouter = require('./music');
 const videoSource = require('./video');
 const videoCatalog = require('./videoCatalog');
+const duduluSource = require('./dudulu');
 const videoResolver = require('./videoResolver');
 const videoSites = require('./videoSites');
 const showSource = require('./shows');
@@ -33,7 +34,10 @@ const liveCam = require('./liveCam');
 const shortdramaSource = require('./shortdrama');
 const cgdjSource = require('./cgdj');
 const huangguoSource = require('./huangguo');
+const mangoDramaSource = require('./mangadrama');
 const imageGallerySource = require('./imagegallery');
+const misskonSource = require('./misskon');
+const fulituSource = require('./fulitu');
 const calendarSource = require('./calendar');
 const historySource = require('./history');
 const essaySource = require('./essays');
@@ -1758,19 +1762,62 @@ app.get('/api/copy-manga/read/:comicId/:chapterId', async (req, res) => { try { 
 
 /* ---------------- 短剧页：内置题材资料库 + 正版平台入口 ---------------- */
 
-/* ---------------- 圖片收藏館：ssimg 訂閱規則專用適配 ---------------- */
-app.get('/api/photo-gallery/categories', (_req, res) => res.json(imageGallerySource.CATEGORIES));
+/* ---------------- 圖片收藏館：ssimg + MissKon 两套订阅规则适配 ---------------- */
+app.get('/api/photo-gallery/sources', (_req, res) => res.json([
+  { id: 'ssimg', label: '.ssimg 图库', home: imageGallerySource.ORIGIN },
+  ...misskonSource.SOURCES,
+  ...fulituSource.SOURCES,
+]));
+
+app.get('/api/photo-gallery/categories', (req, res) => {
+  const source = String(req.query.source || 'ssimg');
+  if (source === 'ssimg') return res.json(imageGallerySource.CATEGORIES);
+  if (source === 'fulitu') return res.json(fulituSource.categories());
+  res.json(misskonSource.categories(source));
+});
 
 app.get('/api/photo-gallery/list', async (req, res) => {
   try {
-    const result = await imageGallerySource.list({ category: String(req.query.category || 'home'), page: req.query.page, q: String(req.query.q || '') });
+    const source = String(req.query.source || 'ssimg');
+    const result = source === 'ssimg'
+      ? await imageGallerySource.list({ category: String(req.query.category || 'home'), page: req.query.page, q: String(req.query.q || '') })
+      : source === 'fulitu'
+      ? await fulituSource.list({ category: String(req.query.category || 'latest'), page: req.query.page })
+      : await misskonSource.list({
+        sourceId: source,
+        line: String(req.query.line || ''),
+        category: String(req.query.category || 'latest'),
+        page: req.query.page,
+        q: String(req.query.q || ''),
+      });
     res.json(result);
   } catch (error) { res.status(502).json({ error: error.message || '圖集列表載入失敗' }); }
 });
 
 app.get('/api/photo-gallery/detail', async (req, res) => {
-  try { res.json(await imageGallerySource.detail(String(req.query.url || ''))); }
-  catch (error) { res.status(502).json({ error: error.message || '圖集內容載入失敗' }); }
+  try {
+    const source = String(req.query.source || 'ssimg');
+    const result = source === 'ssimg'
+      ? await imageGallerySource.detail(String(req.query.url || ''))
+      : source === 'fulitu'
+      ? await fulituSource.detail(String(req.query.url || ''))
+      : await misskonSource.detail(String(req.query.url || ''), String(req.query.line || ''));
+    res.json(result);
+  } catch (error) { res.status(502).json({ error: error.message || '圖集內容載入失敗' }); }
+});
+
+// MissKon 线路：发布页发现 + 测速，全部在服务端完成，前端只拿到可用域名列表
+app.get('/api/photo-gallery/misskon/lines', async (_req, res) => {
+  try { res.json(await misskonSource.lines()); }
+  catch (error) { res.status(502).json({ error: error.message || '线路读取失败' }); }
+});
+app.get('/api/photo-gallery/misskon/lines/test', async (_req, res) => {
+  try { res.json(await misskonSource.testLines()); }
+  catch (error) { res.status(502).json({ error: error.message || '线路测速失败' }); }
+});
+app.get('/api/photo-gallery/misskon/lines/fastest', async (_req, res) => {
+  try { res.json({ line: await misskonSource.fastestLine() }); }
+  catch (error) { res.status(502).json({ error: error.message || '线路测速失败' }); }
 });
 
 app.get('/api/shortdrama/categories', (_req, res) => {
@@ -1856,6 +1903,59 @@ app.get('/api/huangguo/hls', async (req, res) => {
   } catch (error) { res.status(502).set('Cache-Control', 'no-store').json({ error: error.message || '黃果影片分段載入失敗' }); }
 });
 
+// 芒果短剧：在「黄果剧场」内作为可切换来源；源站 AES 参数与 HLS 签名只在服务端处理。
+app.get('/api/mangadrama/lines', async (_req, res) => {
+  try { res.json(await mangoDramaSource.lines()); }
+  catch (error) { res.status(502).json({ error: error.message || '芒果发布页读取失败' }); }
+});
+app.post('/api/mangadrama/lines/fastest', async (_req, res) => {
+  try { res.json(await mangoDramaSource.fastestLine()); }
+  catch (error) { res.status(502).json({ error: error.message || '芒果线路测速失败' }); }
+});
+app.post('/api/mangadrama/lines/test', async (req, res) => {
+  try { res.json(await mangoDramaSource.testLine((req.body || {}).line)); }
+  catch (error) { res.status(400).json({ ok: false, error: error.message || '线路地址无效' }); }
+});
+app.get('/api/mangadrama/categories', (_req, res) => res.json(mangoDramaSource.categories()));
+app.get('/api/mangadrama/list', async (req, res) => {
+  try {
+    res.json(await mangoDramaSource.list({
+      line: String(req.query.line || mangoDramaSource.DEFAULT_BASE),
+      category: String(req.query.category || 'drama|0|1'),
+      q: String(req.query.q || ''),
+      page: req.query.page,
+    }));
+  } catch (error) { res.status(502).json({ error: error.message || '芒果短剧列表读取失败' }); }
+});
+app.get('/api/mangadrama/detail', async (req, res) => {
+  try {
+    res.json(await mangoDramaSource.detail({ line: String(req.query.line || mangoDramaSource.DEFAULT_BASE), slug: String(req.query.slug || '') }));
+  } catch (error) { res.status(502).json({ error: error.message || '芒果短剧详情读取失败' }); }
+});
+app.get('/api/mangadrama/play', async (req, res) => {
+  try {
+    res.json(await mangoDramaSource.play({
+      line: String(req.query.line || mangoDramaSource.DEFAULT_BASE),
+      slug: String(req.query.slug || ''),
+      episode: req.query.episode,
+    }));
+  } catch (error) { res.status(502).json({ error: error.message || '芒果播放地址取得失败' }); }
+});
+app.get('/api/mangadrama/cover', async (req, res) => {
+  try {
+    const data = await mangoDramaSource.coverResource({ path: String(req.query.path || ''), line: String(req.query.line || mangoDramaSource.DEFAULT_BASE) });
+    res.set('Content-Type', data.contentType).set('Cache-Control', 'public, max-age=3600').send(data.body);
+  } catch (error) { res.status(502).set('Cache-Control', 'no-store').json({ error: error.message || '芒果封面读取失败' }); }
+});
+app.get('/api/mangadrama/hls', async (req, res) => {
+  try {
+    const data = await mangoDramaSource.hlsResource({
+      target: String(req.query.target || ''), line: String(req.query.line || mangoDramaSource.DEFAULT_BASE),
+    });
+    res.set('Content-Type', data.contentType).set('Cache-Control', 'no-store').send(data.body);
+  } catch (error) { res.status(502).set('Cache-Control', 'no-store').json({ error: error.message || '芒果影片分段读取失败' }); }
+});
+
 app.get('/api/shortdrama/subscriptions', async (req, res) => {
   const sources = legadoEngine.sanitizeStoredSources((readDb().settings || {}).legadoSources || [])
     .filter((source) => source.kind === 'subscription' && source.enabled);
@@ -1896,11 +1996,16 @@ app.get('/api/videos/categories', (_req, res) => {
 app.get('/api/video-catalog/sources', (_req, res) => res.json(videoCatalog.sourceList()));
 app.get('/api/video-catalog/providers', (_req, res) => res.json(videoCatalog.providers()));
 app.get('/api/video-catalog/search', async (req, res) => {
-  const { source = 'sakura', providerId = '', q = '', category = '', categoryId = '', page = 1 } = req.query;
+  const { source = 'sakura', providerId = '', q = '', category = '', categoryId = '', page = 1, cursor = '' } = req.query;
   try {
-    const result = source === 'aggregate'
-      ? await videoCatalog.searchAggregator({ providerId: String(providerId), q: String(q), categoryId: String(categoryId), page })
-      : await videoCatalog.searchSakura({ sourceId: String(source), q: String(q), category: String(category), page, clientKey: String(req.ip || req.socket.remoteAddress || 'unknown') });
+    let result;
+    if (source === 'dudulu') {
+      result = await videoCatalog.searchDudulu({ q: String(q), category: String(category), cursor: String(cursor), pageSize: 24 });
+    } else if (source === 'aggregate') {
+      result = await videoCatalog.searchAggregator({ providerId: String(providerId), q: String(q), categoryId: String(categoryId), page });
+    } else {
+      result = await videoCatalog.searchSakura({ sourceId: String(source), q: String(q), category: String(category), page, clientKey: String(req.ip || req.socket.remoteAddress || 'unknown') });
+    }
     res.json(result);
   } catch (error) {
     if (error.status === 429) res.set('Retry-After', String(error.retryAfter || 30));
@@ -2018,6 +2123,15 @@ app.get('/api/anime/ranking', async (_req, res) => {
     res.json(await videoCatalog.animeRanking());
   } catch (error) {
     res.status(502).json({ error: error.message || '热门排行暂时不可用' });
+  }
+});
+
+// 嘟嘟噜动漫：详情（简介 / 多源评分 / 站外观看入口）。只回元数据与外链，不解析播放地址。
+app.get('/api/anime/dudulu/detail/:id', async (req, res) => {
+  try {
+    res.json(await duduluSource.detail(req.params.id));
+  } catch (error) {
+    res.status(502).json({ error: error.message || '嘟嘟噜资料读取失败' });
   }
 });
 

@@ -68,6 +68,12 @@ const allRoutes: RouteRecordRaw[] = [
   {
     path: '/novel',
     name: 'novel',
+    component: () => import('../views/NovelCityView.vue'),
+    meta: { title: '小说多源书城' },
+  },
+  {
+    path: '/novel/classic',
+    name: 'novel-classic',
     component: () => import('../views/NovelView.vue'),
     meta: { title: '小说阅读室' },
   },
@@ -117,7 +123,7 @@ const allRoutes: RouteRecordRaw[] = [
     path: '/photo-gallery',
     name: 'photo-gallery',
     component: () => import('../views/PhotoGalleryView.vue'),
-    meta: { title: '圖片收藏館' },
+    meta: { title: '图片研究所' },
   },
   {
     path: '/novel/shelf',

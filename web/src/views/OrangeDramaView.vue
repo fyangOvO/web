@@ -13,7 +13,10 @@ import {
 const STORAGE = { line: 'shortdrama:provider-line', shelf: 'shortdrama:orange-shelf', resume: 'shortdrama:resume', autoplay: 'shortdrama:autoplay' };
 const FALLBACK_LINE = 'https://11.mbghlkyl.cc';
 const CATEGORY_ORDER = ['推薦', '橙果原创', 'AI短剧', '真人短剧', 'AI魔改', 'AI漫剧', '甜宠恋爱', '古装玄幻', '乱伦精选', '屌丝逆袭', '屏丝逆袭', '穿越重生', '虐恋情深', '复仇翻盘', '霸总激情', '惊悚悬疑', '末世生存', '战神归来', '网红明星', '都市邻里', '校园恋爱', '天菜男同'];
-const platforms = [{ name: '橙果短剧', active: true }, { name: '红果短剧', active: false }, { name: '抖音短剧', active: false }, { name: '快手短剧', active: false }];
+// 从平台馆点「芒果短剧」时，直接进入黄果剧场内已接入的芒果来源。
+function enterMango(): void {
+  try { localStorage.setItem('huangguo:provider', 'mango'); } catch { /* 隐私模式下忽略 */ }
+}
 
 const line = ref(localStorage.getItem(STORAGE.line) || FALLBACK_LINE);
 // 【已註釋】「來源與線路」面板已註釋，相關狀態不再使用
@@ -208,12 +211,13 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKeydown); hls?.d
   <main class="min-h-screen px-4 pb-20 pt-24 text-slate-800 dark:text-slate-100 md:px-8 md:pt-32">
     <div class="mx-auto max-w-7xl">
       <header class="mb-7 flex flex-wrap items-end justify-between gap-4">
-        <div><p class="text-xs font-semibold uppercase tracking-[.28em] ui-text-accent">SHORT DRAMA · PLATFORM</p><h1 class="mt-2 text-3xl font-bold md:text-5xl">短劇<span class="text-gradient">平台館</span></h1><p class="mt-2 text-sm text-slate-500">獨立整理平台、分類與播放來源；後續可持續接入其他平台。</p></div>
+        <div><p class="text-xs font-semibold uppercase tracking-[.28em] ui-text-accent">SHORT DRAMA · PLATFORM</p><h1 class="mt-2 text-3xl font-bold md:text-5xl">短劇<span class="text-gradient">平台館</span></h1><p class="mt-2 text-sm text-slate-500">獨立整理平台、分類與播放來源；已接入橙果、芒果與黃果劇場。</p></div>
         <RouterLink to="/video" class="btn-ghost inline-flex items-center gap-2"><AppIcon name="play" class="size-4" />影视研究所</RouterLink>
       </header>
 
       <nav class="mb-5 flex flex-wrap gap-2" aria-label="短劇平台">
-        <button v-for="platform in platforms" :key="platform.name" type="button" :disabled="!platform.active" class="rounded-full border px-4 py-2 text-xs" :class="platform.active ? 'ui-border-accent ui-bg-accent-soft ui-text-accent' : 'border-slate-200 text-slate-400 dark:border-slate-700'">{{ platform.name }}<span v-if="!platform.active" class="ml-1 text-[9px]">接入中</span></button>
+        <button type="button" class="rounded-full border ui-border-accent ui-bg-accent-soft ui-text-accent px-4 py-2 text-xs">橙果短剧</button>
+        <RouterLink to="/huangguo-drama" class="rounded-full border ui-border-accent ui-bg-accent-soft ui-text-accent px-4 py-2 text-xs" @click="enterMango">芒果短剧</RouterLink>
         <RouterLink to="/huangguo-drama" class="rounded-full border border-slate-200 px-4 py-2 text-xs text-slate-500 transition hover:ui-border-accent hover:ui-text-accent dark:border-slate-700">黃果劇場</RouterLink>
       </nav>
 

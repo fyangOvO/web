@@ -13,59 +13,6 @@
     ]
   },
   {
-    "id": "p2",
-    "label": "豪华资源",
-    "api": "https://hhzyapi.com",
-    "apiPrefix": "/api.php/provide/vod/",
-    "pageParam": "pg",
-    "catAc": "?ac=list",
-    "siteDomains": [
-      "https://www.haohuazy.com",
-      "https://www.haohuaziyuan.com"
-    ]
-  },
-  {
-    "id": "p3",
-    "label": "速播资源",
-    "api": "https://subocj.com",
-    "apiPrefix": "/api.php/provide/vod/",
-    "pageParam": "pg",
-    "catAc": "?ac=list",
-    "siteDomains": [
-      "https://www.subozy.com",
-      "https://www.suboziyuan.com",
-      "https://suboziyuan.net"
-    ]
-  },
-  {
-    "id": "p4",
-    "label": "虎牙资源",
-    "api": "https://www.huyaapi.com",
-    "apiPrefix": "/api.php/provide/vod/",
-    "pageParam": "pg",
-    "catAc": "?ac=list",
-    "siteDomains": [
-      "https://huyazy.com",
-      "https://huyaziyuan.com",
-      "https://huyazy.net/"
-    ]
-  },
-  {
-    "id": "p6",
-    "label": "金鹰资源",
-    "api": "https://jyzyapi.com",
-    "apiPrefix": "/provide/vod",
-    "pageParam": "pg",
-    "catAc": "?ac=list",
-    "siteDomains": [
-      "https://jinyingziyuan.com",
-      "https://jyzy1.com",
-      "https://jyzy2.com",
-      "https://jyzy3.com",
-      "https://jinyingzy.com"
-    ]
-  },
-  {
     "id": "p7",
     "label": "360资源",
     "api": "https://360zyzz.com",
@@ -88,19 +35,6 @@
       "https://360zy8.com",
       "https://360zy9.com",
       "https://360zy10.com"
-    ]
-  },
-  {
-    "id": "p8",
-    "label": "最大资源",
-    "api": "https://api.zuidapi.com",
-    "apiPrefix": "/api.php/provide/vod/",
-    "pageParam": "pg",
-    "catAc": "?ac=list",
-    "siteDomains": [
-      "https://zuidazy.co",
-      "https://zuidazy.me",
-      "https://zuida.xyz"
     ]
   },
   {

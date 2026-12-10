@@ -15,8 +15,28 @@ export interface CatalogResource {
   /** 樱花站为预置分类；聚合站首次搜索后由结果覆盖 */
   categories: CatalogCategory[];
 }
-export interface CatalogItem { id: string; title: string; cover: string; detailUrl: string; meta: string; sourceLabel: string }
-export interface CatalogSearchResult { items: CatalogItem[]; page: number; nextUrl?: string; totalPages?: number; categories?: { id: string; name: string }[]; source: string }
+export interface CatalogItem {
+  id: string;
+  title: string;
+  cover: string;
+  detailUrl: string;
+  meta: string;
+  sourceLabel: string;
+  /** 嘟嘟噜等接口源会带完整简介；樱花站的 HTML 抓取没有，保持可选 */
+  summary?: string;
+  tags?: string[];
+  score?: number;
+}
+export interface CatalogSearchResult {
+  items: CatalogItem[];
+  page: number;
+  nextUrl?: string;
+  /** 游标分页来源（嘟嘟噜）的续页游标；有值就说明还有下一页 */
+  nextCursor?: string;
+  totalPages?: number;
+  categories?: { id: string; name: string }[];
+  source: string;
+}
 /** 资源站详情页解析出的真实播放地址（本站播放器直接播放） */
 export interface CatalogPlayUrl {
   url: string;
@@ -33,7 +53,7 @@ export async function getCatalogSources(): Promise<CatalogSource[]> {
 export async function getCatalogProviders(): Promise<CatalogProvider[]> {
   return (await api.get('/video-catalog/providers')).data;
 }
-export async function searchCatalog(params: { source: string; providerId?: string; q?: string; category?: string; categoryId?: string; page?: number }): Promise<CatalogSearchResult> {
+export async function searchCatalog(params: { source: string; providerId?: string; q?: string; category?: string; categoryId?: string; page?: number; cursor?: string }): Promise<CatalogSearchResult> {
   return (await api.get('/video-catalog/search', { params, timeout: 25000 })).data;
 }
 export async function getCatalogPlayUrl(detailUrl: string): Promise<CatalogPlayUrl> {

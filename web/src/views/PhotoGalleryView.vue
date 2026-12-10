@@ -1,11 +1,36 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import AppIcon from '../components/ui/AppIcon.vue';
-import { getPhotoAlbumDetail, getPhotoGalleryCategories, getPhotoGalleryPage, type PhotoAlbum, type PhotoAlbumDetail, type PhotoGalleryCategory } from '../api/photoGallery';
+import {
+  getFastestMisskonLine,
+  getMisskonLines,
+  getPhotoAlbumDetail,
+  getPhotoGalleryCategories,
+  getPhotoGalleryPage,
+  getPhotoGallerySources,
+  testMisskonLines,
+  type MissKonLine,
+  type PhotoAlbum,
+  type PhotoAlbumDetail,
+  type PhotoGalleryCategory,
+  type PhotoSource,
+} from '../api/photoGallery';
 
 const ADULT_KEY = 'photo-gallery:adult-confirmed';
 const FAVORITES_KEY = 'photo-gallery:favorites';
+const SOURCE_KEY = 'photo-gallery:source';
+const LINE_KEY = 'photo-gallery:misskon-line';
 const adultConfirmed = ref(localStorage.getItem(ADULT_KEY) === 'yes');
+const sources = ref<PhotoSource[]>([]);
+const activeSource = ref('ssimg');
+const lines = ref<string[]>([]);
+const activeLine = ref('https://misskon.us');
+const lineTesting = ref(false);
+const lineReport = ref<MissKonLine[]>([]);
+const isMisskon = computed(() => activeSource.value.startsWith('misskon'));
+const sourceLabel = computed(() => sources.value.find((item) => item.id === activeSource.value)?.label || 'ssimg.xyz');
+/** 福利兔只有分类浏览，没有站内搜索接口 */
+const searchable = computed(() => activeSource.value !== 'fulitu');
 const categories = ref<PhotoGalleryCategory[]>([]);
 const category = ref('home');
 const queryInput = ref('');
@@ -37,14 +62,85 @@ async function loadPage(append = false) {
   if (loading.value) return;
   loading.value = true; error.value = '';
   try {
-    const result = await getPhotoGalleryPage({ category: category.value, page: page.value, q: query.value });
+    const result = await getPhotoGalleryPage({
+      source: activeSource.value,
+      line: isMisskon.value ? activeLine.value : undefined,
+      category: category.value,
+      page: page.value,
+      q: query.value,
+    });
     albums.value = append ? [...albums.value, ...result.items] : result.items;
     hasMore.value = result.hasMore;
   } catch (e) { error.value = e instanceof Error ? e.message : '圖集載入失敗'; if (!append) albums.value = []; }
   finally { loading.value = false; }
 }
+
+async function loadCategories() {
+  try {
+    categories.value = await getPhotoGalleryCategories(activeSource.value);
+    if (!categories.value.some((item) => item.key === category.value)) {
+      category.value = categories.value[0]?.key || (isMisskon.value ? 'latest' : 'home');
+    }
+  } catch { categories.value = []; }
+}
+
+async function loadLines() {
+  try {
+    lines.value = await getMisskonLines();
+    if (lines.value.length && !lines.value.includes(activeLine.value)) {
+      activeLine.value = lines.value[0];
+      localStorage.setItem(LINE_KEY, activeLine.value);
+    }
+  } catch { lines.value = []; }
+}
+
+async function chooseSource(id: string) {
+  if (activeSource.value === id) return;
+  activeSource.value = id;
+  localStorage.setItem(SOURCE_KEY, id);
+  category.value = id === 'ssimg' ? 'home' : 'latest';
+  page.value = 1; query.value = ''; queryInput.value = '';
+  favoritesOnly.value = false; lineReport.value = [];
+  albums.value = []; hasMore.value = false;
+  if (isMisskon.value) await loadLines();
+  await loadCategories();
+  await loadPage();
+}
+
+function chooseLine(line: string) {
+  activeLine.value = line;
+  localStorage.setItem(LINE_KEY, line);
+  page.value = 1; albums.value = [];
+  void loadPage();
+}
+
+async function runLineTest(auto = true) {
+  if (lineTesting.value) return;
+  lineTesting.value = true;
+  try {
+    const rows = await testMisskonLines();
+    lineReport.value = rows;
+    const best = rows.filter((row) => row.ok).sort((a, b) => a.ms - b.ms)[0];
+    if (best) {
+      activeLine.value = best.line;
+      localStorage.setItem(LINE_KEY, best.line);
+      if (!auto) { page.value = 1; albums.value = []; await loadPage(); }
+    }
+  } catch (e) { error.value = e instanceof Error ? e.message : '线路测速失败'; }
+  finally { lineTesting.value = false; }
+}
+
+async function useFastestLine() {
+  try {
+    const result = await getFastestMisskonLine();
+    chooseLine(result.line);
+  } catch (e) { error.value = e instanceof Error ? e.message : '线路测速失败'; }
+}
+
 async function initialize() {
-  try { categories.value = await getPhotoGalleryCategories(); } catch { categories.value = []; }
+  try { sources.value = await getPhotoGallerySources(); } catch { sources.value = []; }
+  await loadCategories();
+  if (isMisskon.value) await loadLines();
   await loadPage();
 }
 function runSearch() { query.value = queryInput.value.trim(); page.value = 1; favoritesOnly.value = false; void loadPage(); }
@@ -52,8 +148,9 @@ function selectCategory(key: string) { category.value = key; page.value = 1; que
 async function loadMore() { if (!hasMore.value || loading.value) return; page.value += 1; await loadPage(true); }
 async function openAlbum(album: PhotoAlbum) {
   activeAlbum.value = null; albumError.value = ''; albumLoading.value = true; zoomIndex.value = -1;
-  try { activeAlbum.value = await getPhotoAlbumDetail(album.url); }
-  catch (e) { albumError.value = e instanceof Error ? e.message : '圖集內容讀取失敗'; }
+  try {
+    activeAlbum.value = await getPhotoAlbumDetail(activeSource.value, album.url, isMisskon.value ? activeLine.value : undefined);
+  } catch (e) { albumError.value = e instanceof Error ? e.message : '圖集內容讀取失敗'; }
   finally { albumLoading.value = false; }
 }
 function closeAlbum() { activeAlbum.value = null; zoomIndex.value = -1; }
@@ -65,6 +162,13 @@ function onKeydown(event: KeyboardEvent) {
 }
 onMounted(() => {
   try { const raw = JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]'); favorites.value = Array.isArray(raw) ? raw : []; } catch { favorites.value = []; }
+  try {
+    const savedSource = localStorage.getItem(SOURCE_KEY);
+    if (savedSource) activeSource.value = savedSource;
+    const savedLine = localStorage.getItem(LINE_KEY);
+    if (savedLine) activeLine.value = savedLine;
+  } catch { /* localStorage 不可用时用默认值 */ }
+  if (activeSource.value !== 'ssimg') category.value = 'latest';
   if (adultConfirmed.value) void initialize();
   window.addEventListener('keydown', onKeydown);
 });
@@ -89,7 +193,38 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
         <button type="button" class="gallery-favorite-toggle relative z-10 inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold" @click="favoritesOnly = !favoritesOnly"><AppIcon name="heart" class="size-4" />{{ favoritesOnly ? '瀏覽全部' : `我的收藏 · ${favorites.length}` }}</button>
       </header>
 
-      <section class="gallery-toolbar glass mb-6 rounded-3xl p-3 sm:p-4">
+      <!-- 图集来源切换：ssimg 原图库 + 两个 MissKon 浏览模式 -->
+      <nav class="mb-4 flex flex-wrap gap-2" aria-label="图集来源">
+        <button
+          v-for="source in sources"
+          :key="source.id"
+          type="button"
+          class="rounded-full border px-4 py-2 text-xs transition-colors"
+          :class="activeSource === source.id ? 'ui-border-accent ui-bg-accent-soft ui-text-accent' : 'border-slate-200 bg-white/60 text-slate-500 hover:ui-text-accent dark:border-slate-700 dark:bg-slate-900/50'"
+          @click="chooseSource(source.id)"
+        >{{ source.label }}</button>
+      </nav>
+
+      <!-- MissKon 线路：发布页自动发现，可测速自动切最快 -->
+      <section v-if="isMisskon" class="glass mb-4 flex flex-wrap items-center gap-2 rounded-2xl p-3">
+        <span class="text-[11px] font-semibold text-slate-500">线路</span>
+        <select
+          class="ui-field min-w-0 flex-1 px-3 py-2 text-xs"
+          :value="activeLine"
+          aria-label="MissKon 线路"
+          @change="chooseLine(($event.target as HTMLSelectElement).value)"
+        >
+          <option v-for="line in lines" :key="line" :value="line">{{ line.replace('https://', '') }}</option>
+          <option v-if="!lines.length" :value="activeLine">{{ activeLine.replace('https://', '') }}</option>
+        </select>
+        <button type="button" class="btn-ghost ui-btn--xs" :disabled="lineTesting" @click="useFastestLine">⚡最快</button>
+        <button type="button" class="btn-ghost ui-btn--xs" :disabled="lineTesting" @click="runLineTest(false)">{{ lineTesting ? '测速中…' : '测速' }}</button>
+        <p v-if="lineReport.length" class="w-full text-[10px] leading-relaxed text-slate-400">
+          {{ lineReport.map((row) => `${row.line.replace('https://', '')} ${row.ok ? row.ms + 'ms' : '不可用'}`).join(' · ') }}
+        </p>
+      </section>
+
+      <section v-if="searchable" class="gallery-toolbar glass mb-6 rounded-3xl p-3 sm:p-4">
         <form class="flex flex-wrap gap-2" @submit.prevent="runSearch"><div class="gallery-search flex min-w-0 flex-1 items-center gap-2 rounded-2xl px-4"><AppIcon name="search" class="size-4 shrink-0 text-slate-400" /><input v-model="queryInput" class="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none" placeholder="搜尋圖集名稱或標籤" /></div><button type="submit" class="btn-primary rounded-2xl px-5">搜尋圖集</button><button v-if="query" type="button" class="btn-ghost rounded-2xl" @click="queryInput = ''; query = ''; page = 1; void loadPage()">清除</button></form>
       </section>
 
@@ -107,7 +242,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
         </article>
       </div>
       <div class="mt-7 flex justify-center"><button v-if="hasMore && !favoritesOnly" type="button" class="btn-ghost" :disabled="loading" @click="loadMore">{{ loading ? '載入中…' : '載入更多' }}</button><p v-else-if="loading" class="text-xs text-slate-400">載入中…</p></div>
-      <p class="mt-10 text-center text-[10px] text-slate-400">圖片由 ssimg.xyz 提供；收藏僅儲存圖集連結與標題，不會下載圖片。</p>
+      <p class="mt-10 text-center text-[10px] text-slate-400">圖片由 {{ sourceLabel }} 提供；收藏僅儲存圖集連結與標題，不會下載圖片。</p>
     </div>
 
     <Teleport to="body">

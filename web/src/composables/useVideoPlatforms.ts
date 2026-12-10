@@ -19,6 +19,8 @@ export type VideoPlatformKey =
   | 'hongguo'
   | 'tiktok'
   | 'renren'
+  | 'acfun'
+  | 'cctv'
   | 'tvbox';
 
 export type VideoPlatformMode = 'native' | 'embed' | 'external' | 'catalog';
@@ -216,6 +218,34 @@ export const VIDEO_PLATFORMS: VideoPlatform[] = [
     hint: '平台不提供公开嵌入，提供官方入口与弹幕评论房间',
     placeholder: '粘贴人人视频链接或剧名',
     searchUrl: (q) => `https://www.rrsp.com/search?keyword=${encodeURIComponent(q)}`,
+  },
+  {
+    key: 'acfun',
+    label: 'ACFun',
+    short: 'AC',
+    icon: 'play',
+    tone: 'from-rose-400 to-pink-600',
+    mode: 'external',
+    group: 'outside',
+    tagline: '鬼畜 · 舞蹈 · 音乐 · 动画',
+    home: 'https://www.acfun.cn',
+    hint: 'AcFun 官方入口：分区浏览与站内搜索，本站生成弹幕评论房间，不抓取视频流',
+    placeholder: '粘贴 AcFun 视频链接或输入关键词',
+    searchUrl: (q) => (q ? `https://www.acfun.cn/search?keyword=${encodeURIComponent(q)}` : 'https://www.acfun.cn/v/list134/index.htm'),
+  },
+  {
+    key: 'cctv',
+    label: '央视直播',
+    short: 'CCTV',
+    icon: 'globe',
+    tone: 'from-red-500 to-rose-700',
+    mode: 'external',
+    group: 'outside',
+    tagline: '央视频道直播表',
+    home: 'https://tv.cctv.com/live/m/',
+    hint: '央视网直播频道表：进入官方直播页观看，本站只提供入口与评论房间',
+    placeholder: '输入节目名或粘贴央视网链接',
+    searchUrl: (q) => (q ? `https://tv.cctv.com/search/?query=${encodeURIComponent(q)}` : 'https://tv.cctv.com/live/m/'),
   },
   {
     key: 'tvbox',

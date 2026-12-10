@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const cheerio = require('cheerio');
 const legado = require('./legado');
+const dudulu = require('./dudulu');
 
 const PROVIDER_FILE = path.join(__dirname, '..', 'data', 'video-source-providers.json');
 const PROVIDERS = JSON.parse(fs.readFileSync(PROVIDER_FILE, 'utf8').replace(/^\uFEFF/, ''));
@@ -31,7 +32,12 @@ let rankingPending = null;
 
 function sourceById(id) { return SOURCES.find((source) => source.id === String(id)); }
 function providerById(id) { return PROVIDERS.find((provider) => String(provider.id || provider.label) === String(id)); }
-function sourceList() { return SOURCES.map(({ id, label, home, categories, minSearchInterval }) => ({ id, label, home, categories: categories.map(([name, path]) => ({ name, path })), minSearchInterval })); }
+/** 目录来源 = 樱花站（HTML 抓取）+ 嘟嘟噜（官方 /api/v2 接口），前端用同一套卡片渲染。 */
+function sourceList() {
+  const list = SOURCES.map(({ id, label, home, categories, minSearchInterval }) => ({ id, label, home, categories: categories.map(([name, path]) => ({ name, path })), minSearchInterval }));
+  list.push(dudulu.sourceDescriptor());
+  return list;
+}
 function providers() { return PROVIDERS.map(({ id, label, api, siteDomains }) => ({ id: String(id || label), label, home: (siteDomains || []).find(Boolean) || api })); }
 
 async function fetchText(raw, { headers = {}, allowedHosts = [] } = {}) {
@@ -142,6 +148,20 @@ async function searchSakura({ sourceId, q = '', category = '', page = 1, clientK
   return parseSakura(result.text, result.url, source, pageNumber);
 }
 
+/**
+ * 嘟嘟噜目录：关键词走 /api/v2/search，分类浏览走 /api/v2/anime/filter。
+ * 该站是游标分页（page 参数无效），续页靠 nextCursor。
+ */
+async function searchDudulu({ q = '', category = '', cursor = '', pageSize = 24 }) {
+  const keyword = String(q || '').trim().slice(0, 80);
+  if (keyword) {
+    const result = await dudulu.search({ q: keyword, pageSize: 30 });
+    return { items: result.items, page: 1, nextCursor: '', hasMore: false, source: dudulu.LABEL };
+  }
+  const result = await dudulu.list({ category, cursor, pageSize });
+  return { items: result.items, page: cursor ? 2 : 1, nextCursor: result.nextCursor, hasMore: result.hasMore, source: dudulu.LABEL };
+}
+
 function normalizeRankTitle(title) {
   return String(title || '').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '').slice(0, 120);
 }
@@ -166,6 +186,15 @@ async function buildAnimeRanking() {
   }
 
   const streams = await Promise.all(tasks);
+
+  // 嘟嘟噜作为独立来源参与合并：它自带口碑/热度综合排序，单独一条流即可
+  try {
+    const items = await dudulu.ranking({ pageSize: 24 });
+    streams.push({ sourceId: 'dudulu', label: dudulu.LABEL, categoryName: '综合热门', categoryPath: '', items, ok: items.length > 0, error: items.length ? '' : '暂无数据' });
+  } catch (error) {
+    streams.push({ sourceId: 'dudulu', label: dudulu.LABEL, categoryName: '综合热门', categoryPath: '', items: [], ok: false, error: error.message });
+  }
+
   if (!streams.some((stream) => stream.ok)) throw new Error('热门排行来源暂时不可用');
 
   const merged = [];
@@ -396,4 +425,4 @@ async function resolvePlayUrl(rawDetailUrl) {
   };
 }
 
-module.exports = { sourceList, providers, searchSakura, searchAggregator, animeRanking, resolvePlayUrl, knownHosts };
+module.exports = { sourceList, providers, searchSakura, searchDudulu, searchAggregator, animeRanking, resolvePlayUrl, knownHosts };

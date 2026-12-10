@@ -17,8 +17,10 @@ import {
 } from '../api/videoCatalog';
 import {
   getAnimeRanking,
+  getDuduluDetail,
   type AnimeEntry,
   type AnimeRankingResult,
+  type DuduluDetail,
 } from '../api/anime';
 
 interface RequestFailure {
@@ -49,6 +51,8 @@ const keyword = ref('');
 const items = ref<CatalogItem[]>([]);
 const page = ref(1);
 const hasMore = ref(false);
+/** 游标分页来源（嘟嘟噜）的续页游标；樱花站用 page 翻页，这里始终为空 */
+const cursor = ref('');
 const loading = ref(false);
 const error = ref('');
 const pageError = ref('');
@@ -67,6 +71,12 @@ const related = ref<AnimeEntry[]>([]);
 const relatedLoading = ref(false);
 const relatedError = ref('');
 
+/** 嘟嘟噜详情（简介 / 多源评分 / 站外观看入口）；樱花站没有对应接口，保持为空 */
+const duduluDetail = ref<DuduluDetail | null>(null);
+const detailLoading = ref(false);
+const detailError = ref('');
+let detailToken = 0;
+
 const route = useRoute();
 const router = useRouter();
 const { has: hasFav, toggle: toggleFav } = useFavorites();
@@ -80,8 +90,14 @@ function onFav() {
     subtitle: e.item.meta || e.categoryName,
     cover: e.item.cover,
     path: '/anime',
-    // 收藏页据此在 /anime 直接打开对应作品详情弹窗
-    detail: { sourceId: e.sourceId, item: e.item, categoryPath: e.categoryPath, categoryName: e.categoryName },
+    // 收藏页据此在 /anime 直接打开对应作品详情弹窗。
+    // 简介/标签会被写进 URL 快照，这里剔掉，详情打开时会按需重新拉取。
+    detail: {
+      sourceId: e.sourceId,
+      item: { id: e.item.id, title: e.item.title, cover: e.item.cover, detailUrl: e.item.detailUrl, meta: e.item.meta, sourceLabel: e.item.sourceLabel },
+      categoryPath: e.categoryPath,
+      categoryName: e.categoryName,
+    },
   });
 }
 
@@ -93,6 +109,11 @@ const categories = computed<CatalogCategory[]>(() => currentSource.value?.catego
 const currentCategoryName = computed(() => categories.value.find((c) => c.path === activeCategory.value)?.name || '全部');
 const waitSeconds = computed(() => Math.max(0, Math.ceil((nextSearchAt.value - clock.value) / 1000)));
 const searchDisabled = computed(() => loading.value || (!!keyword.value.trim() && waitSeconds.value > 0));
+/** 樱花站要限流 30 秒；嘟嘟噜走官方接口，没有这个限制 */
+const searchHint = computed(() => {
+  if (waitSeconds.value > 0) return `${waitSeconds.value} 秒后可再搜索`;
+  return currentSource.value?.minSearchInterval ? '输入动漫名称（每 30 秒可搜索一次）' : '输入动漫名称，回车搜索';
+});
 const catalogEntries = computed<AnimeEntry[]>(() => items.value.map((item) =>
   makeEntry(item, activeSource.value, activeCategory.value, currentCategoryName.value)));
 const rankEntries = computed<AnimeEntry[]>(() => (ranking.value?.items || []).map((item) =>
@@ -116,7 +137,8 @@ async function loadCatalog(nextPage = 1): Promise<void> {
   error.value = '';
   pageError.value = '';
   searched.value = true;
-  if (nextPage === 1 && q) nextSearchAt.value = Date.now() + 30_000;
+  // 只有樱花站需要前端一起节流；接口源不限速
+  if (nextPage === 1 && q && currentSource.value?.minSearchInterval) nextSearchAt.value = Date.now() + 30_000;
   try {
     const result = await searchCatalog({
       source: activeSource.value,
@@ -124,16 +146,19 @@ async function loadCatalog(nextPage = 1): Promise<void> {
       category: activeCategory.value,
       categoryId: activeCategory.value,
       page: nextPage,
+      cursor: nextPage > 1 ? cursor.value : '',
     });
     remember(result.items.map((item) => makeEntry(item, activeSource.value, activeCategory.value, currentCategoryName.value)));
     items.value = nextPage > 1 ? [...items.value, ...result.items] : result.items;
-    page.value = result.page;
-    hasMore.value = Boolean(result.nextUrl) || (result.totalPages || 0) > result.page;
+    page.value = nextPage;
+    cursor.value = result.nextCursor || '';
+    hasMore.value = Boolean(result.nextUrl) || Boolean(result.nextCursor) || (result.totalPages || 0) > nextPage;
   } catch (cause) {
     const failure = toFailure(cause);
     if (nextPage === 1) {
       error.value = failure.response?.data?.error || failure.message || '来源暂时无法读取';
       items.value = [];
+      cursor.value = '';
     } else {
       // 翻页失败保留已加载列表，只在按钮旁提示，避免误伤首屏三态
       pageError.value = '下一页加载失败，可重试';
@@ -152,9 +177,11 @@ function chooseSource(id: string): void {
   keyword.value = '';
   items.value = [];
   page.value = 1;
+  cursor.value = '';
   hasMore.value = false;
   searched.value = false;
   error.value = '';
+  nextSearchAt.value = 0;
   closeDetail();
   void loadCatalog(1);
 }
@@ -164,6 +191,7 @@ function chooseCategory(path: string): void {
   keyword.value = '';
   items.value = [];
   page.value = 1;
+  cursor.value = '';
   hasMore.value = false;
   closeDetail();
   void loadCatalog(1);
@@ -173,6 +201,7 @@ function submitSearch(): void {
   activeCategory.value = '';
   items.value = [];
   page.value = 1;
+  cursor.value = '';
   hasMore.value = false;
   closeDetail();
   void loadCatalog(1);
@@ -223,20 +252,49 @@ async function ensureRelated(entry: AnimeEntry): Promise<void> {
   }
 }
 
+/**
+ * 详情补充资料：只有嘟嘟噜有可用的详情接口（简介、多源评分、站外观看入口）。
+ * 樱花站没有对应接口，直接跳过，弹窗继续用列表里的元数据。
+ */
+async function loadExtraDetail(entry: AnimeEntry): Promise<void> {
+  const token = (detailToken += 1);
+  duduluDetail.value = null;
+  detailError.value = '';
+  detailLoading.value = false;
+  if (entry.sourceId !== 'dudulu') return;
+  detailLoading.value = true;
+  try {
+    const data = await getDuduluDetail(entry.item.id);
+    if (token === detailToken) duduluDetail.value = data;
+  } catch (cause) {
+    if (token === detailToken) {
+      const failure = toFailure(cause);
+      detailError.value = failure.response?.data?.error || '详细资料暂时读取失败';
+    }
+  } finally {
+    if (token === detailToken) detailLoading.value = false;
+  }
+}
+
 function openDetail(entry: AnimeEntry): void {
   active.value = entry;
   related.value = [];
   relatedError.value = '';
   relatedLoading.value = false;
   computeRelated();
+  void loadExtraDetail(entry);
   void ensureRelated(entry);
 }
 
 function closeDetail(): void {
+  detailToken += 1;
   active.value = null;
   related.value = [];
   relatedError.value = '';
   relatedLoading.value = false;
+  duduluDetail.value = null;
+  detailError.value = '';
+  detailLoading.value = false;
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -287,7 +345,7 @@ onBeforeUnmount(() => {
         动漫<span class="text-gradient">频道</span>
       </h1>
       <p class="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-400 md:text-base">
-        按分类浏览樱花动漫双站公开的动漫目录，看看热门排行，点开作品还能发现同分类的相关推荐。本站只展示片名、封面、简介与来源详情入口，不提供站内播放。
+        按分类浏览樱花动漫与嘟嘟噜动漫公开的动漫目录，看看热门排行，点开作品还能发现同分类的相关推荐。本站只展示片名、封面、简介与来源详情入口，不提供站内播放。
       </p>
       <div class="mt-5 flex flex-wrap items-center justify-center gap-2">
         <RouterLink to="/video" class="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-1.5 text-[11px] font-medium text-slate-500 transition-transform hover:-translate-y-0.5 dark:bg-slate-800 dark:text-slate-400">
@@ -328,7 +386,7 @@ onBeforeUnmount(() => {
           class="ui-field min-w-0 flex-1 px-3 py-2 text-sm"
           type="search"
           maxlength="80"
-          :placeholder="waitSeconds ? `${waitSeconds} 秒后可再搜索` : '输入动漫名称（每 30 秒可搜索一次）'"
+          :placeholder="searchHint"
           aria-label="搜索动漫名称"
         />
         <button type="submit" class="btn-primary shrink-0 ui-btn--sm" :disabled="searchDisabled">
@@ -382,7 +440,7 @@ onBeforeUnmount(() => {
       <div class="flex flex-wrap items-center gap-2">
         <AppIcon name="star" class="size-5 text-amber-500" />
         <h2 class="text-lg font-semibold text-slate-900 dark:text-white">热门排行</h2>
-        <span class="text-[10px] text-slate-400">樱花双站各分类首页合并去重 · 服务端缓存 5 分钟</span>
+        <span class="text-[10px] text-slate-400">樱花双站分类首页 + 嘟嘟噜综合榜合并去重 · 服务端缓存 5 分钟</span>
         <button type="button" class="btn-ghost ui-btn--xs ml-auto" :disabled="rankingLoading" @click="loadRanking">
           <AppIcon name="refresh-cw" class="mr-1 inline size-3.5" />{{ rankingLoading ? '加载中' : '刷新' }}
         </button>
@@ -456,11 +514,51 @@ onBeforeUnmount(() => {
                     {{ hasFav('anime', favoriteId(active)) ? '已收藏' : '收藏' }}
                   </button>
                 </div>
-                <p class="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{{ active.item.meta || '来源未提供简介' }}</p>
+                <p class="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{{ duduluDetail?.summary || active.item.meta || '来源未提供简介' }}</p>
+                <p v-if="detailLoading" class="mt-2 text-[10px] text-slate-400">正在读取完整资料…</p>
+                <p v-else-if="detailError" class="mt-2 text-[10px] text-amber-600 dark:text-amber-400">{{ detailError }}</p>
+
+                <div v-if="duduluDetail?.tags?.length" class="mt-3 flex flex-wrap gap-1.5">
+                  <span
+                    v-for="tag in duduluDetail.tags"
+                    :key="tag"
+                    class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                  >{{ tag }}</span>
+                </div>
+
                 <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
                   <div><span class="text-slate-400">分类</span><p class="mt-0.5 font-medium text-slate-700 dark:text-slate-200">{{ active.categoryName || '未分类' }}</p></div>
                   <div><span class="text-slate-400">来源</span><p class="mt-0.5 font-medium text-slate-700 dark:text-slate-200">{{ active.item.sourceLabel }}</p></div>
+                  <template v-if="duduluDetail">
+                    <div><span class="text-slate-400">年份 / 形态</span><p class="mt-0.5 font-medium text-slate-700 dark:text-slate-200">{{ duduluDetail.year || '未知' }} · {{ duduluDetail.type || '未标注' }}</p></div>
+                    <div><span class="text-slate-400">状态 / 话数</span><p class="mt-0.5 font-medium text-slate-700 dark:text-slate-200">{{ duduluDetail.status || '未标注' }}<template v-if="duduluDetail.totalEp"> · {{ duduluDetail.currentEp || 0 }}/{{ duduluDetail.totalEp }} 集</template></p></div>
+                  </template>
                 </div>
+
+                <div v-if="duduluDetail && (duduluDetail.ratings.bangumi || duduluDetail.ratings.mal || duduluDetail.ratings.composite)" class="mt-4 flex flex-wrap gap-2">
+                  <span v-if="duduluDetail.ratings.bangumi" class="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">Bangumi <b class="text-slate-800 dark:text-white">{{ duduluDetail.ratings.bangumi }}</b></span>
+                  <span v-if="duduluDetail.ratings.mal" class="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">MAL <b class="text-slate-800 dark:text-white">{{ duduluDetail.ratings.mal }}</b></span>
+                  <span v-if="duduluDetail.ratings.composite" class="rounded-lg ui-bg-accent-soft px-2.5 py-1 text-[11px] ui-text-accent">综合口碑 <b>{{ duduluDetail.ratings.composite }}</b></span>
+                </div>
+
+                <div v-if="duduluDetail?.watchSites?.length" class="mt-4">
+                  <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">站外观看入口</p>
+                  <div class="mt-2 flex flex-wrap gap-1.5">
+                    <a
+                      v-for="site in duduluDetail.watchSites"
+                      :key="site.url"
+                      :href="site.url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] text-slate-600 transition-colors hover:ui-text-accent dark:border-slate-700 dark:text-slate-300"
+                      :title="site.desc || `前往 ${site.name} 观看`"
+                    >
+                      {{ site.name }}<AppIcon name="external" class="size-3" />
+                    </a>
+                  </div>
+                  <p class="mt-1.5 text-[10px] leading-relaxed text-slate-400">以上为来源站收录的第三方外链，版权与可播放性由对应站点负责。</p>
+                </div>
+
                 <a
                   v-if="active.item.detailUrl"
                   :href="active.item.detailUrl"

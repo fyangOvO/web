@@ -21,7 +21,7 @@ export const ADMIN_PAGE_CATALOG: Omit<AdminPageLink, 'enabled'>[] = [
   { key: 'shortdrama', label: '短剧剧场', icon: 'play', path: '/shortdrama' },
   { key: 'orange-drama', label: '橙果短剧平台馆', icon: 'play', path: '/orange-drama' },
   { key: 'huangguo-drama', label: '黃果劇場', icon: 'play', path: '/huangguo-drama' },
-  { key: 'photo-gallery', label: '圖片收藏館', icon: 'image', path: '/photo-gallery' },
+  { key: 'photo-gallery', label: '图片研究所', icon: 'image', path: '/photo-gallery' },
   { key: 'novel-shelf', label: '我的书架', icon: 'book', path: '/novel/shelf' },
   { key: 'novel-read', label: '正在阅读', icon: 'book', path: '/novel/read/:id/:chapterId' },
   { key: 'novel-source-book', label: '書籍詳情與閱讀', icon: 'book', path: '/novel/source/book' },

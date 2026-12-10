@@ -27,6 +27,7 @@ server/.backup-and-delete.js
 
 # 敏感資料
 cookie.txt
+server/data/backups/
 
 # 工具 / 暫存
 .tmp/

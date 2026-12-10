@@ -40,3 +40,41 @@ export interface AnimeEntry {
 export async function getAnimeRanking(): Promise<AnimeRankingResult> {
   return (await api.get('/anime/ranking', { timeout: 60000 })).data;
 }
+
+/** 嘟嘟噜详情里的站外观看入口：只是外链，本站不代理也不解析播放地址。 */
+export interface DuduluWatchSite {
+  name: string;
+  url: string;
+  desc: string;
+}
+
+export interface DuduluDetail extends CatalogItem {
+  titleJp: string;
+  aliasName: string;
+  summary: string;
+  tags: string[];
+  year: number;
+  type: string;
+  status: string;
+  seasonKey: string;
+  airDate: string;
+  updateTime: string;
+  updateDay: number;
+  totalEp: number;
+  currentEp: number;
+  studio: string;
+  rating: number;
+  ratings: {
+    bangumi: number;
+    mal: number;
+    anidb: number;
+    composite: number;
+    followers: number;
+  };
+  watchSites: DuduluWatchSite[];
+}
+
+/** 读取嘟嘟噜番剧详情（简介、多源评分、站外观看入口）。 */
+export async function getDuduluDetail(id: string): Promise<DuduluDetail> {
+  return (await api.get(`/anime/dudulu/detail/${encodeURIComponent(id)}`, { timeout: 20000 })).data;
+}

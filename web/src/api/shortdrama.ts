@@ -69,6 +69,29 @@ export async function searchHuangguo(params: { line: string; q?: string; categor
 export async function getHuangguoDetail(url: string, line: string): Promise<HuangguoDetail> { return (await api.get('/huangguo/detail', { params: { url, line }, timeout: 30000 })).data; }
 export async function getHuangguoPlayback(videoId: string, line: string): Promise<HuangguoPlayback> { return (await api.get('/huangguo/play', { params: { videoId, line }, timeout: 30000 })).data; }
 
+// 芒果短剧：作为「黄果剧场」内的可切换来源，接口只在服务端处理源站 AES / HLS 签名。
+export async function getMangoDramaLines(): Promise<{ lines: string[]; publishPage: string }> {
+  return (await api.get('/mangadrama/lines', { timeout: 25000 })).data;
+}
+export async function getFastestMangoDramaLine(): Promise<{ lines: HuangguoLine[]; selected: string; error?: string }> {
+  return (await api.post('/mangadrama/lines/fastest', {}, { timeout: 60000 })).data;
+}
+export async function testMangoDramaLine(line: string): Promise<HuangguoLine> {
+  return (await api.post('/mangadrama/lines/test', { line }, { timeout: 25000 })).data;
+}
+export async function getMangoDramaCategories(): Promise<{ key: string; label: string }[]> {
+  return (await api.get('/mangadrama/categories')).data;
+}
+export async function searchMangoDrama(params: { line: string; q?: string; category?: string; page?: number | string }): Promise<{ items: HuangguoItem[]; page: number; hasMore: boolean; nextPage: string }> {
+  return (await api.get('/mangadrama/list', { params, timeout: 30000 })).data;
+}
+export async function getMangoDramaDetail(slug: string, line: string): Promise<HuangguoDetail> {
+  return (await api.get('/mangadrama/detail', { params: { slug, line }, timeout: 30000 })).data;
+}
+export async function getMangoDramaPlayback(slug: string, episode: number, line: string): Promise<HuangguoPlayback> {
+  return (await api.get('/mangadrama/play', { params: { slug, episode, line }, timeout: 30000 })).data;
+}
+
 export async function getShortDramaSubscriptionFeeds(params: { q?: string; sourceIds?: string[] } = {}): Promise<ShortDramaSubscriptionFeed[]> {
   return (await api.get('/shortdrama/subscriptions', { params: { q: params.q, sourceIds: params.sourceIds?.join(',') }, timeout: 60000 })).data;
 }
