@@ -3914,6 +3914,79 @@
         "searchUrl": "https://m.vipxiaoshuo.org/so/,{\"method\":\"POST\",\"body\":\"369koolearn={{key}}&t=1\",\"charset\":\"utf-8\"}",
         "id": "m.vipxiaoshuo.org",
         "kind": "book"
+      },
+      {
+        "bookSourceName": "云中书库",
+        "bookSourceGroup": "小说",
+        "bookSourceType": 0,
+        "bookSourceUrl": "http://www.yunxs.la",
+        "bookSourceComment": "由香色闺阁 xbs 书源转换；XPath 规则已改写为 CSS，正文为单页。",
+        "enabled": true,
+        "enabledExplore": false,
+        "header": "{\"Referer\": \"http://www.yunxs.la\", \"User-Agent\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36\"}",
+        "lastUpdateTime": 1796912882725,
+        "weight": 0,
+        "searchUrl": "http://www.yunxs.la/plus/search.php?q={{key}}&kwtype=0&searchtype=",
+        "ruleSearch": {
+          "bookList": "#main li",
+          "name": "h2 a@text",
+          "author": "p.state@text##[\\s\\S]*作者：([^\\s&]+)[\\s\\S]*##$1##",
+          "bookUrl": "h2 a@href",
+          "coverUrl": ".pic img@src",
+          "kind": "h2 span@text"
+        },
+        "ruleBookInfo": {
+          "name": "meta[property=\"og:novel:book_name\"]@content",
+          "author": "meta[property=\"og:novel:author\"]@content",
+          "coverUrl": "meta[property=\"og:image\"]@content",
+          "intro": "meta[property=\"og:description\"]@content",
+          "kind": "meta[property=\"og:novel:category\"]@content",
+          "lastChapter": "meta[property=\"og:novel:latest_chapter_name\"]@content"
+        },
+        "ruleToc": {
+          "chapterList": ".list_box li",
+          "chapterName": "a@text",
+          "chapterUrl": "a@href"
+        },
+        "ruleContent": {
+          "content": ".box_box@html"
+        },
+        "id": "www.yunxs.la",
+        "kind": "book"
+      },
+      {
+        "bookSourceName": "大帝小说库",
+        "bookSourceGroup": "小说",
+        "bookSourceType": 0,
+        "bookSourceUrl": "http://www.aikushuge.com",
+        "bookSourceComment": "由香色闺阁 xbs 书源转换；搜索为 POST 表单，XPath 规则已改写为 CSS。",
+        "enabled": true,
+        "enabledExplore": false,
+        "header": "{\"Referer\": \"http://www.aikushuge.com\", \"User-Agent\": \"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/16.6 Safari/605.1.15\"}",
+        "lastUpdateTime": 1796912882725,
+        "weight": 0,
+        "searchUrl": "http://www.aikushuge.com/search/,{\"method\":\"POST\",\"body\":\"searchkey={{key}}\",\"charset\":\"utf-8\"}",
+        "ruleSearch": {
+          "bookList": "#content tr",
+          "name": "td:nth-of-type(1)@text",
+          "author": "td:nth-of-type(3)@text",
+          "bookUrl": "td:nth-of-type(1) a@href",
+          "lastChapter": "td:nth-of-type(2)@text"
+        },
+        "ruleBookInfo": {
+          "name": "h1@text##(.*?)最新章节##$1##",
+          "author": "h3@text##[\\s\\S]*作者：([^\\s,<]+)[\\s\\S]*##$1##"
+        },
+        "ruleToc": {
+          "chapterList": "#at td",
+          "chapterName": "a@text",
+          "chapterUrl": "a@href"
+        },
+        "ruleContent": {
+          "content": "#contents@text"
+        },
+        "id": "www.aikushuge.com",
+        "kind": "book"
       }
     ],
     "companionHiddenStyles": [
