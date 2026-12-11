@@ -52,6 +52,9 @@ export default defineComponent({
       if (!Array.isArray(h.backgrounds)) {
         h.backgrounds = h.background?.url ? [JSON.parse(JSON.stringify(h.background))] : [];
       }
+      if (typeof h.backgroundBlur !== 'number' || !Number.isFinite(h.backgroundBlur)) {
+        h.backgroundBlur = DEFAULT_HUB_HOME.backgroundBlur ?? 0;
+      }
       return h;
     }
 
@@ -68,6 +71,10 @@ export default defineComponent({
       item.visible = item.visible === false;
     }
     function setBackground(m: ThemeMedia) { home().background = m; }
+    function setBackgroundBlur(value: string | number) {
+      const n = Number(value);
+      home().backgroundBlur = Number.isFinite(n) ? Math.max(0, Math.min(24, Math.round(n))) : 0;
+    }
     function setBackgroundAt(i: number, m: ThemeMedia) { home().backgrounds![i] = m; }
     function addBackground() { home().backgrounds!.push({ url: '', type: 'image' }); }
     function removeBackground(i: number) { home().backgrounds!.splice(i, 1); }
@@ -78,6 +85,24 @@ export default defineComponent({
       [arr[i], arr[j]] = [arr[j], arr[i]];
     }
     function setCardMedia(card: HubCardConfig, m: ThemeMedia) { card.media = m; }
+    function addCard() {
+      const h = home();
+      const cards = h.cards ?? [];
+      const used = new Set(cards.map((c) => c.key));
+      let n = cards.length + 1;
+      while (used.has(`custom-${n}`)) n += 1;
+      cards.push({
+        key: `custom-${n}`,
+        title: '新卡片',
+        subtitle: '点击编辑标题与入口',
+        icon: 'sparkle',
+        path: '/',
+        visible: true,
+        links: [{ label: '入口', to: '/' }],
+      });
+      h.cards = cards;
+    }
+    function removeCard(i: number) { home().cards?.splice(i, 1); }
 
     async function save() {
       busy.value = true;
@@ -102,8 +127,8 @@ export default defineComponent({
     return {
       settings, busy, hub, home, initialized,
       addNav, removeNav, moveNav, toggleNavVisible,
-      setBackground, setBackgroundAt, addBackground, removeBackground, moveBackground,
-      setCardMedia, save, resetHub,
+      setBackground, setBackgroundBlur, setBackgroundAt, addBackground, removeBackground, moveBackground,
+      setCardMedia, addCard, removeCard, save, resetHub,
       AppIcon, MediaPicker,
     };
   },
@@ -213,6 +238,19 @@ export default defineComponent({
           </div>
           <p v-if="!home().backgrounds!.length" class="py-4 text-center text-xs text-slate-400">还没有背景，点「新增背景」添加</p>
         </div>
+        <!-- 背景模糊度 -->
+        <div class="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white/40 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-900/40">
+          <span class="text-xs font-medium text-slate-600 dark:text-slate-300">背景模糊</span>
+          <input
+            type="range" min="0" max="24" step="1"
+            class="min-w-[160px] flex-1 accent-[rgb(var(--accent-1))]"
+            :value="home().backgroundBlur ?? 0"
+            @input="setBackgroundBlur(($event.target as HTMLInputElement).value)"
+          />
+          <span class="w-12 shrink-0 text-right text-xs tabular-nums text-slate-500">{{ home().backgroundBlur ?? 0 }}px</span>
+          <button type="button" class="shrink-0 rounded-md border border-slate-200 px-2 py-0.5 text-[11px] text-slate-500 hover:ui-border-accent dark:border-slate-700" @click="setBackgroundBlur(0)">重置</button>
+        </div>
+        <p class="mt-1.5 text-[11px] text-slate-400">数值越大背景越虚化（0 为清晰），配合放大抵消模糊导致的边缘透底；保存后刷新前台生效。</p>
       </div>
 
       <!-- 英雄区文字 -->
@@ -242,10 +280,10 @@ export default defineComponent({
       <!-- 板块卡片 -->
       <div class="mt-7 border-t border-slate-200 pt-5 dark:border-slate-700">
         <h3 class="mb-1 text-sm font-semibold text-slate-800 dark:text-slate-100">板块卡片（逐项编辑）</h3>
-        <p class="mb-3 text-[11px] text-slate-400">每张卡片的标题、副标题、封面媒体、跳转路径、显示/隐藏与子链接都可单独配置；关闭显示后前台不渲染该卡片。</p>
+        <p class="mb-3 text-[11px] text-slate-400">每张卡片的标题、副标题、封面媒体、跳转路径、显示/隐藏与子链接都可单独配置；可新增卡片（如游戏直播），关闭显示后前台不渲染该卡片。</p>
         <div class="space-y-3">
           <details
-            v-for="card in home().cards"
+            v-for="(card, ci) in home().cards"
             :key="card.key"
             class="rounded-xl border border-slate-200 bg-white/50 dark:border-slate-700 dark:bg-slate-900/40"
           >
@@ -261,6 +299,14 @@ export default defineComponent({
               </button>
               <span class="font-medium" :class="card.visible === false ? 'text-slate-400 line-through' : 'text-slate-700 dark:text-slate-200'">{{ card.title }}</span>
               <span class="ml-auto text-[11px] text-slate-400">{{ card.visible === false ? '已隐藏' : '显示中' }}</span>
+              <button
+                type="button"
+                class="grid size-6 shrink-0 place-items-center rounded-lg text-slate-400 hover:text-rose-500"
+                title="删除卡片"
+                @click.stop="removeCard(ci)"
+              >
+                <AppIcon name="trash" class="size-3.5" />
+              </button>
               <AppIcon name="plus" class="size-3.5 text-slate-400" />
             </summary>
             <div class="space-y-3 border-t border-slate-200 p-3 dark:border-slate-700">
@@ -275,7 +321,7 @@ export default defineComponent({
                 </label>
                 <label class="block">
                   <span class="mb-1 block text-xs font-medium text-slate-500">主跳转路径</span>
-                  <input v-model="card.path" class="ui-field w-full px-3 py-2 font-mono text-xs" placeholder="/novel/hub" />
+                  <input v-model="card.path" class="ui-field w-full px-3 py-2 font-mono text-xs" placeholder="/novel" />
                 </label>
                 <label class="block">
                   <span class="mb-1 block text-xs font-medium text-slate-500">图标名（book / image / film / zap …）</span>
@@ -301,6 +347,13 @@ export default defineComponent({
             </div>
           </details>
         </div>
+        <button
+          type="button"
+          class="mt-3 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-500 hover:ui-border-accent hover:ui-text-accent dark:border-slate-600"
+          @click="addCard"
+        >
+          + 新增卡片（如游戏直播）
+        </button>
       </div>
     </div>
   </section>

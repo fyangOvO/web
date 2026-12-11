@@ -180,10 +180,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
     <div v-if="!adultConfirmed" class="mx-auto flex min-h-[65vh] max-w-xl items-center justify-center">
       <section class="glass w-full rounded-3xl p-8 text-center sm:p-12">
         <div class="mx-auto grid size-14 place-items-center rounded-2xl bg-rose-500/10 text-rose-500"><AppIcon name="image" class="size-7" /></div>
-        <p class="mt-5 text-xs font-semibold uppercase tracking-[.28em] ui-text-accent">18+ PHOTO GALLERY</p>
+        <p class="mt-5 text-xs font-semibold uppercase tracking-[.28em] ui-text-accent">PHOTO GALLERY</p>
         <h1 class="mt-2 text-3xl font-bold">圖片收藏館</h1>
-        <p class="mt-4 text-sm leading-7 text-slate-500">本頁包含成人分級（R15／R18）圖片。只有年滿 18 歲並確認後才會載入外部圖集。</p>
-        <div class="mt-6 flex justify-center gap-3"><RouterLink to="/" class="btn-ghost">返回首頁</RouterLink><button type="button" class="btn-primary" @click="acceptAdult">我已年滿 18 歲，繼續</button></div>
+        <p class="mt-4 text-sm leading-7 text-slate-500">本頁彙整外部圖集，點擊確認後才會載入第三方圖片。</p>
+        <div class="mt-6 flex justify-center gap-3"><RouterLink to="/" class="btn-ghost">返回首頁</RouterLink><button type="button" class="btn-primary" @click="acceptAdult">我知道了，繼續</button></div>
       </section>
     </div>
 

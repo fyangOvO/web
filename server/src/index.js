@@ -38,6 +38,7 @@ const mangoDramaSource = require('./mangadrama');
 const imageGallerySource = require('./imagegallery');
 const misskonSource = require('./misskon');
 const fulituSource = require('./fulitu');
+const morePhotoSource = require('./morePhoto');
 const calendarSource = require('./calendar');
 const historySource = require('./history');
 const essaySource = require('./essays');
@@ -466,20 +467,23 @@ const THEME_IDS = ['personal', 'hub'];
 const VALID_THEME_COLORS = ['light', 'dark', 'sunset', 'forest', 'grape'];
 // 娱乐中心首页默认板块（后台可逐项覆盖；与前端 siteThemesConfig.ts 保持一致）
 const DEFAULT_HUB_CARDS = [
-  { key: 'novel', title: '小说', subtitle: '多源书城 · 书架 · 沉浸式阅读', icon: 'book', path: '/novel/hub', visible: true,
-    links: [{ label: '多源书城', to: '/novel/hub' }, { label: '小说阅读室', to: '/novel' }, { label: '我的书架', to: '/novel/shelf' }] },
+  { key: 'novel', title: '小说', subtitle: '多源书城 · 书架 · 沉浸式阅读', icon: 'book', path: '/novel', visible: true,
+    links: [{ label: '多源书城', to: '/novel' }, { label: '小说阅读室', to: '/novel/classic' }, { label: '我的书架', to: '/novel/shelf' }] },
   { key: 'manga', title: '漫画', subtitle: '阅读室 · 在线漫画', icon: 'image', path: '/manga', visible: true,
     links: [{ label: '漫画阅读室', to: '/manga' }, { label: '在线漫画', to: '/manga/read-online' }] },
   { key: 'video', title: '视频', subtitle: '研究所 · 网页解析 · 动漫', icon: 'film', path: '/video', visible: true,
-    links: [{ label: '视频研究所', to: '/video' }, { label: '网页解析', to: '/parse' }, { label: '动漫频道', to: '/anime' }] },
-  { key: 'drama', title: '短剧 · 直播', subtitle: '剧场 · 直播间', icon: 'zap', path: '/shortdrama', visible: true,
-    links: [{ label: '短剧剧场', to: '/shortdrama' }, { label: '橙果短剧', to: '/orange-drama' }, { label: '黄果剧场', to: '/huangguo-drama' }, { label: '直播频道', to: '/live' }] },
+    links: [{ label: '视频研究所', to: '/video' }, { label: '资源站', to: '/resources' }, { label: '网页解析', to: '/parse' }, { label: '动漫频道', to: '/anime' }] },
+  { key: 'drama', title: '短剧', subtitle: '剧场 · 正版平台入口', icon: 'zap', path: '/shortdrama', visible: true,
+    links: [{ label: '短剧剧场', to: '/shortdrama' }, { label: '橙果短剧', to: '/orange-drama' }, { label: '黄果剧场', to: '/huangguo-drama' }] },
+  { key: 'live', title: '直播', subtitle: '直播间 · 赛事 · 游戏直播', icon: 'play', path: '/live', visible: true,
+    links: [{ label: '直播频道', to: '/live' }] },
   { key: 'favorites', title: '我的收藏', subtitle: '想看清单 · 一站式收藏中心', icon: 'star', path: '/favorites', visible: true,
     links: [{ label: '全部收藏', to: '/favorites' }, { label: '我的书架', to: '/novel/shelf' }] },
 ];
 const DEFAULT_HUB_HOME = {
   background: { url: '', type: 'image' },
   backgrounds: [],
+  backgroundBlur: 0,
   heroBadge: '小说 · 漫画 · 视频 · 短剧 · 直播',
   heroTitle: '随时随地\n开启你的娱乐时间',
   heroSubtitle: '小说、漫画、视频、动漫、短剧、直播，一站式聚合。简洁大气，点开即看。',
@@ -501,8 +505,9 @@ const DEFAULT_THEME_CONFIG = {
     key: 'hub', name: '娱乐中心', short: '乐', home: '/hub',
     tagline: '小说 · 漫画 · 视频 · 短剧 · 直播', colorKey: 'dark',
     nav: [
-      { to: '/hub', label: '首页', visible: true }, { to: '/novel/hub', label: '小說', visible: true },
-      { to: '/manga', label: '漫畫', visible: true }, { to: '/video', label: '視頻', visible: true },
+      { to: '/hub', label: '首页', visible: true }, { to: '/novel', label: '小說', visible: true },
+      { to: '/manga', label: '漫畫', visible: true },       { to: '/video', label: '視頻', visible: true },
+      { to: '/resources', label: '資源站', visible: true },
       { to: '/anime', label: '動漫', visible: true },       { to: '/shortdrama', label: '短劇', visible: true },
       { to: '/live', label: '直播', visible: true },
       { to: '/favorites', label: '收藏', visible: true },
@@ -548,6 +553,9 @@ function sanitizeHubHome(v) {
   return {
     background: src.background ? sanitizeThemeMedia(src.background) : { url: '', type: 'image' },
     backgrounds,
+    backgroundBlur: typeof src.backgroundBlur === 'number' && Number.isFinite(src.backgroundBlur)
+      ? Math.max(0, Math.min(24, Math.round(src.backgroundBlur)))
+      : base.backgroundBlur,
     heroBadge: typeof src.heroBadge === 'string' ? String(src.heroBadge).slice(0, 80) : base.heroBadge,
     heroTitle: typeof src.heroTitle === 'string' ? String(src.heroTitle).slice(0, 80) : base.heroTitle,
     heroSubtitle: typeof src.heroSubtitle === 'string' ? String(src.heroSubtitle).slice(0, 160) : base.heroSubtitle,
@@ -1795,12 +1803,16 @@ app.get('/api/photo-gallery/sources', (_req, res) => res.json([
   { id: 'ssimg', label: '.ssimg 图库', home: imageGallerySource.ORIGIN },
   ...misskonSource.SOURCES,
   ...fulituSource.SOURCES,
+  ...morePhotoSource.SOURCES,
 ]));
+
+const MORE_PHOTO_IDS = new Set(morePhotoSource.SOURCES.map((s) => s.id));
 
 app.get('/api/photo-gallery/categories', (req, res) => {
   const source = String(req.query.source || 'ssimg');
   if (source === 'ssimg') return res.json(imageGallerySource.CATEGORIES);
   if (source === 'fulitu') return res.json(fulituSource.categories());
+  if (MORE_PHOTO_IDS.has(source)) return res.json(morePhotoSource.categories(source));
   res.json(misskonSource.categories(source));
 });
 
@@ -1811,6 +1823,8 @@ app.get('/api/photo-gallery/list', async (req, res) => {
       ? await imageGallerySource.list({ category: String(req.query.category || 'home'), page: req.query.page, q: String(req.query.q || '') })
       : source === 'fulitu'
       ? await fulituSource.list({ category: String(req.query.category || 'latest'), page: req.query.page })
+      : MORE_PHOTO_IDS.has(source)
+      ? await morePhotoSource.list({ source, category: String(req.query.category || ''), page: req.query.page })
       : await misskonSource.list({
         sourceId: source,
         line: String(req.query.line || ''),
@@ -1829,6 +1843,8 @@ app.get('/api/photo-gallery/detail', async (req, res) => {
       ? await imageGallerySource.detail(String(req.query.url || ''))
       : source === 'fulitu'
       ? await fulituSource.detail(String(req.query.url || ''))
+      : MORE_PHOTO_IDS.has(source)
+      ? await morePhotoSource.detail(String(req.query.url || ''), source)
       : await misskonSource.detail(String(req.query.url || ''), String(req.query.line || ''));
     res.json(result);
   } catch (error) { res.status(502).json({ error: error.message || '圖集內容載入失敗' }); }

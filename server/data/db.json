@@ -1790,6 +1790,33 @@
           "content": "照片的好壞，從來不只是畫質的事。"
         }
       ]
+    },
+    {
+      "id": "essay-20261211",
+      "category": "essay",
+      "title": "窗台上的綠蘿",
+      "date": "2026-12-11",
+      "tags": [
+        "随笔",
+        "生活",
+        "植物"
+      ],
+      "summary": "它只是靜靜地長，就把房間變得不一样。",
+      "readMinutes": 2,
+      "blocks": [
+        {
+          "type": "p",
+          "content": "三年前從辦公室剪了一小段綠蘿帶回家，插在玻璃瓶裡。那時只是隨手為之，沒想過它會長成現在這個樣子。"
+        },
+        {
+          "type": "p",
+          "content": "藤蔓順著窗框爬了半圈，新葉子總是嫩得發亮。我澆水的時間並不規律，它也不計較，給點水就繼續長。"
+        },
+        {
+          "type": "p",
+          "content": "有時候覺得，照顧植物其實是植物在照顧我——它提醒我，活著不需要時刻高效，只要一直在。"
+        }
+      ]
     }
   ],
   "timeline": [
@@ -3998,6 +4025,30 @@
           "wordCount": "td:nth-of-type(4)@text",
           "kind": "td:nth-of-type(6)@text"
         }
+      },
+      {
+        "id": "feed-kaiyan",
+        "kind": "subscription",
+        "enabled": true,
+        "sourceName": "开眼·精选视频",
+        "sourceUrl": "http://baobab.kaiyanapp.com/api/v1/tag/videos?id=12&udid=x&vc=570&vn=6.0&size=1080X2255&deviceModel=JKM-AL00b",
+        "ruleArticles": "$.itemList",
+        "ruleTitle": "$.data.content.data.title",
+        "ruleLink": "$.data.content.data.webUrl.raw",
+        "ruleImage": "$.data.content.data.cover.feed",
+        "rulePubDate": "$.data.content.data.date"
+      },
+      {
+        "id": "feed-huaban",
+        "kind": "subscription",
+        "enabled": true,
+        "sourceName": "花瓣·热门美图",
+        "sourceUrl": "https://api.huaban.com/popular?limit=30",
+        "ruleArticles": "$.pins",
+        "ruleTitle": "$.board.title",
+        "ruleLink": "$.link",
+        "ruleImage": "$.file.url",
+        "rulePubDate": "$.created_at"
       }
     ],
     "companionHiddenStyles": [
@@ -4105,7 +4156,7 @@
             "visible": true
           },
           {
-            "to": "/novel/hub",
+            "to": "/novel",
             "label": "小說",
             "visible": true
           },
@@ -4117,6 +4168,11 @@
           {
             "to": "/video",
             "label": "視頻",
+            "visible": true
+          },
+          {
+            "to": "/resources",
+            "label": "資源站",
             "visible": true
           },
           {
@@ -4137,6 +4193,26 @@
           {
             "to": "/favorites",
             "label": "收藏",
+            "visible": true
+          },
+          {
+            "to": "/games",
+            "label": "遊戲",
+            "visible": true
+          },
+          {
+            "to": "/ai",
+            "label": "AI",
+            "visible": true
+          },
+          {
+            "to": "/toolbox",
+            "label": "工具箱",
+            "visible": true
+          },
+          {
+            "to": "/adult-sites",
+            "label": "娛樂外鏈",
             "visible": true
           }
         ],
@@ -4161,6 +4237,7 @@
               "type": "image"
             }
           ],
+          "backgroundBlur": 6,
           "heroBadge": "小说 · 漫画 · 视频 · 短剧 · 直播",
           "heroTitle": "随时随地\n开启你的娱乐时间",
           "heroSubtitle": "小说、漫画、视频、动漫、短剧、直播，一站式聚合。简洁大气，点开即看。",
@@ -4170,7 +4247,7 @@
               "title": "小说",
               "subtitle": "多源书城 · 书架 · 沉浸式阅读",
               "icon": "book",
-              "path": "/novel/hub",
+              "path": "/novel",
               "media": {
                 "url": "/api/uploads/wallpapers/hub-card-novel-forest.webp",
                 "type": "image"
@@ -4179,11 +4256,11 @@
               "links": [
                 {
                   "label": "多源书城",
-                  "to": "/novel/hub"
+                  "to": "/novel"
                 },
                 {
                   "label": "小说阅读室",
-                  "to": "/novel"
+                  "to": "/novel/classic"
                 },
                 {
                   "label": "我的书架",
@@ -4230,6 +4307,10 @@
                   "to": "/video"
                 },
                 {
+                  "label": "资源站",
+                  "to": "/resources"
+                },
+                {
                   "label": "网页解析",
                   "to": "/parse"
                 },
@@ -4241,8 +4322,8 @@
             },
             {
               "key": "drama",
-              "title": "短剧 · 直播",
-              "subtitle": "剧场 · 直播间",
+              "title": "短剧",
+              "subtitle": "剧场 · 正版平台入口",
               "icon": "zap",
               "path": "/shortdrama",
               "media": {
@@ -4262,7 +4343,21 @@
                 {
                   "label": "黄果剧场",
                   "to": "/huangguo-drama"
-                },
+                }
+              ]
+            },
+            {
+              "key": "live",
+              "title": "直播",
+              "subtitle": "直播间 · 赛事 · 游戏直播",
+              "icon": "play",
+              "path": "/live",
+              "media": {
+                "url": "/api/uploads/wallpapers/hub-bg-2-storm.webp",
+                "type": "image"
+              },
+              "visible": true,
+              "links": [
                 {
                   "label": "直播频道",
                   "to": "/live"
@@ -4275,11 +4370,11 @@
               "subtitle": "想看清单 · 一站式收藏中心",
               "icon": "star",
               "path": "/favorites",
-              "visible": true,
               "media": {
-                "url": "/uploads/wallpapers/home-carousel-1-snowlake.webp",
+                "url": "/api/uploads/wallpapers/home-carousel-1-snowlake.webp",
                 "type": "image"
               },
+              "visible": true,
               "links": [
                 {
                   "label": "全部收藏",
@@ -4306,6 +4401,74 @@
                 {
                   "label": "图片收藏馆",
                   "to": "/photo-gallery"
+                }
+              ]
+            },
+            {
+              "key": "games",
+              "title": "遊戲game",
+              "subtitle": "二次元遊戲 · 相簿式卡片 · 一鍵直達",
+              "icon": "gamepad",
+              "path": "/games",
+              "media": {
+                "url": "/api/uploads/wallpapers/hub-bg-2-storm.webp",
+                "type": "image"
+              },
+              "visible": true,
+              "links": [
+                {
+                  "label": "遊戲卡片牆",
+                  "to": "/games"
+                }
+              ]
+            },
+            {
+              "key": "ai",
+              "title": "AI 聊天 / 搜索",
+              "subtitle": "AI 助手 · 搜索 · 對接看板娘",
+              "icon": "sparkle",
+              "path": "/ai",
+              "visible": true,
+              "media": {
+                "url": "/api/uploads/wallpapers/hub-bg-1-canyon.webp",
+                "type": "image"
+              },
+              "links": [
+                {
+                  "label": "AI 工具卡片",
+                  "to": "/ai"
+                }
+              ]
+            },
+            {
+              "key": "toolbox",
+              "title": "工具箱 / 网址导航",
+              "subtitle": "新聞 · 閱讀 · 娛樂 · 實用網址",
+              "icon": "tool",
+              "path": "/hub-links?tab=toolbox",
+              "visible": true,
+              "media": {
+                "url": "/api/uploads/wallpapers/hub-bg-2-storm.webp",
+                "type": "image"
+              },
+              "links": [
+                {
+                  "label": "工具箱卡片",
+                  "to": "/hub-links?tab=toolbox"
+                }
+              ]
+            },
+            {
+              "key": "adult",
+              "title": "娛樂外鏈",
+              "subtitle": "精選站點 · 純跳轉官網連結",
+              "icon": "external",
+              "path": "/hub-links?tab=adult",
+              "visible": true,
+              "links": [
+                {
+                  "label": "娛樂外鏈",
+                  "to": "/hub-links?tab=adult"
                 }
               ]
             }

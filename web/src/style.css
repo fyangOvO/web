@@ -29,6 +29,8 @@ html {
   /* 移动端：禁止横屏/字号调整时浏览器自动放大文字，避免布局被撑破 */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* 禁止双击缩放：保留单指滚动与双指捏合（无障碍需要），只去掉双击放大/双击缩放 */
+  touch-action: manipulation;
 }
 
 body {
@@ -37,6 +39,48 @@ body {
   text-rendering: optimizeLegibility;
   /* 移动端：横向溢出兜底。任何子元素意外超宽时不产生整页左右晃动 */
   overflow-x: hidden;
+  /* 禁止整页橡皮筋回弹（iOS 顶层 overscroll），保留局部滚动容器自身手感 */
+  overscroll-behavior-y: none;
+  /* iOS 安全区：刘海屏左右留白，配合 index.html 的 viewport-fit=cover */
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* iPhone 灵动岛/刘海屏：顶栏因 env(safe-area-inset-top) 增高，
+   主内容同步下移相同距离，避免首屏标题被状态栏/灵动岛遮挡。
+   用 margin-top 叠加在页面已有的 pt-* 之上，无需逐页改动。 */
+@media (max-width: 640px) {
+  main.shell {
+    margin-top: env(safe-area-inset-top, 0px);
+  }
+}
+
+/* 移动端核心：表单控件字号 ≥16px，避免 iPhone Safari 聚焦输入框时自动放大整页。
+   仅对触摸设备生效，桌面端维持设计稿的紧凑字号。 */
+@media (hover: none) and (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* 移动端：媒体元素不撑破容器（图片/视频/画布按容器宽度自适应） */
+img,
+video,
+canvas {
+  max-width: 100%;
+}
+
+/* 用动态视口单位兜底：支持 dvh 的浏览器让全屏区块随地址栏收放实时贴合，
+   不支持的浏览器沿用后面的 vh 回退值。 */
+@supports (height: 100dvh) {
+  .min-h-screen {
+    min-height: 100dvh;
+  }
+  .h-screen {
+    height: 100dvh;
+  }
 }
 
 /* 主题跟随系统控件（滚动条、input date、原生按钮），深色下不再刺眼 */

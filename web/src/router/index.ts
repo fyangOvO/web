@@ -42,6 +42,13 @@ const allRoutes: RouteRecordRaw[] = [
     meta: { title: '视频研究所' },
   },
   {
+    // 资源站独立前台页：从影视页侧栏拆出，用 tab 切换各资源站目录
+    path: '/resources',
+    name: 'resources',
+    component: () => import('../views/ResourceSitesView.vue'),
+    meta: { title: '资源站导航' },
+  },
+  {
     path: '/video/watch/:id',
     name: 'video-watch',
     component: () => import('../views/VideoWatchView.vue'),
@@ -76,12 +83,6 @@ const allRoutes: RouteRecordRaw[] = [
     name: 'novel-classic',
     component: () => import('../views/NovelView.vue'),
     meta: { title: '小说阅读室' },
-  },
-  {
-    path: '/novel/hub',
-    name: 'novel-hub',
-    component: () => import('../views/NovelHubView.vue'),
-    meta: { title: '小说多源书城' },
   },
   {
     path: '/manga',
@@ -124,6 +125,36 @@ const allRoutes: RouteRecordRaw[] = [
     name: 'photo-gallery',
     component: () => import('../views/PhotoGalleryView.vue'),
     meta: { title: '图片研究所' },
+  },
+  {
+    path: '/games',
+    name: 'games',
+    component: () => import('../views/GameCardsView.vue'),
+    meta: { title: 'game時代' },
+  },
+  {
+    path: '/ai',
+    name: 'ai-tools',
+    component: () => import('../views/AiToolsView.vue'),
+    meta: { title: 'AI 聊天 / 搜索' },
+  },
+  {
+    path: '/toolbox',
+    name: 'toolbox',
+    component: () => import('../views/ToolboxView.vue'),
+    meta: { title: '工具箱 / 网址导航' },
+  },
+  {
+    path: '/adult-sites',
+    name: 'adult-sites',
+    component: () => import('../views/AdultSitesView.vue'),
+    meta: { title: '娛樂外鏈' },
+  },
+  {
+    path: '/hub-links',
+    name: 'hub-links',
+    component: () => import('../views/HubLinksView.vue'),
+    meta: { title: '娱乐天地 · 工具与外链' },
   },
   {
     path: '/novel/shelf',

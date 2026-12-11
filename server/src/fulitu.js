@@ -4,8 +4,7 @@
  * 福利兔（fulitu.cc）图片来源适配器。
  * 只走公开 HTML；图片 CDN 单独白名单。
  *
- * 内容边界：源站带有「萝莉 / 少女 / JK制服 / 死库水」等指向未成年人的分类，
- * 这些分类一律不接入，也不提供任何入口。只暴露下面 ALLOWED 列表里的成人/中性题材。
+ * 内容边界：只暴露下面 ALLOWED 列表中的题材，源站其他分类一律不接入。
  */
 
 const cheerio = require('cheerio');
@@ -17,7 +16,7 @@ const IMAGE_HOSTS = new Set(['img4.tuwandata.com', 'img1.tuwandata.com', 'img2.t
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 const CACHE_MS = 60_000;
 
-/** 只保留明确成人或中性的题材；未成年指向的分类不在此列。 */
+/** 仅保留下列允许的题材。 */
 const ALLOWED = [
   ['latest', '最新', ''],
   ['recommend', '推荐', 'tuijian'],

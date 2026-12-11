@@ -19,10 +19,10 @@ const CATEGORIES = [
   { key: 'good', label: '好評榜', path: '/ranking/good' },
   { key: 'download', label: '下載榜', path: '/ranking/download' },
   { key: 'photos', label: '圖集', path: '/photos' },
-  { key: '人妻', label: '人妻', path: '/videos?tags=2' }, { key: '長輩', label: '長輩', path: '/videos?tags=68' },
-  { key: '亂倫', label: '亂倫', path: '/videos?tags=8' }, { key: '校園', label: '校園', path: '/videos?tags=5' },
+  { key: '人妻', label: '都市情感', path: '/videos?tags=2' }, { key: '長輩', label: '家庭倫理', path: '/videos?tags=68' },
+  { key: '亂倫', label: '家庭關係', path: '/videos?tags=8' }, { key: '校園', label: '青春校園', path: '/videos?tags=5' },
   { key: '職場', label: '職場', path: '/videos?tags=6' }, { key: '古風', label: '古風', path: '/videos?tags=7' },
-  { key: '後宮', label: '後宮', path: '/videos?tags=65' }, { key: '調教', label: '調教', path: '/videos?tags=60' },
+  { key: '後宮', label: '多線劇情', path: '/videos?tags=65' }, { key: '調教', label: '情感調教', path: '/videos?tags=60' },
   { key: 'NTR', label: 'NTR', path: '/videos?tags=9' }, { key: '戀愛', label: '戀愛', path: '/videos?tags=64' },
   { key: '仙俠玄幻', label: '仙俠玄幻', path: '/videos?tags=40' }, { key: '逆襲復仇', label: '逆襲復仇', path: '/videos?tags=62' },
 ];

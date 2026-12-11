@@ -154,7 +154,7 @@ function isActive(to: string) {
 
   <header
     v-if="!navbarHidden || navRevealed"
-    class="fixed inset-x-0 top-0 z-50 transition-all duration-500"
+    class="app-navbar fixed inset-x-0 top-0 z-50 transition-all duration-500"
     :class="[
       visible || open || navRevealed
         ? 'translate-y-0 opacity-100'
@@ -300,6 +300,11 @@ function isActive(to: string) {
 </template>
 
 <style scoped>
+/* iPhone 灵动岛/刘海屏：fixed 顶栏避开状态栏安全区。
+   viewport-fit=cover 后 env(safe-area-inset-top) 才有值，普通机型为 0 不受影响。 */
+.app-navbar {
+  padding-top: env(safe-area-inset-top, 0px);
+}
 .fade-enter-active,
 .fade-leave-active {
   transition:

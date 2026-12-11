@@ -468,6 +468,8 @@ export interface HubHomeConfig {
   background?: ThemeMedia;
   /** 多张背景轮播（图片 / GIF / 视频混合），按顺序自动切换 */
   backgrounds?: ThemeMedia[];
+  /** 背景模糊度（px，0-24），0 为不模糊；仅作用于首页背景媒体 */
+  backgroundBlur?: number;
   heroBadge?: string;
   heroTitle?: string;
   heroSubtitle?: string;

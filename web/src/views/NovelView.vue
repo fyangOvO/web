@@ -302,7 +302,7 @@ onMounted(async () => {
       </form>
 
       <div class="mt-4 flex flex-wrap justify-center gap-2">
-        <RouterLink to="/novel/hub" class="btn-primary inline-flex items-center gap-2">
+        <RouterLink to="/novel" class="btn-primary inline-flex items-center gap-2">
           <AppIcon name="layers" class="size-4" />
           多源书城（换源 / 排行 / 分类）
         </RouterLink>

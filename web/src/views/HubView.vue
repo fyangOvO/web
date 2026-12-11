@@ -19,6 +19,16 @@ const backgrounds = computed<ThemeMedia[]>(() => {
 });
 const hasBackground = computed(() => backgrounds.value.length > 0);
 
+/** 背景模糊度（纯展示样式）：配置 0-24px，配合 scale 抵消模糊导致的边缘透底 */
+const bgBlur = computed(() => {
+  const v = hubHome.value.backgroundBlur;
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(24, v)) : 0;
+});
+const bgMediaStyle = computed(() => ({
+  filter: bgBlur.value ? `blur(${bgBlur.value}px)` : '',
+  transform: bgBlur.value ? `scale(${(1 + bgBlur.value / 100).toFixed(3)})` : '',
+}));
+
 /** 当前轮播到的背景索引（纯展示状态，不影响导航/资源逻辑） */
 const activeBg = ref(0);
 let bgTimer: ReturnType<typeof setInterval> | undefined;
@@ -68,6 +78,7 @@ function go(path: string) { void router.push(path); }
           v-if="isVideo(bg)"
           class="hub-media-bg"
           :class="{ 'is-active': i === activeBg }"
+          :style="bgMediaStyle"
           :src="bg.url"
           autoplay muted loop playsinline preload="metadata"
           aria-hidden="true"
@@ -76,6 +87,7 @@ function go(path: string) { void router.push(path); }
           v-else
           class="hub-media-bg"
           :class="{ 'is-active': i === activeBg }"
+          :style="bgMediaStyle"
           :src="bg.url"
           alt="" aria-hidden="true"
         />

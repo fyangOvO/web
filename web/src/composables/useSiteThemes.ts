@@ -14,8 +14,8 @@ import { useSettings } from './useSettings';
 
 /** 娱乐类路径前缀：进入这些页面自动切到 hub 外壳 */
 const HUB_PATH_PREFIXES = [
-  '/hub', '/favorites', '/novel', '/manga', '/video', '/parse', '/anime',
-  '/shortdrama', '/orange-drama', '/huangguo-drama', '/live',
+  '/hub', '/favorites', '/novel', '/manga', '/video', '/resources', '/parse', '/anime',
+  '/shortdrama', '/orange-drama', '/huangguo-drama', '/live', '/games', '/hub-links',
 ];
 
 const { themeConfig } = useSettings();

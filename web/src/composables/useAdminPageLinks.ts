@@ -9,10 +9,11 @@ export const ADMIN_PAGE_CATALOG: Omit<AdminPageLink, 'enabled'>[] = [
   { key: 'fx', label: '炫酷首页', icon: 'sparkle', path: '/fx' },
   { key: 'hub', label: '娱乐中心', icon: 'sparkle', path: '/hub' },
   { key: 'video', label: '视频研究所', icon: 'play', path: '/video' },
+  { key: 'resources', label: '资源站导航', icon: 'database', path: '/resources' },
+  { key: 'hub-links', label: '娱乐天地 · 工具与外链', icon: 'grid', path: '/hub-links' },
   { key: 'webparse', label: '网页解析', icon: 'compass', path: '/parse' },
   { key: 'live', label: '直播频道', icon: 'zap', path: '/live' },
   { key: 'live-watch', label: '直播间', icon: 'zap', path: '/live/watch/:id' },
-  { key: 'novel-hub', label: '小说多源书城', icon: 'book', path: '/novel/hub' },
   { key: 'video-watch', label: '正在播放', icon: 'play', path: '/video/watch/:id' },
   { key: 'novel', label: '小说阅读室', icon: 'book', path: '/novel' },
   { key: 'manga', label: '漫画阅读室', icon: 'book', path: '/manga' },
@@ -48,7 +49,7 @@ export const ADMIN_PAGE_CATALOG: Omit<AdminPageLink, 'enabled'>[] = [
 export const ADMIN_LINK_ICONS = [
   'home', 'sparkle', 'play', 'user', 'layers', 'book', 'pen', 'camera',
   'image', 'compass', 'message', 'mail', 'star', 'calendar', 'globe', 'link',
-  'music', 'rocket', 'heart', 'code', 'grid', 'zap', 'box', 'type',
+  'music', 'rocket', 'heart', 'code', 'grid', 'zap', 'box', 'type', 'database',
 ];
 
 /**

@@ -10,14 +10,6 @@ import AppIcon from '../components/ui/AppIcon.vue';
 import GeneratedCover from '../components/GeneratedCover.vue';
 import OneMovieSection from '../components/video/OneMovieSection.vue';
 import CinemaSection from '../components/video/CinemaSection.vue';
-import ResourceCatalogPanel from '../components/video/ResourceCatalogPanel.vue';
-import {
-  getCatalogProviders,
-  getCatalogSources,
-  type CatalogProvider,
-  type CatalogResource,
-  type CatalogSource,
-} from '../api/videoCatalog';
 import {
   getVideoCategories,
   getVideoRanking,
@@ -93,12 +85,11 @@ function loadWanted() {
 const route = useRoute();
 const router = useRouter();
 
-/** 左侧频道分组：发现 / 播放器 / 站外平台 / 资源站（站外平台与资源站拆开，各成一组） */
+/** 左侧频道分组：资源站已独立成 /resources 页面，这里只保留影视频道 */
 const GROUPS: { key: string; label: string }[] = [
   { key: 'discover', label: '发现' },
   { key: 'play', label: '播放' },
   { key: 'outside', label: '站外' },
-  { key: 'resource', label: '资源站' },
 ];
 
 /** 桌面端频道栏默认收窄为图标条，给右侧内容让出宽度；点顶部按钮可展开 */
@@ -123,30 +114,6 @@ const linkError = ref('');
 
 function platformsIn(group: string): VideoPlatform[] {
   return VIDEO_PLATFORMS.filter((p) => p.group === group);
-}
-
-/** 站外分组里的资源站：2 个樱花站 + 19 个聚合资源站，与平台入口互斥选中 */
-const catalogSources = ref<CatalogSource[]>([]);
-const catalogProviders = ref<CatalogProvider[]>([]);
-const activeResourceKey = ref('');
-const resourceEntries = computed<CatalogResource[]>(() => [
-  ...catalogSources.value.map((s) => ({
-    key: `sakura:${s.id}`, type: 'sakura' as const, id: s.id, label: s.label, home: s.home, categories: s.categories,
-  })),
-  ...catalogProviders.value.map((p) => ({
-    key: `aggregate:${p.id}`, type: 'aggregate' as const, id: p.id, label: p.label, home: p.home, categories: [],
-  })),
-]);
-const activeResource = computed(() => resourceEntries.value.find((r) => r.key === activeResourceKey.value) ?? null);
-
-function resourceIcon(type: CatalogResource['type']): string {
-  return type === 'sakura' ? 'spark' : 'database';
-}
-function resourceTone(type: CatalogResource['type']): string {
-  return type === 'sakura' ? 'from-pink-500 to-rose-600' : 'from-emerald-500 to-teal-600';
-}
-function resourceTagline(type: CatalogResource['type']): string {
-  return type === 'sakura' ? '樱花动漫目录 · 本站观看' : '资源站目录 · 本站观看';
 }
 
 /** 影视资料频道：只展示公开元数据，不加载任何片源 */
@@ -287,43 +254,17 @@ function applyPlatform(key: VideoPlatformKey) {
   if (key === 'tvmaze' && !shows.value.length && !showsLoading.value) loadShows();
 }
 
-/** 选中资源站时清空平台选中态；再点一次同一项可回到频道列表 */
-function selectResource(resource: CatalogResource) {
-  const next = activeResourceKey.value === resource.key ? '' : resource.key;
-  activeResourceKey.value = next;
-  try { sessionStorage.setItem('video:resource', next); } catch { /* 隐私模式忽略 */ }
-  if (next) {
-    activePlatform.value = DEFAULT_PLATFORM;
-    linkInput.value = '';
-    linkError.value = '';
-  } else {
-    // 取消资源站时回到地址栏指向的频道，避免 URL 与内容不一致
-    const fromQuery = String(route.query.c || '') as VideoPlatformKey;
-    if (VIDEO_PLATFORMS.some((p) => p.key === fromQuery)) applyPlatform(fromQuery);
-  }
-}
-
 function switchPlatform(key: VideoPlatformKey) {
-  const leavingResource = Boolean(activeResourceKey.value);
-  if (key !== activePlatform.value || leavingResource) {
-    applyPlatform(key);
-    if (leavingResource) {
-      activeResourceKey.value = '';
-      try { sessionStorage.setItem('video:resource', ''); } catch { /* 隐私模式忽略 */ }
-    }
-  }
+  if (key !== activePlatform.value) applyPlatform(key);
   if (route.query.c !== key) router.replace({ query: { ...route.query, c: key } });
 }
 
-// 浏览器前进/后退时跟着地址栏走；地址栏带 c 时以频道为准，退出资源站
+// 浏览器前进/后退时跟着地址栏走
 watch(
   () => route.query.c,
   (v) => {
     const key = String(v || '') as VideoPlatformKey;
-    if (key && VIDEO_PLATFORMS.some((p) => p.key === key) && (key !== activePlatform.value || activeResourceKey.value)) {
-      activeResourceKey.value = '';
-      applyPlatform(key);
-    }
+    if (key && VIDEO_PLATFORMS.some((p) => p.key === key) && key !== activePlatform.value) applyPlatform(key);
   },
 );
 
@@ -476,22 +417,15 @@ onMounted(async () => {
   } catch {
     ranking.value = [];
   }
-  // 资源站列表与 sessionStorage 恢复：地址栏带 c 时以频道为准
+  // 旧版资源站选择已迁到独立页：把历史选择带过去，不再在本页加载资源列表
   try {
-    const [sourceList, providerList] = await Promise.all([getCatalogSources(), getCatalogProviders()]);
-    catalogSources.value = sourceList;
-    catalogProviders.value = providerList;
-    if (!hasQueryChannel) {
-      const savedResource = sessionStorage.getItem('video:resource') || '';
-      if (savedResource && resourceEntries.value.some((r) => r.key === savedResource)) {
-        activeResourceKey.value = savedResource;
-        activePlatform.value = DEFAULT_PLATFORM;
-      }
+    const savedResource = sessionStorage.getItem('video:resource') || '';
+    if (!hasQueryChannel && savedResource) {
+      sessionStorage.removeItem('video:resource');
+      void router.replace({ path: '/resources', query: { r: savedResource } });
+      return;
     }
-  } catch {
-    catalogSources.value = [];
-    catalogProviders.value = [];
-  }
+  } catch { /* 隐私模式忽略 */ }
   await load();
 });
 
@@ -509,10 +443,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
       <p class="mt-3 max-w-2xl text-sm leading-7 text-slate-600 dark:text-slate-400">
         开放视频、院线电影、影视资料、影评、官方播放器与片源直连，同一个页面里从左栏切换，弹幕与评论都留在本站。
       </p>
-      <RouterLink to="/shortdrama" class="mt-4 inline-flex items-center gap-2 rounded-full ui-bg-accent-soft ui-text-accent px-3.5 py-1.5 text-xs font-medium transition-transform hover:-translate-y-0.5">
-        <AppIcon name="zap" class="size-3.5" />
-        找短剧？去短剧剧场 →
-      </RouterLink>
+      <div class="mt-4 flex flex-wrap items-center gap-2">
+        <RouterLink to="/resources" class="inline-flex items-center gap-2 rounded-full ui-bg-accent-soft ui-text-accent px-3.5 py-1.5 text-xs font-medium transition-transform hover:-translate-y-0.5">
+          <AppIcon name="database" class="size-3.5" />
+          资源站已独立成页 →
+        </RouterLink>
+        <RouterLink to="/shortdrama" class="inline-flex items-center gap-2 rounded-full bg-white/70 px-3.5 py-1.5 text-xs font-medium text-slate-500 ring-1 ring-slate-200 transition-transform hover:-translate-y-0.5 dark:bg-slate-800/70 dark:text-slate-400 dark:ring-slate-700">
+          <AppIcon name="zap" class="size-3.5" />
+          找短剧？去短剧剧场 →
+        </RouterLink>
+      </div>
     </header>
 
     <div
@@ -529,7 +469,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
               :key="p.key"
               type="button"
               class="flex shrink-0 items-center gap-2 rounded-2xl px-3 py-2 text-xs font-medium transition-all"
-              :class="!activeResourceKey && activePlatform === p.key
+              :class="activePlatform === p.key
                 ? 'bg-gradient-to-br text-white shadow-md ' + p.tone
                 : 'bg-white/80 text-slate-600 ring-1 ring-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:ring-slate-700'"
               @click="switchPlatform(p.key)"
@@ -537,20 +477,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
               <AppIcon :name="p.icon" class="size-4 shrink-0" />
               {{ p.label }}
             </button>
-            <span class="shrink-0 self-center px-1 text-[10px] uppercase tracking-widest text-slate-400">资源站</span>
-            <button
-              v-for="r in resourceEntries"
-              :key="r.key"
-              type="button"
-              class="flex shrink-0 items-center gap-2 rounded-2xl px-3 py-2 text-xs font-medium transition-all"
-              :class="activeResourceKey === r.key
-                ? 'bg-gradient-to-br text-white shadow-md ' + resourceTone(r.type)
-                : 'bg-white/80 text-slate-600 ring-1 ring-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:ring-slate-700'"
-              @click="selectResource(r)"
+            <RouterLink
+              to="/resources"
+              class="flex shrink-0 items-center gap-2 rounded-2xl ui-bg-accent-soft ui-text-accent px-3 py-2 text-xs font-medium transition-all"
             >
-              <AppIcon :name="resourceIcon(r.type)" class="size-4 shrink-0" />
-              {{ r.label }}
-            </button>
+              <AppIcon name="database" class="size-4 shrink-0" />
+              资源站 →
+            </RouterLink>
           </div>
         </div>
 
@@ -590,7 +523,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 class="group relative flex w-full items-center rounded-2xl py-2.5 text-left transition-all duration-200"
                 :class="[
                   sidebarCollapsed ? 'justify-center px-2' : 'gap-3 pl-3 pr-2.5',
-                  !activeResourceKey && activePlatform === p.key
+                  activePlatform === p.key
                     ? 'bg-gradient-to-r from-[rgb(var(--accent-1-rgb))]/12 to-transparent'
                     : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60',
                 ]"
@@ -598,11 +531,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
               >
                 <span
                   class="absolute left-0 top-1/2 h-7 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-[rgb(var(--accent-1-rgb))] to-[rgb(var(--accent-2-rgb))] transition-opacity"
-                  :class="!activeResourceKey && activePlatform === p.key ? 'opacity-100' : 'opacity-0'"
+                  :class="activePlatform === p.key ? 'opacity-100' : 'opacity-0'"
                 />
                 <span
                   class="grid size-9 shrink-0 place-items-center rounded-xl transition-all"
-                  :class="!activeResourceKey && activePlatform === p.key
+                  :class="activePlatform === p.key
                     ? 'bg-gradient-to-br text-white shadow-sm ' + p.tone
                     : 'bg-slate-100 text-slate-500 group-hover:bg-white group-hover:text-[rgb(var(--accent-1-rgb))] group-hover:shadow-sm dark:bg-slate-800 dark:text-slate-400'"
                 >
@@ -611,53 +544,30 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 <span v-if="!sidebarCollapsed" class="min-w-0 flex-1">
                   <span
                     class="block truncate text-[13px] font-medium leading-tight"
-                    :class="!activeResourceKey && activePlatform === p.key
+                    :class="activePlatform === p.key
                       ? 'text-[rgb(var(--accent-1-rgb))]'
                       : 'text-slate-700 dark:text-slate-200'"
                   >{{ p.label }}</span>
                   <span class="mt-0.5 block truncate text-[10.5px] leading-tight text-slate-400">{{ p.tagline }}</span>
                 </span>
               </button>
-              <template v-if="g.key === 'resource'">
-                <div class="max-h-72 space-y-1 overflow-y-auto pr-1">
-                  <button
-                    v-for="r in resourceEntries"
-                    :key="r.key"
-                    type="button"
-                    :title="r.label"
-                    class="group relative flex w-full items-center rounded-2xl py-2 text-left transition-all duration-200"
-                    :class="[
-                      sidebarCollapsed ? 'justify-center px-2' : 'gap-3 pl-3 pr-2.5',
-                      activeResourceKey === r.key
-                        ? 'bg-gradient-to-r from-[rgb(var(--accent-1-rgb))]/12 to-transparent'
-                        : 'hover:bg-slate-100/80 dark:hover:bg-slate-800/60',
-                    ]"
-                    @click="selectResource(r); activeGroup = g.key"
-                  >
-                    <span
-                      class="absolute left-0 top-1/2 h-7 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-[rgb(var(--accent-1-rgb))] to-[rgb(var(--accent-2-rgb))] transition-opacity"
-                      :class="activeResourceKey === r.key ? 'opacity-100' : 'opacity-0'"
-                    />
-                    <span
-                      class="grid size-9 shrink-0 place-items-center rounded-xl transition-all"
-                      :class="activeResourceKey === r.key
-                        ? 'bg-gradient-to-br text-white shadow-sm ' + resourceTone(r.type)
-                        : 'bg-slate-100 text-slate-500 group-hover:bg-white group-hover:text-[rgb(var(--accent-1-rgb))] group-hover:shadow-sm dark:bg-slate-800 dark:text-slate-400'"
-                    >
-                      <AppIcon :name="resourceIcon(r.type)" class="size-4" />
-                    </span>
-                    <span v-if="!sidebarCollapsed" class="min-w-0 flex-1">
-                      <span
-                        class="block truncate text-[13px] font-medium leading-tight"
-                        :class="activeResourceKey === r.key
-                          ? 'text-[rgb(var(--accent-1-rgb))]'
-                          : 'text-slate-700 dark:text-slate-200'"
-                      >{{ r.label }}</span>
-                      <span class="mt-0.5 block truncate text-[10.5px] leading-tight text-slate-400">{{ resourceTagline(r.type) }}</span>
-                    </span>
-                  </button>
-                </div>
-              </template>
+              <!-- 资源站已独立成前台页，侧栏只留一个跳转入口 -->
+              <RouterLink
+                v-if="g.key === 'outside'"
+                to="/resources"
+                :title="sidebarCollapsed ? '资源站' : ''"
+                class="group relative flex w-full items-center rounded-2xl py-2.5 text-left transition-all duration-200"
+                :class="sidebarCollapsed ? 'justify-center px-2' : 'gap-3 pl-3 pr-2.5'"
+                @click="activeGroup = g.key"
+              >
+                <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-500 transition-all group-hover:bg-white group-hover:text-[rgb(var(--accent-1-rgb))] group-hover:shadow-sm dark:bg-slate-800 dark:text-slate-400">
+                  <AppIcon name="database" class="size-4" />
+                </span>
+                <span v-if="!sidebarCollapsed" class="min-w-0 flex-1">
+                  <span class="block truncate text-[13px] font-medium leading-tight text-slate-700 dark:text-slate-200">资源站</span>
+                  <span class="mt-0.5 block truncate text-[10.5px] leading-tight text-slate-400">独立页面 · tab 切换</span>
+                </span>
+              </RouterLink>
             </div>
           </div>
         </nav>
@@ -667,17 +577,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <AppIcon name="circle-dot" class="size-3.5" />
             当前频道
           </span>
-          <p class="mt-1.5">{{ activeResource ? '资源站目录：点击卡片在本站弹窗内嵌观看来源详情页，不解析片源。' : platform.hint }}</p>
+          <p class="mt-1.5">{{ platform.hint }}</p>
           <p class="mt-2 text-[10px] text-slate-400">Alt + 1~9 可快速切换</p>
         </div>
       </aside>
 
       <!-- 右栏频道内容 -->
       <main class="min-w-0">
-        <div
-          v-if="!activeResource"
-          class="flex items-start justify-between gap-3 border-b border-slate-200/70 pb-4 dark:border-slate-700/60"
-        >
+        <div class="flex items-start justify-between gap-3 border-b border-slate-200/70 pb-4 dark:border-slate-700/60">
           <div class="min-w-0">
             <p class="text-[10px] font-semibold uppercase tracking-[0.28em] text-slate-400">{{ platform.short }}</p>
             <h2 class="mt-1.5 text-xl font-bold text-slate-900 dark:text-white md:text-2xl">{{ platform.label }}</h2>
@@ -695,11 +602,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
           </a>
         </div>
 
-        <!-- 选中资源站：只显示该源的目录；否则显示频道内容 -->
-        <ResourceCatalogPanel v-if="activeResource" :resource="activeResource" />
-
         <!-- 开放视频：搜索 + 分类 + 列表 + 排行 -->
-        <template v-if="!activeResource && platform.key === 'peertube'">
+        <template v-if="platform.key === 'peertube'">
           <form class="mt-5 flex gap-2" @submit.prevent="doSearch">
             <input
               v-model="keywordInput"
@@ -865,10 +769,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
         </template>
 
         <!-- 院线电影：热映 / 待映 / 搜索 -->
-        <CinemaSection v-else-if="!activeResource && platform.key === 'maoyan'" class="mt-6" />
+        <CinemaSection v-else-if="platform.key === 'maoyan'" class="mt-6" />
 
         <!-- 影视资料：TVMaze 公开元数据 -->
-        <template v-else-if="!activeResource && platform.key === 'tvmaze'">
+        <template v-else-if="platform.key === 'tvmaze'">
           <form class="mt-5 flex gap-2" @submit.prevent="doShowSearch">
             <input
               v-model="showQueryInput"
@@ -991,10 +895,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
         </template>
 
         <!-- 一个影视：影评图文 -->
-        <OneMovieSection v-else-if="!activeResource && platform.key === 'one'" class="mt-6" hide-header />
+        <OneMovieSection v-else-if="platform.key === 'one'" class="mt-6" hide-header />
 
         <!-- 播放器 / 站外平台：官方入口 + 链接解析 + 本站弹幕评论房间 -->
-        <section v-else-if="!activeResource" class="mt-6">
+        <section v-else class="mt-6">
           <div class="glass rounded-2xl p-6 md:p-8">
             <div class="flex items-center gap-3">
               <span
