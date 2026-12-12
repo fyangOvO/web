@@ -1,5 +1,45 @@
 === steps ===
-{}
+{
+  "checkout": {
+    "outputs": {
+      "commit": "f72473ea130747ecc2387b87d9ffd961431e957c",
+      "ref": "refs/heads/main"
+    },
+    "outcome": "success",
+    "conclusion": "success"
+  },
+  "node": {
+    "outputs": {
+      "node-version": "v20.20.2"
+    },
+    "outcome": "success",
+    "conclusion": "success"
+  },
+  "java": {
+    "outputs": {
+      "distribution": "Temurin-Hotspot",
+      "path": "/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64",
+      "version": "17.0.21+2"
+    },
+    "outcome": "success",
+    "conclusion": "success"
+  },
+  "android": {
+    "outputs": {},
+    "outcome": "failure",
+    "conclusion": "failure"
+  },
+  "platform": {
+    "outputs": {},
+    "outcome": "skipped",
+    "conclusion": "skipped"
+  },
+  "build": {
+    "outputs": {},
+    "outcome": "skipped",
+    "conclusion": "skipped"
+  }
+}
 === build log ===
 (no build log)
 === apk output ===
