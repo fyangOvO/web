@@ -51,21 +51,10 @@ jobs:
             echo "=== cap add android ==="
             npx cap add android
             echo "=== patch for Android TV ==="
-            python3 - <<'PY'
-            from pathlib import Path
-            m = Path('android/app/src/main/AndroidManifest.xml')
-            s = m.read_text()
-            s = s.replace(
-              '<category android:name="android.intent.category.LAUNCHER" />',
-              '<category android:name="android.intent.category.LAUNCHER" />\n                <category android:name="android.intent.category.LEANBACK" />'
-            )
-            s = s.replace('<manifest xmlns:android=', '<manifest android:installLocation="auto" xmlns:android=')
-            m.write_text(s)
-            g = Path('android/variables.gradle')
-            t = g.read_text().replace('targetSdkVersion = 34', 'targetSdkVersion = 28')
-            g.write_text(t)
-            print('TV manifest patched:', 'LEANBACK' in s, 'targetSdk 28:', 'targetSdkVersion = 28' in t)
-            PY
+            sed -i '/android.intent.category.LAUNCHER/a\                <category android:name="android.intent.category.LEANBACK" />' android/app/src/main/AndroidManifest.xml
+            sed -i 's/targetSdkVersion = 34/targetSdkVersion = 28/' android/variables.gradle
+            grep -c LEANBACK android/app/src/main/AndroidManifest.xml
+            grep targetSdkVersion android/variables.gradle
             echo "=== cap sync android ==="
             npx cap sync android
             echo "=== gradle assembleDebug ==="
