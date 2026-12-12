@@ -17,26 +17,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
+        id: checkout
         uses: actions/checkout@v4
 
       - name: Setup Node
+        id: node
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
       - name: Setup Java 17
+        id: java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Setup Android SDK
+        id: android
         uses: android-actions/setup-android@v3
 
       - name: Install Android platform
+        id: platform
         run: sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
 
       - name: Build WebView APK
+        id: build
         run: |
           set -euo pipefail
           {
@@ -54,6 +60,7 @@ jobs:
         working-directory: android-app
 
       - name: Save build result
+        id: save
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
