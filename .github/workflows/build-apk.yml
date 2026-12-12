@@ -35,7 +35,7 @@ jobs:
 
       - name: Setup Android SDK
         id: android
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4.0.2
 
       - name: Install Android platform
         id: platform
