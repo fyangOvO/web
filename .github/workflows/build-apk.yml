@@ -60,6 +60,8 @@ jobs:
         run: |
           mkdir -p apk
           {
+            echo "=== steps ==="
+            echo '${{ toJSON(steps) }}'
             echo "=== build log ==="
             cat android-app/build.log 2>/dev/null || echo "(no build log)"
             echo "=== apk output ==="
