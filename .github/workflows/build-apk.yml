@@ -67,5 +67,5 @@ jobs:
             echo "No build result change"
           else
             git commit -m "chore(apk): save APK build result [skip ci]"
-            git push
+            git push origin HEAD:main
           fi
