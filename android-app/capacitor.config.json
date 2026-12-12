@@ -1,0 +1,12 @@
+{
+  "appId": "com.liuxu.projector",
+  "appName": "柳絮娱乐中心",
+  "webDir": "www",
+  "server": {
+    "url": "https://wbapp-u16cs5qo28djmun1h5omg7.apps.workbuddy.host/?sharecode=XLX4U3TRDC",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
