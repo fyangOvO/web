@@ -55,14 +55,15 @@ type Tab =
   | 'music'
   | 'background'
   | 'fx-templates'
-  | 'companion';
+  | 'companion'
+  | 'visitor';
 
 /**
  * 后台主题大类（导航顶层分类）。
  * 预留扩展：将来新增主题时，在 DOMAINS 追加一项、并给对应功能分组标注 domain 即可。
  * common（通用配置）约定固定在最后，不参与顺序调整。
  */
-export type AdminDomain = 'personal' | 'hub' | 'common';
+export type AdminDomain = 'personal' | 'hub' | 'analytics' | 'common';
 
 export interface DomainDef {
   key: AdminDomain;
@@ -73,6 +74,7 @@ export interface DomainDef {
 export const DOMAINS: DomainDef[] = [
   { key: 'personal', label: 'admin.domain.personal', icon: 'user' },
   { key: 'hub', label: 'admin.domain.hub', icon: 'sparkle' },
+  { key: 'analytics', label: 'admin.domain.analytics', icon: 'chart' },
   { key: 'common', label: 'admin.domain.common', icon: 'settings' }, // 固定最后
 ];
 
@@ -155,6 +157,17 @@ const TAB_GROUPS: TabGroup[] = [
       { key: 'sources', label: 'admin.tab.sources', icon: 'link', desc: 'admin.tab.sources' },
     ],
   },
+  /* ---------- 视图中心（数据统计，固定倒数第二） ---------- */
+  {
+    key: 'analytics',
+    domain: 'analytics',
+    label: 'admin.group.analytics',
+    icon: 'chart',
+    desc: 'admin.group.analytics',
+    items: [
+      { key: 'visitor', label: 'admin.tab.visitor', icon: 'chart', desc: 'admin.tab.visitor' },
+    ],
+  },
   /* ---------- 通用配置（固定最后） ---------- */
   {
     key: 'common-visual',
@@ -192,6 +205,7 @@ const expandedGroups = ref<Record<string, boolean>>({
   interact: false,
   site: false,
   hub: false,
+  analytics: false,
   'common-visual': false,
   'common-site': false,
   'pages-personal': false,

@@ -5,6 +5,7 @@ import { useTheme } from './composables/useTheme';
 import { useI18n } from './composables/useI18n';
 import { installFetchLoading } from './composables/useGlobalLoading';
 import { reveal } from './directives/reveal';
+import { installVisitorTracking } from './composables/useVisitorTracking';
 import './style.css';
 
 // 挂载前先应用主题，避免首屏闪烁
@@ -18,3 +19,6 @@ const app = createApp(App);
 // 全局注册后所有模板（含后台 Options API 组件）都可直接用 $t(...)。
 app.config.globalProperties.$t = useI18n().$t;
 app.use(router).directive('reveal', reveal).mount('#app');
+
+// 全站访客行为采集（路由浏览 / 内容观看 / 点击），不侵入任何业务页面
+installVisitorTracking(router);

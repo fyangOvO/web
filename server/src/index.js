@@ -43,6 +43,7 @@ const calendarSource = require('./calendar');
 const historySource = require('./history');
 const essaySource = require('./essays');
 const { parsePlanDocument } = require('./planParser');
+const visitorStats = require('./visitorStats');
 
 const app = express();
 /* ---------------- CORS：同源自动放行 + Origin 白名单 ---------------- */
@@ -160,6 +161,24 @@ app.use('/api', (_req, res, next) => {
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, time: new Date().toISOString() });
 });
+
+/* ---------------- 访客统计：公开上报（限流 + 内存聚合 + 节流写盘） ---------------- */
+// 前台全局埋点调用；不做鉴权，靠行为间隔限流。IP 默认脱敏，仅后台可看完整。
+app.post('/api/visitor/track', (req, res) => {
+  try {
+    const result = visitorStats.track(req, res);
+    if (!result.recorded) return res.json({ ok: false, reason: result.reason });
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: e && e.message });
+  }
+});
+
+// 进程退出前把内存中的统计刷盘，避免丢最后一段数据
+const flushVisitorStats = () => visitorStats.shutdown();
+process.once('SIGTERM', flushVisitorStats);
+process.once('SIGINT', flushVisitorStats);
+process.once('beforeExit', flushVisitorStats);
 
 /* ---------------- 拾句：今日诗词 / 一言（外部免费接口 + 缓存代理） ---------------- */
 const HITOKOTO_TYPES = new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l']);
@@ -1058,6 +1077,22 @@ app.use('/api/admin', (req, res, next) => {
   // req.path 在挂载点内已剥离前缀：/api/admin/login → '/login'
   if (req.method === 'POST' && req.path === '/login') return next();
   return requireAdmin(req, res, next);
+});
+
+/* ---------------- 后台：访客统计查询 / 清空（已受 admin 鉴权保护） ---------------- */
+app.get('/api/admin/visitor/stats', (req, res) => {
+  try {
+    const full = String(req.query.full || '') === '1';
+    const days = Number(req.query.days) || 30;
+    const limit = Number(req.query.limit) || 100;
+    res.json(visitorStats.snapshot({ days, full, limit }));
+  } catch (e) {
+    res.status(500).json({ error: e && e.message });
+  }
+});
+app.post('/api/admin/visitor/reset', (_req, res) => {
+  try { res.json(visitorStats.reset()); }
+  catch (e) { res.status(500).json({ error: e && e.message }); }
 });
 
 // Read a public raw JSON source file server-side to avoid browser CORS failures.

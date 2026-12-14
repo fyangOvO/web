@@ -304,6 +304,7 @@ const allRoutes: RouteRecordRaw[] = [
       { path: 'themes', name: 'admin-themes', component: () => import('../views/admin/AdminThemesPage.vue') },
       { path: 'hub-config', name: 'admin-hub-config', component: () => import('../views/admin/AdminHubConfigPage.vue') },
       { path: 'sources', name: 'admin-sources', component: () => import('../views/admin/AdminSourcesPage.vue') },
+      { path: 'visitor', name: 'admin-visitor', component: () => import('../views/admin/AdminVisitorStatsPage.vue') },
       { path: 'profile', name: 'admin-profile', component: () => import('../views/admin/AdminProfilePage.vue') },
       // 旧「站点设置」入口兼容，跳到拆分后的第一页
       { path: 'settings', redirect: '/admin/click-fx' },

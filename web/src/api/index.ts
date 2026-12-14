@@ -920,6 +920,67 @@ export async function deleteCalendarEvent(id: string): Promise<{ ok: boolean }> 
   return (await api.delete(`/calendar/events/${id}`)).data;
 }
 
+/* ---------------- 访客统计（视图中心） ---------------- */
+export interface VisitorDay {
+  day: string;
+  views: number;
+  clicks: number;
+  watches: number;
+  visitors: number;
+}
+export interface VisitorIpRow {
+  ip: string;
+  location: string;
+  isp: string;
+  browser: string;
+  os: string;
+  device: string;
+  sourceType: string;
+  sourceName: string;
+  views: number;
+  clicks: number;
+  watches: number;
+  last: number;
+}
+export interface VisitorLogRow {
+  t: number;
+  ip: string;
+  location: string;
+  action: string;
+  path: string;
+  browser: string;
+  os: string;
+  device: string;
+  sourceType: string;
+  sourceName: string;
+}
+export interface VisitorStatsData {
+  days: number;
+  series: VisitorDay[];
+  totals: { views: number; clicks: number; watches: number; visitors: number };
+  topIps: VisitorIpRow[];
+  logs: VisitorLogRow[];
+  hourly: { hour: number; views: number; clicks: number; watches: number }[];
+  breakdown: {
+    browser: { name: string; count: number }[];
+    os: { name: string; count: number }[];
+    device: { name: string; count: number }[];
+    source: { name: string; count: number }[];
+  };
+  geoPending: number;
+  updatedAt: number;
+}
+
+export async function adminGetVisitorStats(opts: { days?: number; full?: boolean; limit?: number } = {}): Promise<VisitorStatsData> {
+  return (await adminApi.get('/visitor/stats', {
+    params: { days: opts.days ?? 30, full: opts.full ? 1 : 0, limit: opts.limit ?? 100 },
+  })).data;
+}
+
+export async function adminResetVisitorStats(): Promise<{ ok: boolean }> {
+  return (await adminApi.post('/visitor/reset')).data;
+}
+
 export async function adminGetCalendar(): Promise<{ events: CalendarEvent[]; countdowns: CalendarCountdown[] }> {
   return (await adminApi.get('/calendar')).data;
 }
