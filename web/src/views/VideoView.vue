@@ -10,6 +10,7 @@ import AppIcon from '../components/ui/AppIcon.vue';
 import GeneratedCover from '../components/GeneratedCover.vue';
 import OneMovieSection from '../components/video/OneMovieSection.vue';
 import CinemaSection from '../components/video/CinemaSection.vue';
+import GenericMediaSources from '../components/video/GenericMediaSources.vue';
 import {
   getVideoCategories,
   getVideoRanking,
@@ -1206,5 +1207,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
         </div>
       </Transition>
     </Teleport>
+    <GenericMediaSources />
   </div>
 </template>

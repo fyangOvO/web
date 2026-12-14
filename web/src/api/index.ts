@@ -538,6 +538,80 @@ export async function adminTestSourceLink(url: string): Promise<{ ok: boolean; s
   return (await adminApi.post('/source-link-test', { url }, { timeout: 12000 })).data;
 }
 
+/* ---- 通用源配置：后台按统一适配器规则配置的 HTML 抓取源 ---- */
+
+export interface GenericSourceCategory {
+  key: string;
+  label: string;
+  /** 分类路径，填入 listUrl 的 {category} 变量；可为空 */
+  path?: string;
+}
+
+export interface GenericSourceConfig {
+  id?: string;
+  compatibility?: 'legado-8k' | 'legado-acfun' | 'legado-x15';
+  kind: 'gallery' | 'manga' | 'video' | 'shortdrama' | 'live';
+  name: string;
+  origin: string;
+  enabled?: boolean;
+  siteHosts?: string[];
+  imageHosts?: string[];
+  categories: GenericSourceCategory[];
+  /** 支持 {origin} {category} {page} 变量 */
+  listUrl: string;
+  searchUrl?: string;
+  list?: { item?: string; title?: string; link?: string; cover?: string; meta?: string; pagination?: string };
+  detail?: { title?: string; image?: string };
+  manga?: { chapterItem?: string; chapterLink?: string; readImage?: string };
+  playback?: { url?: string };
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface GenericSourceTestResult {
+  ok: boolean;
+  elapsedMs?: number;
+  count?: number;
+  hasMore?: boolean;
+  sample?: { id: string; title: string; url: string; cover: string; category: string; meta: string }[];
+  error?: string;
+}
+
+export async function adminListGenericSources(): Promise<GenericSourceConfig[]> {
+  return (await adminApi.get('/generic-sources')).data;
+}
+
+export async function adminSaveGenericSource(config: GenericSourceConfig): Promise<GenericSourceConfig> {
+  return (await adminApi.post('/generic-sources', config, { timeout: 20000 })).data;
+}
+
+export async function adminDeleteGenericSource(id: string): Promise<void> {
+  await adminApi.delete(`/generic-sources/${encodeURIComponent(id)}`);
+}
+
+export async function adminTestGenericSource(id: string, config?: GenericSourceConfig, category?: string): Promise<GenericSourceTestResult> {
+  return (await adminApi.post(`/generic-sources/${encodeURIComponent(id)}/test`, { config, category }, { timeout: 25000 })).data;
+}
+
+export async function getGenericMediaSources(kind: 'video' | 'shortdrama' | 'live'): Promise<{ id: string; label: string; home: string; compatibility?: string }[]> {
+  return (await api.get(`/generic-media/${kind}/sources`)).data;
+}
+export async function getGenericMediaCategories(kind: 'video' | 'shortdrama' | 'live', source: string): Promise<GenericSourceCategory[]> {
+  return (await api.get(`/generic-media/${kind}/categories`, { params: { source } })).data;
+}
+export async function getGenericMediaList(kind: 'video' | 'shortdrama' | 'live', params: { source: string; category?: string; page?: number }): Promise<{ items: { id: string; title: string; url: string; cover: string; category: string; meta: string }[]; page: number; hasMore: boolean }> {
+  return (await api.get(`/generic-media/${kind}/list`, { params })).data;
+}
+export async function searchGenericMedia(kind: 'video' | 'shortdrama' | 'live', params: { source: string; q: string; page?: number }): Promise<{ items: { id: string; title: string; url: string; cover: string; category: string; meta: string }[]; page: number; hasMore: boolean }> {
+  return (await api.get(`/generic-media/${kind}/search`, { params })).data;
+}
+export async function getGenericMediaDetail(kind: 'video' | 'shortdrama' | 'live', params: { source: string; url: string }): Promise<{ id: string; title: string; url: string; cover: string; description: string; sources: { label: string; url: string }[] }> {
+  return (await api.get(`/generic-media/${kind}/detail`, { params })).data;
+}
+export async function playGenericMedia(kind: 'video' | 'shortdrama' | 'live', params: { source: string; url: string; line?: number }): Promise<{ url: string; type: string }> {
+  return (await api.get(`/generic-media/${kind}/play`, { params })).data;
+}
+
 export async function adminGetPosts(): Promise<Post[]> {
   return (await adminApi.get('/posts')).data;
 }

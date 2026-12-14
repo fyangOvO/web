@@ -46,6 +46,8 @@ type Tab =
   | 'calendar'
   | 'pages'
   | 'sources'
+  | 'source-doc'
+  | 'source-config'
   | 'themes'
   | 'hub-config'
   | 'album-layout'
@@ -155,6 +157,8 @@ const TAB_GROUPS: TabGroup[] = [
     items: [
       { key: 'hub-config', label: 'admin.tab.hubConfig', icon: 'sparkle', desc: 'admin.tab.hubConfig' },
       { key: 'sources', label: 'admin.tab.sources', icon: 'link', desc: 'admin.tab.sources' },
+      { key: 'source-doc', label: 'admin.tab.sourceDoc', icon: 'book', desc: 'admin.tab.sourceDoc' },
+      { key: 'source-config', label: 'admin.tab.sourceConfig', icon: 'grid', desc: 'admin.tab.sourceConfig' },
     ],
   },
   /* ---------- 视图中心（数据统计，固定倒数第二） ---------- */

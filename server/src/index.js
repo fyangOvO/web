@@ -39,6 +39,7 @@ const imageGallerySource = require('./imagegallery');
 const misskonSource = require('./misskon');
 const fulituSource = require('./fulitu');
 const morePhotoSource = require('./morePhoto');
+const genericSource = require('./genericSource');
 const calendarSource = require('./calendar');
 const historySource = require('./history');
 const essaySource = require('./essays');
@@ -1833,12 +1834,157 @@ app.get('/api/copy-manga/read/:comicId/:chapterId', async (req, res) => { try { 
 
 /* ---------------- 短剧页：内置题材资料库 + 正版平台入口 ---------------- */
 
+/* ---------------- 通用源：后台配置页生成，按统一适配器规则执行 ---------------- */
+
+function genericConfigs() {
+  const db = readDb();
+  return (db.genericSources || []).filter((c) => c && c.id && ['gallery', 'video', 'shortdrama', 'live'].includes(c.kind) && c.enabled !== false);
+}
+
+function genericConfigById(id) {
+  const db = readDb();
+  return (db.genericSources || []).find((c) => c && c.id === id) || null;
+}
+
+function genericByKind(kind) {
+  return (readDb().genericSources || []).filter((c) => c && c.id && c.kind === kind && c.enabled !== false);
+}
+
+app.get('/api/generic-media/:kind/sources', (req, res) => {
+  const kind = String(req.params.kind);
+  if (!['video', 'shortdrama', 'live'].includes(kind)) return res.status(400).json({ error: '来源类型无效' });
+  res.json(genericByKind(kind).map((c) => ({ id: c.id, label: c.name, home: c.origin, compatibility: c.compatibility || '' })));
+});
+app.get('/api/generic-media/:kind/categories', (req, res) => {
+  const config = genericConfigById(String(req.query.source || ''));
+  if (!config || config.kind !== req.params.kind || config.enabled === false) return res.status(404).json({ error: '来源不存在或已停用' });
+  if (genericSource.k8Categories && config.compatibility === 'legado-8k') return genericSource.k8Categories(config).then((items) => res.json(items)).catch((error) => res.status(502).json({ error: error.message }));
+  res.json(genericSource.categoriesOf(config));
+});
+app.get('/api/generic-media/:kind/list', async (req, res) => {
+  const config = genericConfigById(String(req.query.source || ''));
+  if (!config || config.kind !== req.params.kind || config.enabled === false) return res.status(404).json({ error: '来源不存在或已停用' });
+  try { res.json(await genericSource.listOf(config, { category: String(req.query.category || ''), page: req.query.page })); }
+  catch (error) { res.status(502).json({ error: error.message || '来源列表读取失败' }); }
+});
+app.get('/api/generic-media/:kind/search', async (req, res) => {
+  const config = genericConfigById(String(req.query.source || ''));
+  if (!config || config.kind !== req.params.kind || config.enabled === false) return res.status(404).json({ error: '来源不存在或已停用' });
+  try { res.json(await genericSource.searchOf(config, String(req.query.q || '').slice(0, 80), req.query.page)); }
+  catch (error) { res.status(502).json({ error: error.message || '来源搜索失败' }); }
+});
+app.get('/api/generic-media/:kind/detail', async (req, res) => {
+  const config = genericConfigById(String(req.query.source || ''));
+  if (!config || config.kind !== req.params.kind || config.enabled === false) return res.status(404).json({ error: '来源不存在或已停用' });
+  try { res.json(await genericSource.detailOf(config, String(req.query.url || ''))); }
+  catch (error) { res.status(502).json({ error: error.message || '来源详情读取失败' }); }
+});
+app.get('/api/generic-media/:kind/play', async (req, res) => {
+  const config = genericConfigById(String(req.query.source || ''));
+  if (!config || config.kind !== req.params.kind || config.enabled === false || !['legado-8k', 'legado-x15'].includes(config.compatibility)) return res.status(404).json({ error: '该来源没有可用的播放适配器' });
+  try { res.json(config.compatibility === 'legado-x15' ? await genericSource.x15Playback(config, String(req.query.url || ''), Number(req.query.line) || 0) : await genericSource.k8Playback(config, String(req.query.url || ''), Number(req.query.line) || 0)); }
+  catch (error) { res.status(502).json({ error: error.message || '播放地址解析失败' }); }
+});
+
+/** 通用配置包装成 mangaOnline provider（契约与内置漫画源完全一致） */
+function buildGenericMangaProvider(config) {
+  return {
+    key: config.id,
+    label: config.name,
+    description: '后台通用配置源',
+    categories: () => genericSource.categoriesOf(config),
+    async list({ category = '', q = '', page = 1 } = {}) {
+      const result = await genericSource.listOf(config, { category, page });
+      return {
+        items: result.items.map((item) => ({
+          id: item.id, title: item.title, cover: item.cover,
+          author: '', description: '', tags: [], kind: '', status: '', rating: 0, updated: '',
+        })),
+        hasMore: Boolean(result.hasMore),
+        page: Number(result.page) || 1,
+      };
+    },
+    detail: (id) => genericSource.detailOf(config, id),
+    chapters: (id, offset) => genericSource.chaptersOf(config, id, offset),
+    read: (comicId, chapterId) => genericSource.readOf(config, comicId, chapterId),
+    isImageHost: (hostname) => genericSource.isImageHostOf(config, hostname),
+    fetchImage: (rawUrl) => genericSource.fetchImageOf(config, rawUrl),
+  };
+}
+
+const registeredGenericManga = new Set();
+
+function syncGenericManga() {
+  const db = readDb();
+  const wanted = new Map();
+  for (const config of db.genericSources || []) {
+    if (config && config.id && config.kind === 'manga' && config.enabled !== false) wanted.set(config.id, config);
+  }
+  for (const id of [...registeredGenericManga]) {
+    if (!wanted.has(id)) { mangaOnline.unregisterProvider(id); registeredGenericManga.delete(id); }
+  }
+  for (const config of wanted.values()) {
+    mangaOnline.registerProvider(buildGenericMangaProvider(config));
+    registeredGenericManga.add(config.id);
+  }
+}
+syncGenericManga();
+
+app.get('/api/admin/generic-sources', (_req, res) => {
+  res.json(readDb().genericSources || []);
+});
+
+app.post('/api/admin/generic-sources', (req, res) => {
+  const body = req.body || {};
+  const errors = genericSource.validateConfig(body);
+  if (errors.length) return res.status(400).json({ error: errors.join('；') });
+  const db = readDb();
+  const now = new Date().toISOString();
+  const list = db.genericSources || [];
+  const existing = body.id ? list.find((c) => c.id === body.id) : null;
+  const config = {
+    ...body,
+    id: existing ? existing.id : nextId('gen-'),
+    createdAt: existing ? existing.createdAt : now,
+    updatedAt: now,
+  };
+  db.genericSources = existing ? list.map((c) => (c.id === config.id ? config : c)) : [...list, config];
+  saveDb(db);
+  syncGenericManga();
+  res.json(config);
+});
+
+app.delete('/api/admin/generic-sources/:id', (req, res) => {
+  const db = readDb();
+  db.genericSources = (db.genericSources || []).filter((c) => c.id !== req.params.id);
+  saveDb(db);
+  syncGenericManga();
+  res.json({ ok: true });
+});
+
+/** 用待保存的配置（或已存配置）真实抓取一次列表，返回样例 */
+app.post('/api/admin/generic-sources/:id/test', async (req, res) => {
+  const config = (req.body && req.body.config) || genericConfigById(req.params.id);
+  if (!config) return res.status(404).json({ error: '源配置不存在' });
+  const errors = genericSource.validateConfig(config);
+  if (errors.length) return res.status(400).json({ error: errors.join('；') });
+  const started = Date.now();
+  try {
+    const category = String((req.body && req.body.category) || (config.categories || [])[0]?.key || '');
+    const result = await genericSource.listOf(config, { category, page: 1 });
+    res.json({ ok: true, elapsedMs: Date.now() - started, count: result.items.length, hasMore: result.hasMore, sample: result.items.slice(0, 6) });
+  } catch (e) {
+    res.status(502).json({ ok: false, elapsedMs: Date.now() - started, error: e.message || '测试抓取失败' });
+  }
+});
+
 /* ---------------- 圖片收藏館：ssimg + MissKon 两套订阅规则适配 ---------------- */
 app.get('/api/photo-gallery/sources', (_req, res) => res.json([
   { id: 'ssimg', label: '.ssimg 图库', home: imageGallerySource.ORIGIN },
   ...misskonSource.SOURCES,
   ...fulituSource.SOURCES,
   ...morePhotoSource.SOURCES,
+  ...genericConfigs().map((c) => ({ id: c.id, label: c.name, home: c.origin })),
 ]));
 
 const MORE_PHOTO_IDS = new Set(morePhotoSource.SOURCES.map((s) => s.id));
@@ -1848,6 +1994,11 @@ app.get('/api/photo-gallery/categories', (req, res) => {
   if (source === 'ssimg') return res.json(imageGallerySource.CATEGORIES);
   if (source === 'fulitu') return res.json(fulituSource.categories());
   if (MORE_PHOTO_IDS.has(source)) return res.json(morePhotoSource.categories(source));
+  if (source.startsWith('gen-')) {
+    const config = genericConfigById(source);
+    if (!config || config.enabled === false) return res.status(404).json({ error: '该通用源已下线' });
+    return res.json(genericSource.categoriesOf(config));
+  }
   res.json(misskonSource.categories(source));
 });
 
@@ -1860,6 +2011,11 @@ app.get('/api/photo-gallery/list', async (req, res) => {
       ? await fulituSource.list({ category: String(req.query.category || 'latest'), page: req.query.page })
       : MORE_PHOTO_IDS.has(source)
       ? await morePhotoSource.list({ source, category: String(req.query.category || ''), page: req.query.page })
+      : source.startsWith('gen-')
+      ? await genericSource.listOf(genericConfigById(source) || (() => { throw new Error('该通用源已下线'); })(), {
+        category: String(req.query.category || ''),
+        page: req.query.page,
+      })
       : await misskonSource.list({
         sourceId: source,
         line: String(req.query.line || ''),
@@ -1880,6 +2036,8 @@ app.get('/api/photo-gallery/detail', async (req, res) => {
       ? await fulituSource.detail(String(req.query.url || ''))
       : MORE_PHOTO_IDS.has(source)
       ? await morePhotoSource.detail(String(req.query.url || ''), source)
+      : source.startsWith('gen-')
+      ? await genericSource.detailOf(genericConfigById(source) || (() => { throw new Error('该通用源已下线'); })(), String(req.query.url || ''))
       : await misskonSource.detail(String(req.query.url || ''), String(req.query.line || ''));
     res.json(result);
   } catch (error) { res.status(502).json({ error: error.message || '圖集內容載入失敗' }); }

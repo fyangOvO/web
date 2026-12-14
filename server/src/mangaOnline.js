@@ -113,17 +113,34 @@ const copy4000Provider = {
 const PROVIDERS = [copy4000Provider, bilimanga, baozimh, manhuaku];
 const BY_KEY = new Map(PROVIDERS.map((provider) => [provider.key, provider]));
 
-function getProvider(key) {
-  return BY_KEY.get(String(key || '')) || null;
+/** 后台「通用配置页」创建的漫画源在运行时注册到这里，重启后由 index.js 重新装载 */
+const DYNAMIC = new Map();
+
+function registerProvider(provider) {
+  if (provider && provider.key) DYNAMIC.set(provider.key, provider);
 }
 
-/** 給前端用的來源清單（不含實現細節） */
+function unregisterProvider(key) {
+  DYNAMIC.delete(String(key || ''));
+}
+
+function getProvider(key) {
+  const id = String(key || '');
+  return BY_KEY.get(id) || DYNAMIC.get(id) || null;
+}
+
+/** 給前端用的來源清單（不含實現細節）；動態註冊的通用源排在內置源之後 */
 function listProviders() {
-  return PROVIDERS.map((provider) => ({
+  const dynamic = [...DYNAMIC.values()].map((provider) => ({
     key: provider.key,
     label: provider.label,
     description: provider.description || '',
   }));
+  return [...PROVIDERS.map((provider) => ({
+    key: provider.key,
+    label: provider.label,
+    description: provider.description || '',
+  })), ...dynamic];
 }
 
-module.exports = { listProviders, getProvider, PROVIDERS };
+module.exports = { listProviders, getProvider, PROVIDERS, registerProvider, unregisterProvider };

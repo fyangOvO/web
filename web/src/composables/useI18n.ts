@@ -400,6 +400,8 @@ const messages = {
     'admin.tab.pages': '頁面導航',
     'admin.tab.themes': '主題管理',
     'admin.tab.sources': '來源管理',
+    'admin.tab.sourceDoc': '源規則說明',
+    'admin.tab.sourceConfig': '通用源配置',
 
     // === 後台主題大類（導航頂層分類） ===
     'admin.domain.personal': '個人網站',
@@ -1044,6 +1046,8 @@ const messages = {
     'admin.tab.pages': '页面导航',
     'admin.tab.themes': '主题管理',
     'admin.tab.sources': '来源管理',
+    'admin.tab.sourceDoc': '源规则说明',
+    'admin.tab.sourceConfig': '通用源配置',
 
     // === 后台主题大类（导航顶层分类） ===
     'admin.domain.personal': '个人网站',
@@ -1688,6 +1692,8 @@ const messages = {
     'admin.tab.pages': 'Page Links',
     'admin.tab.themes': 'Site Themes',
     'admin.tab.sources': 'Sources',
+    'admin.tab.sourceDoc': 'Source Rules',
+    'admin.tab.sourceConfig': 'Generic Sources',
 
     // === Admin theme domains (top-level nav categories) ===
     'admin.domain.personal': 'Personal Site',
