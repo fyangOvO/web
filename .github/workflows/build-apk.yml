@@ -1,0 +1,96 @@
+name: Build Projector APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        id: node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        id: java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        id: android
+        uses: android-actions/setup-android@v4.0.2
+
+      - name: Install Android platform
+        id: platform
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
+
+      - name: Build WebView APK
+        id: build
+        run: |
+          set -euo pipefail
+          {
+            echo "=== npm install ==="
+            npm install --no-audit --no-fund
+            echo "=== cap add android ==="
+            npx cap add android
+            echo "=== patch for Android TV ==="
+            sed -i '/android.intent.category.LAUNCHER/a\                <category android:name="android.intent.category.LEANBACK" />' android/app/src/main/AndroidManifest.xml
+            sed -i 's/targetSdkVersion = 34/targetSdkVersion = 28/' android/variables.gradle
+            grep -c LEANBACK android/app/src/main/AndroidManifest.xml
+            grep targetSdkVersion android/variables.gradle
+            echo "=== cap sync android ==="
+            npx cap sync android
+            echo "=== gradle assembleDebug ==="
+            cd android
+            chmod +x gradlew
+            ./gradlew assembleDebug --no-daemon
+          } 2>&1 | tee build.log
+        working-directory: android-app
+
+      - name: Save build result
+        id: save
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p apk
+          {
+            echo "=== steps ==="
+            echo '${{ toJSON(steps) }}'
+            echo "=== build log ==="
+            cat android-app/build.log 2>/dev/null || echo "(no build log)"
+            echo "=== apk output ==="
+            ls -l android-app/android/app/build/outputs/apk/debug/ 2>/dev/null || true
+          } > apk-result.txt
+          APK="android-app/android/app/build/outputs/apk/debug/app-debug.apk"
+          if [ -f "$APK" ]; then
+            cp "$APK" apk/liuxu-projector.apk
+            cp "$APK" apk/liuxu-projector-tv.apk
+          fi
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f apk-result.txt apk 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "No build result change"
+          else
+            git commit -m "chore(apk): save build result [skip ci]"
+            git push origin HEAD:main
+          fi

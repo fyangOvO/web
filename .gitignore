@@ -35,3 +35,8 @@ server/data/backups/
 .workbuddy-ai/
 .workbuddy/
 .DS_Store
+
+# 发布中转目录与应用标记
+deploy/
+*.genie
+
