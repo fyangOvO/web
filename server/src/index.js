@@ -40,6 +40,7 @@ const misskonSource = require('./misskon');
 const fulituSource = require('./fulitu');
 const morePhotoSource = require('./morePhoto');
 const genericSource = require('./genericSource');
+const lvguoDrama = require('./lvguoDrama');
 const calendarSource = require('./calendar');
 const historySource = require('./history');
 const essaySource = require('./essays');
@@ -1843,11 +1844,13 @@ function genericConfigs() {
 
 function genericConfigById(id) {
   const db = readDb();
-  return (db.genericSources || []).find((c) => c && c.id === id) || null;
+  return (db.genericSources || []).find((c) => c && c.id === id) || (id === 'builtin-x15-drama' ? { id, kind: 'shortdrama', compatibility: 'legado-x15', name: 'X15 短剧', origin: 'https://x15niryray6be.com:58015', siteHosts: ['x15niryray6be.com','x15eu5hel5kc6.com','x15yyx88b3x611t.com','x15byrd58b1a7.com','x15uqdqtuggjct.com','x15ancy7wjbphxp.com','x15ueq2469gwm.com','x153hw6fcgxfgo.com','x15i2p0u9s20wx.com','x15iwxrnddmcctx.com'], categories: [], listUrl: '', list: {}, playback: { url: 'player_data' }, enabled: true } : null);
 }
 
 function genericByKind(kind) {
-  return (readDb().genericSources || []).filter((c) => c && c.id && c.kind === kind && c.enabled !== false);
+  const saved = (readDb().genericSources || []).filter((c) => c && c.id && c.kind === kind && c.enabled !== false);
+  if (kind === 'shortdrama' && !saved.some((c) => c.id === 'builtin-x15-drama')) saved.push(genericConfigById('builtin-x15-drama'));
+  return saved;
 }
 
 app.get('/api/generic-media/:kind/sources', (req, res) => {
@@ -2060,6 +2063,26 @@ app.get('/api/photo-gallery/misskon/lines/fastest', async (_req, res) => {
 app.get('/api/shortdrama/categories', (_req, res) => {
   res.json(shortdramaSource.categories());
 });
+
+app.get('/api/shortdrama/lvguo/list', async (req, res) => {
+  try { res.json(await lvguoDrama.list({ page: req.query.page, category: String(req.query.category || ''), q: String(req.query.q || ''), sort: String(req.query.sort || 'recommend') })); }
+  catch (error) { res.status(502).json({ error: error.message || '绿果短剧列表读取失败' }); }
+});
+app.get('/api/shortdrama/lvguo/detail/:id', async (req, res) => {
+  try { res.json(await lvguoDrama.detail(req.params.id)); }
+  catch (error) { res.status(502).json({ error: error.message || '绿果短剧详情读取失败' }); }
+});
+app.get('/api/shortdrama/lvguo/play/:id/:episode', async (req, res) => {
+  try { res.json(await lvguoDrama.play(req.params.id, req.params.episode)); }
+  catch (error) { res.status(502).json({ error: error.message || '绿果短剧播放地址获取失败' }); }
+});
+
+const X15_SHORTDRAMA = { id:'x15-shortdrama', kind:'shortdrama', compatibility:'legado-x15', name:'X15短剧', origin:'https://x15niryray6be.com:58015', siteHosts:['x15niryray6be.com','x15eu5hel5kc6.com','x15yyx88b3x611t.com','x15byrd58b1a7.com','x15uqdqtuggjct.com','x15ancy7wjbphxp.com','x15ueq2469gwm.com','x153hw6fcgxfgo.com','x15i2p0u9s20wx.com','x15iwxrnddmcctx.com'], categories:[], enabled:true };
+app.get('/api/shortdrama/x15/categories', (_req,res) => res.json(genericSource.x15Categories(X15_SHORTDRAMA)));
+app.get('/api/shortdrama/x15/list', async (req,res) => { try { res.json(await genericSource.listOf(X15_SHORTDRAMA,{category:String(req.query.category||'0'),page:req.query.page})); } catch(e) { res.status(502).json({error:e.message||'X15列表读取失败'}); } });
+app.get('/api/shortdrama/x15/search', async (req,res) => { try { res.json(await genericSource.searchOf(X15_SHORTDRAMA,String(req.query.q||''),req.query.page)); } catch(e) { res.status(502).json({error:e.message||'X15搜索失败'}); } });
+app.get('/api/shortdrama/x15/detail', async (req,res) => { try { res.json(await genericSource.detailOf(X15_SHORTDRAMA,String(req.query.url||''))); } catch(e) { res.status(502).json({error:e.message||'X15详情读取失败'}); } });
+app.get('/api/shortdrama/x15/play', async (req,res) => { try { res.json(await genericSource.x15Playback(X15_SHORTDRAMA,String(req.query.url||''),Number(req.query.line)||0)); } catch(e) { res.status(502).json({error:e.message||'X15播放地址解析失败'}); } });
 
 // 【已註釋】前台「橙果短劇來源與線路」面板已註釋，以下線路接口不再提供
 // app.get('/api/shortdrama/provider/lines', async (_req, res) => {

@@ -3,6 +3,7 @@ import { onMounted, ref, watch } from 'vue';
 import Hls from 'hls.js';
 import AppIcon from '../ui/AppIcon.vue';
 import { getGenericMediaSources, getGenericMediaCategories, getGenericMediaList, getGenericMediaDetail, playGenericMedia, searchGenericMedia } from '../../api';
+const props = withDefaults(defineProps<{ kind?: 'video' | 'shortdrama' | 'live' }>(), { kind: 'video' });
 
 type Source = { id: string; label: string; home: string; compatibility?: string };
 type Item = { id: string; title: string; url: string; cover: string; category: string; meta: string };
@@ -12,11 +13,11 @@ const items = ref<Item[]>([]), detail = ref<{title:string;cover:string;descripti
 const query = ref(''), error = ref(''), busy = ref(false), playerUrl = ref(''), line = ref(0), player = ref<HTMLVideoElement|null>(null);
 let hls: Hls | null = null;
 const source = () => sources.value.find((s) => s.id === sourceId.value);
-async function loadSources() { try { sources.value = await getGenericMediaSources('video'); if (!sourceId.value) sourceId.value = sources.value[0]?.id || ''; } catch { error.value = '通用影视源暂不可用'; } }
-async function loadCategories() { if (!sourceId.value) return; try { categories.value = await getGenericMediaCategories('video', sourceId.value); category.value ||= categories.value[0]?.key || ''; await loadList(); } catch (e:any) { error.value = e?.response?.data?.error || '分类读取失败'; } }
-async function loadList() { if (!sourceId.value) return; busy.value=true; error.value=''; try { const r= query.value.trim() ? await searchGenericMedia('video',{source:sourceId.value,q:query.value.trim()}) : await getGenericMediaList('video',{source:sourceId.value,category:category.value,page:1}); items.value=r.items; } catch(e:any) { error.value=e?.response?.data?.error || '列表读取失败'; items.value=[]; } finally { busy.value=false; } }
-async function open(item: Item) { error.value=''; playerUrl.value=''; try { detail.value=await getGenericMediaDetail('video',{source:sourceId.value,url:item.url}); } catch(e:any) { error.value=e?.response?.data?.error || '详情读取失败'; } }
-async function play(url: string, index=0) { error.value=''; try { const c=source()?.compatibility; const result=['legado-8k','legado-x15'].includes(c||'') ? await playGenericMedia('video',{source:sourceId.value,url,line:index}) : {url,type:/\.m3u8(?:[?#]|$)/i.test(url)?'m3u8':'mp4'}; playerUrl.value=result.url; line.value=index; await new Promise((r)=>setTimeout(r,0)); if (!player.value) return; hls?.destroy(); hls=null; if (result.type==='m3u8' && Hls.isSupported()) { hls=new Hls(); hls.loadSource(result.url); hls.attachMedia(player.value); } else player.value.src=result.url; void player.value.play().catch(()=>{}); } catch(e:any) { error.value=e?.response?.data?.error || '播放地址获取失败'; } }
+async function loadSources() { try { sources.value = await getGenericMediaSources(props.kind); if (!sourceId.value) sourceId.value = sources.value[0]?.id || ''; } catch { error.value = '通用短剧源暂不可用'; } }
+async function loadCategories() { if (!sourceId.value) return; try { categories.value = await getGenericMediaCategories(props.kind, sourceId.value); category.value ||= categories.value[0]?.key || ''; await loadList(); } catch (e:any) { error.value = e?.response?.data?.error || '分类读取失败'; } }
+async function loadList() { if (!sourceId.value) return; busy.value=true; error.value=''; try { const r= query.value.trim() ? await searchGenericMedia(props.kind,{source:sourceId.value,q:query.value.trim()}) : await getGenericMediaList(props.kind,{source:sourceId.value,category:category.value,page:1}); items.value=r.items; } catch(e:any) { error.value=e?.response?.data?.error || '列表读取失败'; items.value=[]; } finally { busy.value=false; } }
+async function open(item: Item) { error.value=''; playerUrl.value=''; try { detail.value=await getGenericMediaDetail(props.kind,{source:sourceId.value,url:item.url}); } catch(e:any) { error.value=e?.response?.data?.error || '详情读取失败'; } }
+async function play(url: string, index=0) { error.value=''; try { const c=source()?.compatibility; const result=['legado-8k','legado-x15'].includes(c||'') ? await playGenericMedia(props.kind,{source:sourceId.value,url,line:index}) : {url,type:/\.m3u8(?:[?#]|$)/i.test(url)?'m3u8':'mp4'}; playerUrl.value=result.url; line.value=index; await new Promise((r)=>setTimeout(r,0)); if (!player.value) return; hls?.destroy(); hls=null; if (result.type==='m3u8' && Hls.isSupported()) { hls=new Hls(); hls.loadSource(result.url); hls.attachMedia(player.value); } else player.value.src=result.url; void player.value.play().catch(()=>{}); } catch(e:any) { error.value=e?.response?.data?.error || '播放地址获取失败'; } }
 watch(sourceId,()=>{ detail.value=null; items.value=[]; categories.value=[]; category.value=''; void loadCategories(); });
 watch(category,()=>{ if (category.value && !query.value) void loadList(); });
 onMounted(loadSources);

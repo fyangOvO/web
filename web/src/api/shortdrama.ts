@@ -34,6 +34,16 @@ export interface DramaProviderDetail { slug: string; title: string; description:
 export interface DramaProviderPlayback { slug: string; number: number; title: string; url: string; poster: string; format: string }
 export interface DramaProviderLine { url: string; ok: boolean; status?: number; elapsedMs: number; bytes: number; error?: string }
 
+export interface LvguoDramaItem { id: string; slug: string; title: string; cover: string; channel: string; episodes: number; heat: number }
+export interface LvguoDramaDetail { slug: string; title: string; description: string; poster: string; totalEpisodes: number; episodes: { number: number; title: string; id: string }[] }
+export async function listLvguoDramas(params: { page?: number; category?: string; q?: string; sort?: string } = {}): Promise<{items: LvguoDramaItem[];page:number;hasMore:boolean}> { return (await api.get('/shortdrama/lvguo/list',{params,timeout:20000})).data; }
+export async function getLvguoDramaDetail(id: string): Promise<LvguoDramaDetail> { return (await api.get(`/shortdrama/lvguo/detail/${encodeURIComponent(id)}`,{timeout:20000})).data; }
+export async function playLvguoDramaEpisode(id: string, episodeId: string): Promise<{url:string;format:string}> { return (await api.get(`/shortdrama/lvguo/play/${encodeURIComponent(id)}/${encodeURIComponent(episodeId)}`,{timeout:20000})).data; }
+export async function listX15ShortDramas(params:{category?:string;page?:number;q?:string}={}) { return (await api.get(params.q?'/shortdrama/x15/search':'/shortdrama/x15/list',{params,timeout:25000})).data; }
+export async function getX15ShortDramaCategories():Promise<{key:string;label:string}[]> { return (await api.get('/shortdrama/x15/categories')).data; }
+export async function getX15ShortDramaDetail(url:string) { return (await api.get('/shortdrama/x15/detail',{params:{url},timeout:25000})).data; }
+export async function playX15ShortDrama(url:string,line=0):Promise<{url:string;type:string}> { return (await api.get('/shortdrama/x15/play',{params:{url,line},timeout:25000})).data; }
+
 export async function getDramaProviderLines(): Promise<{ lines: string[]; publishPage: string }> {
   return (await api.get('/shortdrama/provider/lines', { timeout: 15000 })).data;
 }

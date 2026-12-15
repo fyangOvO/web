@@ -2,6 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import AppIcon from '../components/ui/AppIcon.vue';
 import GeneratedCover from '../components/GeneratedCover.vue';
+import DramaSourceSwitcher from '../components/video/DramaSourceSwitcher.vue';
+import GenericMediaSources from '../components/video/GenericMediaSources.vue';
 import {
   getFastestHuangguoLine, getHuangguoCategories, getHuangguoDetail, getHuangguoLines, getHuangguoPlayback, searchHuangguo, testHuangguoLine,
   getFastestMangoDramaLine, getMangoDramaCategories, getMangoDramaDetail, getMangoDramaLines, getMangoDramaPlayback, searchMangoDrama, testMangoDramaLine,
@@ -108,6 +110,8 @@ onBeforeUnmount(() => hls?.destroy());
 
 <template>
   <main class="min-h-screen px-4 pb-20 pt-24 text-slate-800 dark:text-slate-100 md:px-8 md:pt-32">
+    <DramaSourceSwitcher />
+    <GenericMediaSources kind="shortdrama" />
     <div class="mx-auto max-w-7xl">
       <header class="mb-6 flex flex-wrap items-end justify-between gap-4"><div><p class="text-xs font-semibold uppercase tracking-[.28em] ui-text-accent">HUANGGUO · DRAMA & GALLERY</p><h1 class="mt-2 text-3xl font-bold md:text-5xl">黃果<span class="text-gradient">劇場</span></h1><p class="mt-2 text-sm text-slate-500">短劇、分集與圖集收藏。播放密鑰即時取得，網站不保存播放令牌。</p></div><div class="flex flex-wrap items-center gap-2"><button class="btn-ghost ui-btn--xs" :class="provider === 'huangguo' ? 'ui-border-accent ui-text-accent' : ''" @click="switchProvider('huangguo')">黃果來源</button><button class="btn-ghost ui-btn--xs" :class="provider === 'mango' ? 'ui-border-accent ui-text-accent' : ''" @click="switchProvider('mango')">芒果短劇</button><RouterLink to="/orange-drama" class="btn-ghost ui-btn--xs">橙果短劇</RouterLink></div></header>
       <section class="glass mb-5 rounded-2xl p-4"><div class="flex flex-wrap gap-2"><input v-model="query" class="ui-field min-w-0 flex-1 px-4 py-3 text-sm" :placeholder="provider === 'mango' ? '搜索芒果短劇／視頻' : '搜索作品（至少輸入 2 個字）'" @keyup.enter="search()"/><button class="btn-primary" @click="search()"><AppIcon name="search" class="mr-1 inline size-4"/>搜索</button><button class="btn-ghost" @click="favoritesOnly = !favoritesOnly">{{ favoritesOnly ? '全部作品' : `我的收藏 (${favoriteItems.length})` }}</button></div>

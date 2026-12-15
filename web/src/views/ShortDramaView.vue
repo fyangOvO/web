@@ -7,6 +7,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router';
 import AppIcon from '../components/ui/AppIcon.vue';
 import GeneratedCover from '../components/GeneratedCover.vue';
+import GenericMediaSources from '../components/video/GenericMediaSources.vue';
 import {
   getShortDramaCategories,
   getShortDramaDetail,
@@ -444,6 +445,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 
 <template>
   <div class="shell pb-16 pt-24 md:pt-32">
+    <GenericMediaSources kind="shortdrama" />
     <!-- Hero -->
     <section v-reveal class="text-center">
       <p class="text-xs font-semibold uppercase tracking-[0.3em] ui-text-accent">
